@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import liveDot from "@/assets/icons/live-dot.svg";
-import Button from "@/components/Button";
+import Button, { buttonClass } from "@/components/Button";
 import EditorPane from "@/components/EditorPane";
 import ExportMenu from "@/components/ExportMenu";
 import { SaveIcon, UploadIcon } from "@/components/Icons";
@@ -23,6 +23,7 @@ import { parseCsv } from "@/lib/csv-parser";
 import { importCandidateResumes } from "@/lib/resume/import-csv";
 import { DEFAULT_RESUME_CSV, isResumeSample, type ThemeOption } from "@/lib/resume/resume";
 import { DEFAULT_ID_CARD_CSV, ID_CARD_THEMES, buildIdCardDocument } from "@/lib/cards";
+import Link from "next/link";
 import {
   clearLocal,
   persist,
@@ -393,7 +394,14 @@ export default function Playground({
 
         <ExportMenu view={view} html={doc} csv={csv} staticHtml={staticDoc()} />
 
-        {AUTH_ENABLED && <AuthButton user={user} onSignOut={handleSignOut} />}
+        {AUTH_ENABLED &&
+          (user ? (
+            <AuthButton user={user} onSignOut={handleSignOut} />
+          ) : (
+            <Link href="/sign-in" className={buttonClass("ghost")}>
+              Sign in
+            </Link>
+          ))}
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden">
