@@ -7,6 +7,7 @@ describe("resume theme registry", () => {
       "resume-classic",
       "resume-ledger",
       "resume-editorial",
+      "resume-studio",
       "resume-margin",
       "resume-plain",
       "resume-boardroom",

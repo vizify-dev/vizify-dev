@@ -6,18 +6,31 @@ import type {
   ResumeEducation,
   ResumeJob,
   ResumeProject,
+  ResumeStyleSettings,
 } from "@/lib/resume/form";
 
 const fieldClass =
   "mt-[5px] w-full rounded-[8px] border border-line bg-white px-[10px] py-[8px] text-[14px] text-ink outline-none focus:border-accent-light focus:ring-2 focus:ring-accent-light/20";
 const labelClass = "block text-[12px] font-semibold text-ink3";
-
+const accentColors = ["#2563eb", "#0f766e", "#be123c", "#7c3aed", "#d97706"];
 export default function SimpleResumeForm({
   data,
   onChange,
+  style,
+  onStyleChange,
+  themeId,
+  onThemeChange,
+  customCss,
+  themes,
 }: {
   data: ResumeData;
   onChange: (data: ResumeData) => void;
+  style: ResumeStyleSettings;
+  onStyleChange: (style: ResumeStyleSettings) => void;
+  themeId: string | undefined;
+  onThemeChange: (themeId: string) => void;
+  customCss: boolean;
+  themes: Array<{ id: string; name: string }>;
 }) {
   const [skillDraft, setSkillDraft] = useState("");
 
@@ -77,6 +90,83 @@ export default function SimpleResumeForm({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-[12px] overflow-y-auto p-[10px] sm:p-[16px]">
+      <section className="rounded-[12px] border border-line bg-white p-[16px] sm:p-[20px]">
+        <h2 className="mb-[14px] text-[15px] font-bold text-ink">Visual style</h2>
+        <div className="grid gap-[8px] sm:grid-cols-3">
+          {themes.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              disabled={customCss}
+              aria-pressed={themeId === item.id}
+              onClick={() => onThemeChange(item.id)}
+              className={`rounded-[9px] border p-[11px] text-left ${
+                customCss ? "cursor-not-allowed opacity-50" :
+                themeId === item.id ? "border-accent-light bg-sky-50 ring-2 ring-accent-light/20" :
+                  "border-line hover:border-ink3"
+              }`}
+            >
+              <span className="block text-[13px] font-bold text-ink">{item.name}</span>
+            </button>
+          ))}
+        </div>
+        {customCss && (
+          <p className="mt-[10px] rounded-[7px] bg-sunken px-[10px] py-[8px] text-[12px] text-ink3">
+            Custom styles are kept. Accent and typography controls won’t replace your CSS.
+          </p>
+        )}
+        <div className="mt-[16px] grid gap-[16px] sm:grid-cols-2">
+          <div>
+            <span className={labelClass}>Accent color</span>
+            <div className="mt-[8px] flex flex-wrap gap-[9px]">
+              {accentColors.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-label={`Set accent color ${color}`}
+                  aria-pressed={style.accent === color}
+                  onClick={() => onStyleChange({ ...style, accent: color })}
+                  className={`size-[30px] rounded-full border-2 ${
+                    style.accent === color ? "border-ink ring-2 ring-ink/15" : "border-white shadow"
+                  }`}
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </div>
+          </div>
+          <label className={labelClass}>
+            Typography
+            <select
+              className={fieldClass}
+              value={style.typography}
+              onChange={(event) =>
+                onStyleChange({
+                  ...style,
+                  typography: event.target.value as ResumeStyleSettings["typography"],
+                })
+              }
+            >
+              <option value="modern">Modern sans serif</option>
+              <option value="classic">Classic serif</option>
+              <option value="editorial">Editorial</option>
+            </select>
+          </label>
+        </div>
+        <label className={`${labelClass} mt-[16px]`}>
+          Text size ({style.textSize}px)
+          <input
+            className="mt-[8px] w-full accent-[#2563eb]"
+            type="range"
+            min="12"
+            max="18"
+            value={style.textSize}
+            onChange={(event) =>
+              onStyleChange({ ...style, textSize: Number(event.target.value) })
+            }
+          />
+        </label>
+      </section>
+
       <section className="rounded-[12px] border border-line bg-white p-[16px] sm:p-[20px]">
         <h2 className="mb-[14px] text-[15px] font-bold text-ink">About you</h2>
         <div className="grid gap-[12px] sm:grid-cols-2">

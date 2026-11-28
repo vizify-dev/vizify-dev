@@ -4,6 +4,11 @@ const REQUIRED_COLUMNS = ["section", "title", "subtitle", "date", "details"] as 
 type Column = (typeof REQUIRED_COLUMNS)[number];
 type ProfileField = "email" | "phone" | "location" | "summary";
 export type ResumeEditorMode = "simple" | "advanced";
+export type ResumeStyleSettings = {
+  accent: string;
+  typography: "modern" | "classic" | "editorial";
+  textSize: number;
+};
 export type ResumeJob = {
   id: string;
   sourceIndex: number | null;
@@ -276,4 +281,85 @@ export function toCsv(data: ResumeData): string {
     .filter((_, index) => index === 0 || !removed.has(index))
     .map((row) => row.map(quoteCsv).join(","))
     .join("\n") + "\n";
+}
+
+export const DEFAULT_RESUME_STYLE: ResumeStyleSettings = {
+  accent: "#2563eb",
+  typography: "modern",
+  textSize: 14,
+};
+
+const ACCENT_PATTERN = /^#[\da-f]{6}$/i;
+
+export function normalizeResumeStyle(value: unknown): ResumeStyleSettings {
+  if (!value || typeof value !== "object") return DEFAULT_RESUME_STYLE;
+  const style = value as Partial<ResumeStyleSettings>;
+  return {
+    accent:
+      typeof style.accent === "string" && ACCENT_PATTERN.test(style.accent)
+        ? style.accent
+        : DEFAULT_RESUME_STYLE.accent,
+    typography:
+      style.typography === "classic" || style.typography === "editorial"
+        ? style.typography
+        : "modern",
+    textSize:
+      typeof style.textSize === "number" && Number.isFinite(style.textSize)
+        ? Math.min(18, Math.max(12, Math.round(style.textSize)))
+        : DEFAULT_RESUME_STYLE.textSize,
+  };
+}
+
+export function applyResumeStyle(css: string, value: ResumeStyleSettings): string {
+  const style = normalizeResumeStyle(value);
+  const fonts = {
+    modern: {
+      body: '"Arial", "Helvetica Neue", sans-serif',
+      heading: '"Arial", "Helvetica Neue", sans-serif',
+    },
+    classic: {
+      body: '"Georgia", "Times New Roman", serif',
+      heading: '"Georgia", "Times New Roman", serif',
+    },
+    editorial: {
+      body: '"Helvetica Neue", Arial, sans-serif',
+      heading: '"Georgia", "Times New Roman", serif',
+    },
+  }[style.typography];
+
+  return `${css}
+:root {
+  --accent: ${style.accent};
+  --body-font: ${fonts.body};
+  --heading-font: ${fonts.heading};
+  --resume-text-size: ${style.textSize}px;
+}
+.resume {
+  font-family: var(--body-font) !important;
+  font-size: var(--resume-text-size) !important;
+}
+.resume .r-head h1,
+.resume .r-role,
+.resume .r-sec h2 {
+  font-family: var(--heading-font) !important;
+}
+.resume .r-text,
+.resume .r-sub,
+.resume .r-bullets li,
+.resume .r-list li,
+.resume .r-skills li {
+  font-size: var(--resume-text-size) !important;
+}
+.resume .r-title {
+  font-size: calc(var(--resume-text-size) * 1.04) !important;
+}
+.resume .r-date {
+  font-size: calc(var(--resume-text-size) * 0.9) !important;
+}
+.resume .r-head {
+  border-color: var(--accent) !important;
+}
+.resume .r-sec h2 {
+  color: var(--accent) !important;
+}`;
 }

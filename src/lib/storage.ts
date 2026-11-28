@@ -1,5 +1,10 @@
 import type { View } from "@/components/ViewSwitch";
-import type { ResumeEditorMode } from "@/lib/resume/form";
+import {
+  DEFAULT_RESUME_STYLE,
+  normalizeResumeStyle,
+  type ResumeEditorMode,
+  type ResumeStyleSettings,
+} from "@/lib/resume/form";
 
 export const VIEWS: View[] = ["table", "resume", "board", "cards", "certificates", "idcard"];
 export type Work = Record<View, { csv: string; css: string }>;
@@ -21,6 +26,7 @@ const VIEW_KEY = "vizify:view";
 const SIDEBAR_KEY = "vizify:sidebar";
 const PHOTO_KEY = "vizify:resume:photo";
 const RESUME_MODE_PREFIX = "vizify:resume:mode:";
+const RESUME_STYLE_PREFIX = "vizify:resume:style:";
 
 export function persistResumeMode(scope: string, mode: ResumeEditorMode): boolean {
   try {
@@ -38,6 +44,24 @@ export function restoreResumeMode(scope: string): ResumeEditorMode {
       : "simple";
   } catch {
     return "simple";
+  }
+}
+
+export function persistResumeStyle(scope: string, style: ResumeStyleSettings): boolean {
+  try {
+    localStorage.setItem(`${RESUME_STYLE_PREFIX}${scope}`, JSON.stringify(style));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function restoreResumeStyle(scope: string): ResumeStyleSettings {
+  try {
+    const saved = localStorage.getItem(`${RESUME_STYLE_PREFIX}${scope}`);
+    return saved ? normalizeResumeStyle(JSON.parse(saved)) : DEFAULT_RESUME_STYLE;
+  } catch {
+    return DEFAULT_RESUME_STYLE;
   }
 }
 

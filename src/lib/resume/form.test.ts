@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseResume, toCsv } from "./form";
+import { applyResumeStyle, parseResume, toCsv } from "./form";
 
 const CSV = `section,title,subtitle,date,details
 Name,Ada Lovelace,Engineer,,
@@ -83,5 +83,18 @@ Education,Computer Science,University,2020,Graduated
     expect(() => parseResume("section,title,details\nName,Ada,Engineer")).toThrow(
       /must include/i,
     );
+  });
+
+  it("adds simple typography and accent overrides without replacing custom CSS", () => {
+    const customCss = ".resume { color: rebeccapurple; }";
+    const result = applyResumeStyle(customCss, {
+      accent: "#0f766e",
+      typography: "classic",
+      textSize: 16,
+    });
+
+    expect(result).toContain(customCss);
+    expect(result).toContain("--accent: #0f766e");
+    expect(result).toContain("--resume-text-size: 16px");
   });
 });

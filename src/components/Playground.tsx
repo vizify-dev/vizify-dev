@@ -33,10 +33,14 @@ import {
   type ThemeOption,
 } from "@/lib/resume/resume";
 import {
+  applyResumeStyle,
+  DEFAULT_RESUME_STYLE,
+  normalizeResumeStyle,
   parseResume,
   ResumeCsvError,
   toCsv,
   type ResumeEditorMode,
+  type ResumeStyleSettings,
 } from "@/lib/resume/form";
 import {
   DEFAULT_ID_CARD_CSV,
@@ -46,8 +50,10 @@ import {
 import {
   persist,
   persistResumeMode,
+  persistResumeStyle,
   restore,
   restoreResumeMode,
+  restoreResumeStyle,
   savePhoto,
   saveSidebar,
   VIEWS,
@@ -137,6 +143,7 @@ export default function Playground({
   const [cssCollapsed, setCssCollapsed] = useState(false);
   const [resumeMode, setResumeMode] = useState<ResumeEditorMode>("simple");
   const [resumeModeError, setResumeModeError] = useState("");
+  const [resumeStyle, setResumeStyle] = useState<ResumeStyleSettings>(DEFAULT_RESUME_STYLE);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
   const router = useRouter();
@@ -225,8 +232,8 @@ export default function Playground({
   // Restore saved work after mount (avoids SSR hydration mismatch).
   useEffect(() => {
     const saved = restore();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setResumeMode(restoreResumeMode("draft"));
+    setResumeStyle(restoreResumeStyle("draft"));
 
     setData((current) => {
       const restored: Work = {
@@ -734,11 +741,24 @@ export default function Playground({
   const setCss = update("css");
   const onCsvChange = setCsv;
   const onCssChange = setCss;
+  const resumePreviewCss = view === "resume" ? applyResumeStyle(css, resumeStyle) : css;
 
   function chooseResumeMode(mode: ResumeEditorMode) {
     setResumeMode(mode);
     const saved = persistResumeMode("draft", mode);
     setResumeModeError(saved ? "" : "Your browser could not save this editor preference.");
+  }
+
+  function updateResumeStyle(style: ResumeStyleSettings) {
+    const normalized = normalizeResumeStyle(style);
+    setResumeStyle(normalized);
+    const saved = persistResumeStyle("draft", normalized);
+    setResumeModeError(saved ? "" : "Your browser could not save this editor preference.");
+  }
+
+  function chooseResumeTheme(themeId: string) {
+    const selected = resumeThemes.find((item) => item.id === themeId);
+    if (selected) setCss(selected.css);
   }
 
   function changeView(nextView: View) {
@@ -770,10 +790,10 @@ export default function Playground({
                 ? buildCardsDocument(csv, css, true, themeId)
                 : view === "certificates"
                   ? buildCertificatesDocument(csv, css, themeId)
-                  : buildResumeDocument(resumeCsv, css, photo, resumeLayout);
+                  : buildResumeDocument(resumeCsv, resumePreviewCss, photo, resumeLayout);
       return document.replace(/\r\n?/g, "\n");
     },
-    [view, csv, resumeCsv, css, photo, resumeLayout, themeId],
+    [view, csv, resumeCsv, css, resumePreviewCss, photo, resumeLayout, themeId],
   );
 
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -826,7 +846,7 @@ export default function Playground({
             ? buildCardsDocument(csv, css, false, themeId)
             : view === "certificates"
               ? buildCertificatesDocument(csv, css, themeId, false)
-              : buildResumeDocument(resumeCsv, css, photo, resumeLayout);
+              : buildResumeDocument(resumeCsv, resumePreviewCss, photo, resumeLayout);
 
   async function retrySave() {
     if (status === "conflict") {
@@ -1096,6 +1116,16 @@ export default function Playground({
               <SimpleResumeForm
                 data={parsedResume.data}
                 onChange={(next) => setCsv(toCsv(next))}
+                style={resumeStyle}
+                onStyleChange={updateResumeStyle}
+                themeId={theme?.id}
+                onThemeChange={chooseResumeTheme}
+                customCss={!theme}
+                themes={resumeThemes
+                  .filter((item) =>
+                    ["resume-editorial", "resume-classic", "resume-studio"].includes(item.id),
+                  )
+                  .map(({ id, name }) => ({ id, name }))}
               />
             ) : (
               <section className="rounded-[12px] border border-line bg-white p-[20px]">

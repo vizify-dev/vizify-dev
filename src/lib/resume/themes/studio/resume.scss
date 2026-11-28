@@ -1,0 +1,109 @@
+.resume {
+  max-width: 794px;
+  margin: 0 auto;
+  padding: 46px 56px 52px;
+  background: #f9f7f2;
+  color: #252525;
+  border: 1px solid #e8dfd3;
+  border-top: 8px solid #bf6d4e;
+  border-radius: 6px;
+  font: 13px/1.6 "Arial", sans-serif;
+}
+
+.r-head {
+  padding-bottom: 20px;
+  border-bottom: 1px solid #d6c6b7;
+}
+
+.r-head h1 {
+  margin: 0;
+  font-size: 36px;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+
+.r-role {
+  margin-top: 8px;
+  color: #765d4f;
+  font-size: 15px;
+}
+
+.r-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+}
+
+.r-body {
+  padding-top: 4px;
+}
+
+.r-sec {
+  margin-top: 24px;
+}
+
+.r-sec h2 {
+  margin: 0 0 10px;
+  color: #bf6d4e;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.r-entry {
+  margin-bottom: 14px;
+}
+
+.r-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.r-title {
+  font-weight: 700;
+}
+
+.r-date {
+  color: #765d4f;
+  font-size: 12px;
+}
+
+.r-bullets,
+.r-list {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.r-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.r-skills li {
+  padding: 4px 9px;
+  border: 1px solid #e2d4c7;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+@media (max-width: 640px) {
+  .resume {
+    padding: 30px 24px;
+  }
+}
+
+@media print {
+  .resume {
+    border-radius: 0;
+  }
+}
