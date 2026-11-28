@@ -71,6 +71,90 @@ describe("saveProject", () => {
     );
   });
 
+  it("saves editor preferences with the version-checked project update", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({ id: "project-1", view: "resume", themeId: null }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const settings = {
+      resumeEditor: {
+        mode: "advanced" as const,
+        style: { accent: "#2563eb", typography: "modern" as const, textSize: 14 },
+      },
+    };
+
+    await saveProject(
+      "project-1",
+      "resume",
+      "section,title,subtitle,date,details\n",
+      ".resume {}",
+      null,
+      "2026-11-28T07:00:00.000Z",
+      undefined,
+      false,
+      settings,
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/projects/project-1/save",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          view: "resume",
+          csv: "section,title,subtitle,date,details\n",
+          css: ".resume {}",
+          themeId: null,
+          expectedUpdatedAt: "2026-11-28T07:00:00.000Z",
+          overwrite: false,
+          settings,
+        }),
+      }),
+    );
+  });
+
+  it("includes editor preferences when creating a project", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({ id: "project-2", view: "resume", themeId: null }),
+        { status: 201, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const settings = {
+      resumeEditor: {
+        mode: "simple" as const,
+        style: { accent: "#2563eb", typography: "modern" as const, textSize: 14 },
+      },
+    };
+
+    await saveProject(
+      undefined,
+      "resume",
+      "section,title,subtitle,date,details\n",
+      ".resume {}",
+      null,
+      undefined,
+      undefined,
+      false,
+      settings,
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/projects",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          view: "resume",
+          csv: "section,title,subtitle,date,details\n",
+          css: ".resume {}",
+          themeId: null,
+          settings,
+        }),
+      }),
+    );
+  });
+
   it("exposes the latest version when the server reports an edit conflict", async () => {
     fetchMock.mockResolvedValue(
       new Response(

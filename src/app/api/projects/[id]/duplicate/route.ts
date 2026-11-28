@@ -15,7 +15,7 @@ import {
 } from "@/lib/s3";
 
 type Ctx = { params: Promise<{ id: string }> };
-const COLS = "id,name,view,csv,css,theme_id,updated_at";
+const COLS = "id,name,view,csv,css,theme_id,settings,updated_at";
 
 export async function POST(_: Request, { params }: Ctx) {
   const user = await currentUser();
@@ -25,7 +25,7 @@ export async function POST(_: Request, { params }: Ctx) {
   const supabase = await createClient();
   const { data: src } = await supabase
     .from("projects")
-    .select("name,view,csv,css,theme_id,s3_key")
+    .select("name,view,csv,css,theme_id,settings,s3_key")
     .eq("id", id)
     .eq("user_id", user.id)
     .is("deleted_at", null)
@@ -60,6 +60,7 @@ export async function POST(_: Request, { params }: Ctx) {
       csv: sourceCsv,
       css: sourceCss,
       theme_id: src.theme_id,
+      settings: src.settings ?? {},
     })
     .select(COLS)
     .single();
@@ -88,7 +89,7 @@ export async function POST(_: Request, { params }: Ctx) {
       })
       .eq("id", data.id)
       .eq("user_id", user.id)
-      .select("id,name,view,csv,css,theme_id,updated_at")
+      .select("id,name,view,csv,css,theme_id,settings,updated_at")
       .single();
     if (syncError) throw syncError;
     return Response.json(toApi(saved), { status: 201 });

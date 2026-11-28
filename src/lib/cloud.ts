@@ -1,4 +1,5 @@
 import type { View } from "@/components/ViewSwitch";
+import type { ProjectSettings } from "@/lib/projects";
 
 export type CloudProject = {
   id: string;
@@ -8,6 +9,7 @@ export type CloudProject = {
   css?: string;
   photo?: string | null;
   themeId: string | null;
+  settings?: ProjectSettings;
   updatedAt?: string;
   etag?: string | null;
 };
@@ -75,13 +77,32 @@ export function saveProject(
   expectedUpdatedAt?: string,
   photo?: string,
   overwrite = false,
+  settings?: ProjectSettings,
 ) {
   return id
     ? api<CloudProject>(`/api/projects/${id}/save`, {
         method: "POST",
-        body: JSON.stringify({ view, csv, css, themeId, expectedUpdatedAt, photo, overwrite }),
+        body: JSON.stringify({
+          view,
+          csv,
+          css,
+          themeId,
+          expectedUpdatedAt,
+          photo,
+          overwrite,
+          ...(settings ? { settings } : {}),
+        }),
       })
-    : api<CloudProject>("/api/projects", { method: "POST", body: JSON.stringify({ view, csv: csv ?? "", css, themeId }) });
+    : api<CloudProject>("/api/projects", {
+        method: "POST",
+        body: JSON.stringify({
+          view,
+          csv: csv ?? "",
+          css,
+          themeId,
+          ...(settings ? { settings } : {}),
+        }),
+      });
 }
 
 /** Push local edits (csv set) or just check S3 for changes (csv undefined). */

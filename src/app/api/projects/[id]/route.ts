@@ -5,7 +5,7 @@ import { ProjectPatch, toApi } from "@/lib/projects";
 import { cssKey, csvKey, getCsv, getCss, getPhoto, headCsv, photoKey } from "@/lib/s3";
 
 type Ctx = { params: Promise<{ id: string }> };
-const COLS = "id,name,view,csv,css,theme_id,updated_at";
+const COLS = "id,name,view,csv,css,theme_id,settings,updated_at";
 const unauthorized = () => Response.json({ error: "Unauthorized" }, { status: 401 });
 const notFound = () => Response.json({ error: "Not found" }, { status: 404 });
 
@@ -70,6 +70,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (p.csv !== undefined) update.csv = p.csv;
   if (p.css !== undefined) update.css = p.css;
   if (p.themeId !== undefined) update.theme_id = p.themeId;
+  if (p.settings !== undefined) update.settings = p.settings;
 
   const supabase = await createClient();
   const query = supabase

@@ -4,7 +4,7 @@ import { canUseTheme } from "@/lib/plans";
 import { ProjectInput, toApi } from "@/lib/projects";
 import { cssKey, csvKey, putCss, putCsv } from "@/lib/s3";
 
-const COLS = "id,name,view,theme_id,updated_at";
+const COLS = "id,name,view,theme_id,settings,updated_at";
 
 export async function GET(req: Request) {
   const user = await currentUser();
@@ -49,6 +49,7 @@ export async function POST(req: Request) {
       csv: input.csv,
       css: input.css,
       theme_id: input.themeId ?? null,
+      settings: input.settings ?? {},
     })
     .select(COLS)
     .single();

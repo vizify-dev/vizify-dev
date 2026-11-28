@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/session";
 import { canUseTheme } from "@/lib/plans";
-import { toApi, VIEWS } from "@/lib/projects";
+import { ProjectSettingsSchema, toApi, VIEWS } from "@/lib/projects";
 import {
   cssKey,
   csvKey,
@@ -24,8 +24,9 @@ const SaveInput = z.object({
   expectedUpdatedAt: z.string().trim().min(1).max(100),
   photo: z.string().max(2_000_000).optional(),
   overwrite: z.boolean().optional(),
+  settings: ProjectSettingsSchema.optional(),
 });
-const COLS = "id,name,view,csv,css,theme_id,updated_at,s3_key,s3_etag";
+const COLS = "id,name,view,csv,css,theme_id,settings,updated_at,s3_key,s3_etag";
 
 export async function POST(req: Request, { params }: Ctx) {
   const user = await currentUser();
@@ -73,8 +74,10 @@ export async function POST(req: Request, { params }: Ctx) {
   }
 
   const key = project.s3_key ?? csvKey(user.id, id);
+  let remoteEtag: string | null;
+  let remoteCss: string | null;
   try {
-    const [remoteEtag, remoteCss] = await Promise.all([
+    [remoteEtag, remoteCss] = await Promise.all([
       headCsv(key),
       getCss(cssKey(key)),
     ]);
@@ -95,6 +98,15 @@ export async function POST(req: Request, { params }: Ctx) {
     console.error("project save: S3 version check failed", e);
     return Response.json({ error: "Could not verify project version" }, { status: 502 });
   }
+
+  const filesUnchanged =
+    remoteEtag !== null &&
+    remoteEtag === project.s3_etag &&
+    remoteCss === input.css &&
+    input.csv === project.csv &&
+    input.css === project.css &&
+    (input.themeId ?? null) === project.theme_id &&
+    input.photo === undefined;
 
   const claimTime = new Date().toISOString();
   const { data: claimed, error: claimError } = await supabase
@@ -129,14 +141,17 @@ export async function POST(req: Request, { params }: Ctx) {
   }
 
   try {
-    const etag = await putCsv(key, input.csv);
-    await putCss(cssKey(key), input.css);
-    if (input.photo !== undefined) {
-      if (input.photo) {
-        const base64 = input.photo.slice("data:image/jpeg;base64,".length);
-        await putPhoto(photoKey(key), Buffer.from(base64, "base64"));
-      } else {
-        await deletePhoto(photoKey(key));
+    let etag = remoteEtag;
+    if (!filesUnchanged) {
+      etag = await putCsv(key, input.csv);
+      await putCss(cssKey(key), input.css);
+      if (input.photo !== undefined) {
+        if (input.photo) {
+          const base64 = input.photo.slice("data:image/jpeg;base64,".length);
+          await putPhoto(photoKey(key), Buffer.from(base64, "base64"));
+        } else {
+          await deletePhoto(photoKey(key));
+        }
       }
     }
 
@@ -146,6 +161,7 @@ export async function POST(req: Request, { params }: Ctx) {
         csv: input.csv,
         css: input.css,
         theme_id: input.themeId ?? null,
+        ...(input.settings !== undefined && { settings: input.settings }),
         s3_key: key,
         s3_etag: etag,
         synced_at: new Date().toISOString(),

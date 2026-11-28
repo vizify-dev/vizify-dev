@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import liveDot from "@/assets/icons/live-dot.svg";
 import Button, { buttonClass } from "@/components/Button";
@@ -42,6 +42,7 @@ import {
   type ResumeEditorMode,
   type ResumeStyleSettings,
 } from "@/lib/resume/form";
+import type { ProjectSettings } from "@/lib/projects";
 import { PROFESSION_PRESETS } from "@/lib/resume/presets";
 import {
   DEFAULT_ID_CARD_CSV,
@@ -96,6 +97,7 @@ type ConflictSave = {
   themeId: string | null;
   photo: string;
   expectedUpdatedAt: string;
+  settings?: ProjectSettings;
 };
 
 /** Removes every vizify:* key so the next person on this browser starts clean. */
@@ -162,6 +164,9 @@ export default function Playground({
   const etags = useRef<Partial<Record<View, string | null>>>({});
   const updatedAts = useRef<Partial<Record<View, string>>>({});
   const revisions = useRef<Partial<Record<View, number>>>({});
+  const projectSettingsRef = useRef<ProjectSettings>({});
+  const resumeSettingsRevisionRef = useRef(0);
+  const resumeSettingsPendingRef = useRef(false);
   const photoDirty = useRef(false);
   const dataRef = useRef(data);
   const photoRef = useRef(photo);
@@ -302,6 +307,22 @@ export default function Playground({
     return () => clearTimeout(t);
   }, [view, csv, css, loaded, userId, requestedProjectId]);
 
+  const applyResumeProjectPreferences = useCallback((project: CloudProject) => {
+    projectSettingsRef.current = project.settings ?? {};
+    resumeSettingsPendingRef.current = false;
+    const mode = project.settings?.resumeEditor?.mode ?? restoreResumeMode(project.id);
+    const style = project.settings?.resumeEditor?.style
+      ? normalizeResumeStyle(project.settings.resumeEditor.style)
+      : restoreResumeStyle(project.id);
+    setResumeMode(mode);
+    setResumeStyle(style);
+    const modeSaved = persistResumeMode(project.id, mode);
+    const styleSaved = persistResumeStyle(project.id, style);
+    setResumeModeError(
+      modeSaved && styleSaved ? "" : "Your browser could not save this editor preference.",
+    );
+  }, []);
+
   // Signed in: load the user's latest project for each view.
   useEffect(() => {
     if (!AUTH_ENABLED || !userId) return;
@@ -336,6 +357,7 @@ export default function Playground({
           photoDirty.current = false;
           photoRef.current = project.photo ?? "";
           setPhoto(project.photo ?? "");
+          if (project.view === "resume") applyResumeProjectPreferences(project);
           setCandidateIndex(0);
           viewRef.current = project.view;
           setView(project.view);
@@ -371,6 +393,7 @@ export default function Playground({
             return next;
           });
           const resumeProject = full.find((project) => project.view === "resume");
+          if (resumeProject) applyResumeProjectPreferences(resumeProject);
           photoDirty.current = false;
           photoRef.current = resumeProject?.photo ?? "";
           setPhoto(resumeProject?.photo ?? "");
@@ -392,7 +415,7 @@ export default function Playground({
     return () => {
       cancelled = true;
     };
-  }, [userId, requestedProjectId]);
+  }, [userId, requestedProjectId, applyResumeProjectPreferences]);
 
   function applyRemoteProject(project: CloudProject) {
     const viewKey = project.view;
@@ -411,10 +434,18 @@ export default function Playground({
       return next;
     });
     if (viewKey === "resume") {
+      applyResumeProjectPreferences(project);
       photoDirty.current = false;
       photoRef.current = project.photo ?? "";
       setPhoto(project.photo ?? "");
     }
+  }
+
+  function currentProjectSettings(): ProjectSettings {
+    return {
+      ...projectSettingsRef.current,
+      resumeEditor: { mode: resumeMode, style: resumeStyle },
+    };
   }
 
   function scheduleSaveRetry() {
@@ -456,6 +487,11 @@ export default function Playground({
     }
 
     const revision = revisions.current[viewToSave] ?? 0;
+    const settingsRevision = resumeSettingsRevisionRef.current;
+    const settingsToSave =
+      viewToSave === "resume" && resumeSettingsPendingRef.current
+        ? currentProjectSettings()
+        : undefined;
     const save = (async () => {
       setStatus("saving");
       setRetryableFailure(false);
@@ -470,6 +506,10 @@ export default function Playground({
             csvToSave,
             cssToSave,
             themeIdToSave,
+            undefined,
+            undefined,
+            false,
+            viewToSave === "resume" ? currentProjectSettings() : undefined,
           );
           id = created.id;
           projectIds.current[viewToSave] = id;
@@ -496,6 +536,8 @@ export default function Playground({
             themeIdToSave,
             updatedAt,
             photoToPersist,
+            false,
+            settingsToSave,
           );
         } catch (error) {
           if (error instanceof ProjectConflictError && error.updatedAt) {
@@ -506,6 +548,7 @@ export default function Playground({
               themeId: themeIdToSave,
               photo: photoToPersist ?? photoToSave,
               expectedUpdatedAt: error.updatedAt,
+              settings: settingsToSave,
             };
             setStatus("conflict");
             setConflictOpen(true);
@@ -516,6 +559,12 @@ export default function Playground({
 
         if (saved.updatedAt) updatedAts.current[viewToSave] = saved.updatedAt;
         if (saved.etag !== undefined) etags.current[viewToSave] = saved.etag;
+        if (viewToSave === "resume") {
+          projectSettingsRef.current = saved.settings ?? projectSettingsRef.current;
+          if (resumeSettingsRevisionRef.current === settingsRevision) {
+            resumeSettingsPendingRef.current = false;
+          }
+        }
         const unchanged = (revisions.current[viewToSave] ?? 0) === revision;
         dirty.current[viewToSave] = !unchanged;
         if (photoToPersist !== undefined && photoRef.current === photoToPersist) {
@@ -661,7 +710,7 @@ export default function Playground({
     );
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, cloudReady, view, csv, css, photo, themeId]);
+  }, [userId, cloudReady, view, csv, css, photo, themeId, resumeMode, resumeStyle]);
 
   // Pull S3 changes when the tab regains focus and every 30 s (skipped while there are unsaved edits).
   useEffect(() => {
@@ -700,6 +749,9 @@ export default function Playground({
     etags.current = {};
     updatedAts.current = {};
     revisions.current = {};
+    projectSettingsRef.current = {};
+    resumeSettingsPendingRef.current = false;
+    resumeSettingsRevisionRef.current = 0;
     setProjectManagerOpen(false);
     setCloudReady(false);
     photoDirty.current = false;
@@ -745,17 +797,30 @@ export default function Playground({
   const onCssChange = setCss;
   const resumePreviewCss = view === "resume" ? applyResumeStyle(css, resumeStyle) : css;
 
-  function chooseResumeMode(mode: ResumeEditorMode) {
+  function updateResumePreferences(mode: ResumeEditorMode, style: ResumeStyleSettings) {
+    const normalized = normalizeResumeStyle(style);
     setResumeMode(mode);
-    const saved = persistResumeMode("draft", mode);
+    setResumeStyle(normalized);
+    const scope = requestedProjectId ?? projectIds.current.resume ?? "draft";
+    const modeSaved = persistResumeMode(scope, mode);
+    const styleSaved = persistResumeStyle(scope, normalized);
+    const saved = modeSaved && styleSaved;
     setResumeModeError(saved ? "" : "Your browser could not save this editor preference.");
+    if (AUTH_ENABLED && userId) {
+      resumeSettingsPendingRef.current = true;
+      resumeSettingsRevisionRef.current += 1;
+      dirty.current.resume = true;
+      revisions.current.resume = (revisions.current.resume ?? 0) + 1;
+      setStatus("idle");
+    }
+  }
+
+  function chooseResumeMode(mode: ResumeEditorMode) {
+    updateResumePreferences(mode, resumeStyle);
   }
 
   function updateResumeStyle(style: ResumeStyleSettings) {
-    const normalized = normalizeResumeStyle(style);
-    setResumeStyle(normalized);
-    const saved = persistResumeStyle("draft", normalized);
-    setResumeModeError(saved ? "" : "Your browser could not save this editor preference.");
+    updateResumePreferences(resumeMode, style);
   }
 
   function chooseResumeTheme(themeId: string) {
@@ -896,6 +961,11 @@ export default function Playground({
       if (conflict) {
         const id = projectIds.current[conflict.view];
         if (!id) throw new Error("The project is unavailable.");
+        const settingsRevision = resumeSettingsRevisionRef.current;
+        const settings =
+          conflict.view === "resume" && resumeSettingsPendingRef.current
+            ? currentProjectSettings()
+            : conflict.settings;
         const saved = await saveProject(
           id,
           conflict.view,
@@ -905,8 +975,15 @@ export default function Playground({
           conflict.expectedUpdatedAt,
           conflict.photo,
           true,
+          settings,
         );
         if (saved.updatedAt) updatedAts.current[conflict.view] = saved.updatedAt;
+        if (conflict.view === "resume") {
+          projectSettingsRef.current = saved.settings ?? projectSettingsRef.current;
+          if (resumeSettingsRevisionRef.current === settingsRevision) {
+            resumeSettingsPendingRef.current = false;
+          }
+        }
         conflictSaveRef.current = null;
         setStatus("saved");
       } else if (conflictName) {
