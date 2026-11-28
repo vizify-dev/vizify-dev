@@ -16,6 +16,7 @@ import ViewSwitch, { type View } from "@/components/ViewSwitch";
 import AuthButton from "@/components/AuthButton";
 import SaveStatus, { type SaveState } from "@/components/SaveStatus";
 import Dashboard from "@/components/Dashboard";
+import SimpleResumeForm from "@/components/SimpleResumeForm";
 import { useUser } from "@/app/hooks/useUser";
 import { AUTH_ENABLED, DEFAULT_VIEW, isViewEnabled } from "@/lib/features";
 import { DEFAULT_CSV } from "@/lib/table/defaults";
@@ -32,13 +33,22 @@ import {
   type ThemeOption,
 } from "@/lib/resume/resume";
 import {
+  parseResume,
+  ResumeCsvError,
+  toCsv,
+  type ResumeEditorMode,
+  type ResumeProfile,
+} from "@/lib/resume/form";
+import {
   DEFAULT_ID_CARD_CSV,
   ID_CARD_THEMES,
   buildIdCardDocument,
 } from "@/lib/cards";
 import {
   persist,
+  persistResumeMode,
   restore,
+  restoreResumeMode,
   savePhoto,
   saveSidebar,
   VIEWS,
@@ -126,6 +136,8 @@ export default function Playground({
   const [conflictOpen, setConflictOpen] = useState(false);
   const [dataCollapsed, setDataCollapsed] = useState(false);
   const [cssCollapsed, setCssCollapsed] = useState(false);
+  const [resumeMode, setResumeMode] = useState<ResumeEditorMode>("simple");
+  const [resumeModeError, setResumeModeError] = useState("");
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
   const router = useRouter();
@@ -168,6 +180,17 @@ export default function Playground({
   const activeCandidateIndex =
     candidates && candidates.length > 0 ? Math.min(candidateIndex, candidates.length - 1) : 0;
   const resumeCsv = candidates?.[activeCandidateIndex]?.csv ?? csv;
+  const parsedResume = useMemo(() => {
+    if (view !== "resume") return null;
+    try {
+      return { data: parseResume(csv), error: "" };
+    } catch (error) {
+      return {
+        data: null,
+        error: error instanceof ResumeCsvError ? error.message : "The CSV could not be read.",
+      };
+    }
+  }, [csv, view]);
   const csvPhoto = useMemo(
     () =>
       parseCsv(resumeCsv).find((row) => row[0]?.trim().toLowerCase() === "photo")?.[4]?.trim() ??
@@ -203,6 +226,8 @@ export default function Playground({
   // Restore saved work after mount (avoids SSR hydration mismatch).
   useEffect(() => {
     const saved = restore();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setResumeMode(restoreResumeMode("draft"));
 
     setData((current) => {
       const restored: Work = {
@@ -711,6 +736,17 @@ export default function Playground({
   const onCsvChange = setCsv;
   const onCssChange = setCss;
 
+  function chooseResumeMode(mode: ResumeEditorMode) {
+    setResumeMode(mode);
+    const saved = persistResumeMode("draft", mode);
+    setResumeModeError(saved ? "" : "Your browser could not save this editor preference.");
+  }
+
+  function updateResumeProfile(profile: ResumeProfile) {
+    if (!parsedResume?.data) return;
+    setCsv(toCsv({ ...parsedResume.data, profile }));
+  }
+
   function changeView(nextView: View) {
     const previousView = viewRef.current;
     if (previousView !== nextView && dirty.current[previousView] && userId) {
@@ -959,6 +995,31 @@ export default function Playground({
 
         <ViewSwitch value={view} onChange={changeView} />
 
+        {view === "resume" && (
+          <div
+            role="group"
+            aria-label="Resume editor mode"
+            className="flex shrink-0 rounded-[8px] border border-line bg-sunken p-[3px]"
+          >
+            {(["simple", "advanced"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={resumeMode === mode}
+                onClick={() => chooseResumeMode(mode)}
+                className={`rounded-[6px] px-[10px] py-[6px] text-[12px] font-semibold capitalize ${
+                  resumeMode === mode ? "bg-white text-ink shadow-sm" : "text-ink3"
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+        )}
+        {resumeModeError && (
+          <span role="alert" className="text-[12px] text-red-700">{resumeModeError}</span>
+        )}
+
         {AUTH_ENABLED && (
           <Button variant="ghost" onClick={() => setProjectManagerOpen(true)}>
             Projects
@@ -1036,6 +1097,29 @@ export default function Playground({
           style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties}
           className="flex min-h-[480px] w-full shrink-0 flex-col gap-[8px] sm:min-h-[560px] lg:min-h-0 lg:w-(--sidebar-w) lg:flex-none"
         >
+          {view === "resume" && resumeMode === "simple" ? (
+            parsedResume?.data ? (
+              <SimpleResumeForm
+                profile={parsedResume.data.profile}
+                onChange={updateResumeProfile}
+              />
+            ) : (
+              <section className="rounded-[12px] border border-line bg-white p-[20px]">
+                <h2 className="text-[15px] font-bold text-ink">Fix your CSV first</h2>
+                <p role="alert" className="mt-[8px] text-[13px] text-red-700">
+                  {parsedResume?.error ?? "The resume CSV could not be read."}
+                </p>
+                <button
+                  type="button"
+                  className="mt-[12px] text-[13px] font-semibold text-accent-light hover:underline"
+                  onClick={() => chooseResumeMode("advanced")}
+                >
+                  Open Advanced mode
+                </button>
+              </section>
+            )
+          ) : (
+            <>
           <EditorPane
             label="DATA"
             filename={`${view === "table" ? "data" : view}.csv`}
@@ -1111,6 +1195,8 @@ export default function Playground({
             onToggle={() => setCssCollapsed((c) => !c)}
             onChange={onCssChange}
           />
+            </>
+          )}
         </div>
 
         <ResizeHandle

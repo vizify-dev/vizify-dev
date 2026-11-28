@@ -1,4 +1,5 @@
 import type { View } from "@/components/ViewSwitch";
+import type { ResumeEditorMode } from "@/lib/resume/form";
 
 export const VIEWS: View[] = ["table", "resume", "board", "cards", "certificates", "idcard"];
 export type Work = Record<View, { csv: string; css: string }>;
@@ -19,6 +20,26 @@ const KEYS: Record<View, { csv: string; css: string }> = {
 const VIEW_KEY = "vizify:view";
 const SIDEBAR_KEY = "vizify:sidebar";
 const PHOTO_KEY = "vizify:resume:photo";
+const RESUME_MODE_PREFIX = "vizify:resume:mode:";
+
+export function persistResumeMode(scope: string, mode: ResumeEditorMode): boolean {
+  try {
+    localStorage.setItem(`${RESUME_MODE_PREFIX}${scope}`, mode);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function restoreResumeMode(scope: string): ResumeEditorMode {
+  try {
+    return localStorage.getItem(`${RESUME_MODE_PREFIX}${scope}`) === "advanced"
+      ? "advanced"
+      : "simple";
+  } catch {
+    return "simple";
+  }
+}
 
 export function persist(view: View, csv: string, css: string): boolean {
   try {
