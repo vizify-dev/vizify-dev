@@ -13,6 +13,22 @@ export type ResumeJob = {
   dates: string;
   achievements: string[];
 };
+export type ResumeProject = {
+  id: string;
+  sourceIndex: number | null;
+  section: string;
+  name: string;
+  description: string;
+};
+export type ResumeEducation = {
+  id: string;
+  sourceIndex: number | null;
+  section: string;
+  degree: string;
+  institution: string;
+  dates: string;
+  details: string;
+};
 
 export type ResumeProfile = {
   name: string;
@@ -26,10 +42,16 @@ export type ResumeProfile = {
 export type ResumeData = {
   profile: ResumeProfile;
   jobs: ResumeJob[];
+  skills: string[];
+  projects: ResumeProject[];
+  education: ResumeEducation[];
   sourceRows: string[][];
   columns: Record<Column, number>;
   profileRows: Partial<Record<"name" | ProfileField, number>>;
   jobRows: number[];
+  skillRows: number[];
+  projectRows: number[];
+  educationRows: number[];
 };
 
 export class ResumeCsvError extends Error {
@@ -69,7 +91,13 @@ export function parseResume(csv: string): ResumeData {
   };
   const profileRows: ResumeData["profileRows"] = {};
   const jobs: ResumeJob[] = [];
+  const skills: string[] = [];
+  const projects: ResumeProject[] = [];
+  const education: ResumeEducation[] = [];
   const jobRows: number[] = [];
+  const skillRows: number[] = [];
+  const projectRows: number[] = [];
+  const educationRows: number[] = [];
 
   sourceRows.slice(1).forEach((row, offset) => {
     const sourceIndex = offset + 1;
@@ -106,10 +134,36 @@ export function parseResume(csv: string): ResumeData {
         dates: value("date"),
         achievements: splitItems(value("details")),
       });
+    } else if (/skill/i.test(section)) {
+      skills.push(...splitItems(value("details")));
+      skillRows.push(sourceIndex);
+    } else if (/project/i.test(section)) {
+      projectRows.push(sourceIndex);
+      projects.push({
+        id: `project:${sourceIndex}`,
+        sourceIndex,
+        section: value("section"),
+        name: value("title"),
+        description: value("details"),
+      });
+    } else if (/education|academic/i.test(section)) {
+      educationRows.push(sourceIndex);
+      education.push({
+        id: `education:${sourceIndex}`,
+        sourceIndex,
+        section: value("section"),
+        degree: value("title"),
+        institution: value("subtitle"),
+        dates: value("date"),
+        details: value("details"),
+      });
     }
   });
 
-  return { profile, jobs, sourceRows, columns, profileRows, jobRows };
+  return {
+    profile, jobs, skills, projects, education, sourceRows, columns, profileRows,
+    jobRows, skillRows, projectRows, educationRows,
+  };
 }
 
 function quoteCsv(value: string) {
@@ -118,7 +172,12 @@ function quoteCsv(value: string) {
 
 export function toCsv(data: ResumeData): string {
   const rows = data.sourceRows.map((row) => [...row]);
-  const removed = new Set(data.jobRows);
+  const removed = new Set([
+    ...data.jobRows,
+    ...data.skillRows,
+    ...data.projectRows,
+    ...data.educationRows,
+  ]);
   const set = (row: string[], column: Column, value: string) => {
     row[data.columns[column]] = value;
   };
@@ -169,6 +228,47 @@ export function toCsv(data: ResumeData): string {
     else {
       rows[job.sourceIndex] = row;
       removed.delete(job.sourceIndex);
+    }
+  }
+
+  if (data.skillRows.length) {
+    data.skillRows.forEach((sourceIndex, index) => {
+      const row = [...rows[sourceIndex]];
+      set(row, "details", index === 0 ? data.skills.filter(Boolean).join("|") : "");
+      rows[sourceIndex] = row;
+      removed.delete(sourceIndex);
+    });
+  } else if (data.skills.length) {
+    append({ section: "Technical Skills", details: data.skills.filter(Boolean).join("|") });
+  }
+
+  for (const project of data.projects) {
+    const row = project.sourceIndex === null
+      ? Array.from({ length: data.sourceRows[0].length }, () => "")
+      : [...(rows[project.sourceIndex] ?? [])];
+    set(row, "section", project.section || "Projects");
+    set(row, "title", project.name);
+    set(row, "details", project.description);
+    if (project.sourceIndex === null) rows.push(row);
+    else {
+      rows[project.sourceIndex] = row;
+      removed.delete(project.sourceIndex);
+    }
+  }
+
+  for (const education of data.education) {
+    const row = education.sourceIndex === null
+      ? Array.from({ length: data.sourceRows[0].length }, () => "")
+      : [...(rows[education.sourceIndex] ?? [])];
+    set(row, "section", education.section || "Education");
+    set(row, "title", education.degree);
+    set(row, "subtitle", education.institution);
+    set(row, "date", education.dates);
+    set(row, "details", education.details);
+    if (education.sourceIndex === null) rows.push(row);
+    else {
+      rows[education.sourceIndex] = row;
+      removed.delete(education.sourceIndex);
     }
   }
 

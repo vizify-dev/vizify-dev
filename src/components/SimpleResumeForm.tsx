@@ -1,6 +1,12 @@
 "use client";
 
-import type { ResumeData, ResumeJob } from "@/lib/resume/form";
+import { useState } from "react";
+import type {
+  ResumeData,
+  ResumeEducation,
+  ResumeJob,
+  ResumeProject,
+} from "@/lib/resume/form";
 
 const fieldClass =
   "mt-[5px] w-full rounded-[8px] border border-line bg-white px-[10px] py-[8px] text-[14px] text-ink outline-none focus:border-accent-light focus:ring-2 focus:ring-accent-light/20";
@@ -13,6 +19,8 @@ export default function SimpleResumeForm({
   data: ResumeData;
   onChange: (data: ResumeData) => void;
 }) {
+  const [skillDraft, setSkillDraft] = useState("");
+
   function updateProfile(field: keyof ResumeData["profile"], value: string) {
     onChange({ ...data, profile: { ...data.profile, [field]: value } });
   }
@@ -39,6 +47,31 @@ export default function SimpleResumeForm({
           achievements: [],
         },
       ],
+    });
+  }
+
+  function addSkill() {
+    const skill = skillDraft.trim();
+    if (!skill || data.skills.some((item) => item.toLowerCase() === skill.toLowerCase())) return;
+    onChange({ ...data, skills: [...data.skills, skill] });
+    setSkillDraft("");
+  }
+
+  function updateProject(index: number, patch: Partial<ResumeProject>) {
+    onChange({
+      ...data,
+      projects: data.projects.map((project, current) =>
+        current === index ? { ...project, ...patch } : project,
+      ),
+    });
+  }
+
+  function updateEducation(index: number, patch: Partial<ResumeEducation>) {
+    onChange({
+      ...data,
+      education: data.education.map((education, current) =>
+        current === index ? { ...education, ...patch } : education,
+      ),
     });
   }
 
@@ -157,6 +190,194 @@ export default function SimpleResumeForm({
           onClick={addJob}
         >
           + Add experience
+        </button>
+      </section>
+
+      <section className="rounded-[12px] border border-line bg-white p-[16px] sm:p-[20px]">
+        <h2 className="mb-[14px] text-[15px] font-bold text-ink">Skills</h2>
+        <div className="flex flex-wrap gap-[7px]">
+          {data.skills.map((skill, index) => (
+            <span
+              key={`${skill}:${index}`}
+              className="inline-flex items-center gap-[7px] rounded-full bg-sky-50 px-[10px] py-[6px] text-[12px] text-ink"
+            >
+              {skill}
+              <button
+                type="button"
+                aria-label={`Remove ${skill}`}
+                className="font-bold text-ink3 hover:text-red-700"
+                onClick={() =>
+                  onChange({ ...data, skills: data.skills.filter((_, current) => current !== index) })
+                }
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+        <form
+          className="mt-[12px] flex gap-[8px]"
+          onSubmit={(event) => {
+            event.preventDefault();
+            addSkill();
+          }}
+        >
+          <input
+            className={`${fieldClass} mt-0`}
+            aria-label="Add a skill"
+            placeholder="Type a skill and press Enter"
+            value={skillDraft}
+            onChange={(event) => setSkillDraft(event.target.value)}
+          />
+          <button type="submit" className="shrink-0 rounded-[8px] bg-ink px-[12px] text-[12px] font-semibold text-white">
+            Add
+          </button>
+        </form>
+      </section>
+
+      <section className="rounded-[12px] border border-line bg-white p-[16px] sm:p-[20px]">
+        <h2 className="mb-[14px] text-[15px] font-bold text-ink">Projects</h2>
+        <div className="space-y-[10px]">
+          {data.projects.map((project, index) => (
+            <article key={project.id} className="rounded-[9px] bg-sunken p-[12px]">
+              <label className={labelClass}>
+                Project name
+                <input
+                  className={fieldClass}
+                  value={project.name}
+                  onChange={(event) => updateProject(index, { name: event.target.value })}
+                />
+              </label>
+              <label className={`${labelClass} mt-[10px]`}>
+                Description
+                <textarea
+                  className={`${fieldClass} min-h-[75px] resize-y`}
+                  value={project.description.split("|").join("\n")}
+                  onChange={(event) =>
+                    updateProject(index, {
+                      description: event.target.value.split(/\r?\n/).join("|"),
+                    })
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                className="mt-[8px] text-[12px] font-semibold text-red-700 hover:underline"
+                onClick={() =>
+                  onChange({
+                    ...data,
+                    projects: data.projects.filter((_, current) => current !== index),
+                  })
+                }
+              >
+                Remove project
+              </button>
+            </article>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="mt-[12px] rounded-[7px] border border-line px-[11px] py-[7px] text-[12px] font-semibold text-ink hover:bg-sunken"
+          onClick={() =>
+            onChange({
+              ...data,
+              projects: [
+                ...data.projects,
+                {
+                  id: `project:new:${Date.now()}`,
+                  sourceIndex: null,
+                  section: "Projects",
+                  name: "",
+                  description: "",
+                },
+              ],
+            })
+          }
+        >
+          + Add project
+        </button>
+      </section>
+
+      <section className="rounded-[12px] border border-line bg-white p-[16px] sm:p-[20px]">
+        <h2 className="mb-[14px] text-[15px] font-bold text-ink">Education</h2>
+        <div className="space-y-[10px]">
+          {data.education.map((education, index) => (
+            <article key={education.id} className="rounded-[9px] bg-sunken p-[12px]">
+              <div className="grid gap-[10px] sm:grid-cols-2">
+                <label className={labelClass}>
+                  Degree
+                  <input
+                    className={fieldClass}
+                    value={education.degree}
+                    onChange={(event) => updateEducation(index, { degree: event.target.value })}
+                  />
+                </label>
+                <label className={labelClass}>
+                  Institution
+                  <input
+                    className={fieldClass}
+                    value={education.institution}
+                    onChange={(event) => updateEducation(index, { institution: event.target.value })}
+                  />
+                </label>
+                <label className={`${labelClass} sm:col-span-2`}>
+                  Dates
+                  <input
+                    className={fieldClass}
+                    value={education.dates}
+                    onChange={(event) => updateEducation(index, { dates: event.target.value })}
+                  />
+                </label>
+                <label className={`${labelClass} sm:col-span-2`}>
+                  Details
+                  <textarea
+                    className={`${fieldClass} min-h-[65px] resize-y`}
+                    value={education.details.split("|").join("\n")}
+                    onChange={(event) =>
+                      updateEducation(index, {
+                        details: event.target.value.split(/\r?\n/).join("|"),
+                      })
+                    }
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                className="mt-[8px] text-[12px] font-semibold text-red-700 hover:underline"
+                onClick={() =>
+                  onChange({
+                    ...data,
+                    education: data.education.filter((_, current) => current !== index),
+                  })
+                }
+              >
+                Remove education
+              </button>
+            </article>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="mt-[12px] rounded-[7px] border border-line px-[11px] py-[7px] text-[12px] font-semibold text-ink hover:bg-sunken"
+          onClick={() =>
+            onChange({
+              ...data,
+              education: [
+                ...data.education,
+                {
+                  id: `education:new:${Date.now()}`,
+                  sourceIndex: null,
+                  section: "Education",
+                  degree: "",
+                  institution: "",
+                  dates: "",
+                  details: "",
+                },
+              ],
+            })
+          }
+        >
+          + Add education
         </button>
       </section>
     </div>

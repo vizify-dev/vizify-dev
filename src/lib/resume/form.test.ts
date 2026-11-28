@@ -57,6 +57,28 @@ describe("resume profile CSV adapter", () => {
     expect(parseResume(toCsv({ ...edited, jobs: [] })).jobs).toEqual([]);
   });
 
+  it("round-trips skills, projects, and education edits", () => {
+    const data = parseResume(
+      `${CSV}Technical Skills,,,,TypeScript|React
+Project,Resume builder,,,Built a resume tool.
+Education,Computer Science,University,2020,Graduated
+`,
+    );
+    const edited = {
+      ...data,
+      skills: [...data.skills, "Accessibility"],
+      projects: [{ ...data.projects[0], description: "Built and shipped a resume tool." }],
+      education: [{ ...data.education[0], institution: "Example University" }],
+    };
+
+    const output = toCsv(edited);
+    const restored = parseResume(output);
+
+    expect(restored.skills).toEqual(["TypeScript", "React", "Accessibility"]);
+    expect(restored.projects[0].description).toBe("Built and shipped a resume tool.");
+    expect(restored.education[0].institution).toBe("Example University");
+  });
+
   it("rejects CSV without the resume renderer columns", () => {
     expect(() => parseResume("section,title,details\nName,Ada,Engineer")).toThrow(
       /must include/i,
