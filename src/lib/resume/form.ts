@@ -4,6 +4,15 @@ const REQUIRED_COLUMNS = ["section", "title", "subtitle", "date", "details"] as 
 type Column = (typeof REQUIRED_COLUMNS)[number];
 type ProfileField = "email" | "phone" | "location" | "summary";
 export type ResumeEditorMode = "simple" | "advanced";
+export type ResumeJob = {
+  id: string;
+  sourceIndex: number | null;
+  section: string;
+  role: string;
+  company: string;
+  dates: string;
+  achievements: string[];
+};
 
 export type ResumeProfile = {
   name: string;
@@ -16,9 +25,11 @@ export type ResumeProfile = {
 
 export type ResumeData = {
   profile: ResumeProfile;
+  jobs: ResumeJob[];
   sourceRows: string[][];
   columns: Record<Column, number>;
   profileRows: Partial<Record<"name" | ProfileField, number>>;
+  jobRows: number[];
 };
 
 export class ResumeCsvError extends Error {
@@ -29,6 +40,7 @@ export class ResumeCsvError extends Error {
 }
 
 const normalize = (value: string) => value.trim().toLowerCase();
+const splitItems = (value: string) => value.split("|").map((item) => item.trim()).filter(Boolean);
 
 export function parseResume(csv: string): ResumeData {
   const sourceRows = parseCsv(csv);
@@ -56,6 +68,8 @@ export function parseResume(csv: string): ResumeData {
     summary: "",
   };
   const profileRows: ResumeData["profileRows"] = {};
+  const jobs: ResumeJob[] = [];
+  const jobRows: number[] = [];
 
   sourceRows.slice(1).forEach((row, offset) => {
     const sourceIndex = offset + 1;
@@ -81,10 +95,21 @@ export function parseResume(csv: string): ResumeData {
     } else if (/about|summary|profile|objective/i.test(section) && profileRows.summary === undefined) {
       profile.summary = value("details");
       profileRows.summary = sourceIndex;
+    } else if (/experience|employment|work/i.test(section)) {
+      jobRows.push(sourceIndex);
+      jobs.push({
+        id: `job:${sourceIndex}`,
+        sourceIndex,
+        section: value("section"),
+        role: value("title"),
+        company: value("subtitle"),
+        dates: value("date"),
+        achievements: splitItems(value("details")),
+      });
     }
   });
 
-  return { profile, sourceRows, columns, profileRows };
+  return { profile, jobs, sourceRows, columns, profileRows, jobRows };
 }
 
 function quoteCsv(value: string) {
@@ -93,6 +118,7 @@ function quoteCsv(value: string) {
 
 export function toCsv(data: ResumeData): string {
   const rows = data.sourceRows.map((row) => [...row]);
+  const removed = new Set(data.jobRows);
   const set = (row: string[], column: Column, value: string) => {
     row[data.columns[column]] = value;
   };
@@ -129,5 +155,25 @@ export function toCsv(data: ResumeData): string {
     set(rows[data.profileRows.summary], "details", data.profile.summary);
   }
 
-  return rows.map((row) => row.map(quoteCsv).join(",")).join("\n") + "\n";
+  for (const job of data.jobs) {
+    const row =
+      job.sourceIndex === null
+        ? Array.from({ length: data.sourceRows[0].length }, () => "")
+        : [...(rows[job.sourceIndex] ?? [])];
+    set(row, "section", job.section || "Work Experience");
+    set(row, "title", job.role);
+    set(row, "subtitle", job.company);
+    set(row, "date", job.dates);
+    set(row, "details", job.achievements.filter(Boolean).join("|"));
+    if (job.sourceIndex === null) rows.push(row);
+    else {
+      rows[job.sourceIndex] = row;
+      removed.delete(job.sourceIndex);
+    }
+  }
+
+  return rows
+    .filter((_, index) => index === 0 || !removed.has(index))
+    .map((row) => row.map(quoteCsv).join(","))
+    .join("\n") + "\n";
 }

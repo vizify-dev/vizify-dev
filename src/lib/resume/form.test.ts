@@ -30,6 +30,33 @@ describe("resume profile CSV adapter", () => {
     expect(parseResume(output).profile.summary).toBe('First line,\nthen "quoted" text.');
   });
 
+  it("adds, edits, and removes experience rows without changing other sections", () => {
+    const data = parseResume(CSV);
+    const edited = {
+      ...data,
+      jobs: [
+        { ...data.jobs[0], role: "Senior Engineer", achievements: ["Built a new engine."] },
+        {
+          id: "job:new",
+          sourceIndex: null,
+          section: "Work Experience",
+          role: "Inventor",
+          company: "Difference Engine",
+          dates: "1842",
+          achievements: ["Designed a prototype."],
+        },
+      ],
+    };
+    const output = toCsv(edited);
+
+    expect(parseResume(output).jobs.map((job) => job.role)).toEqual([
+      "Senior Engineer",
+      "Inventor",
+    ]);
+    expect(output).toContain("About Me,,,,Builds thoughtful software.");
+    expect(parseResume(toCsv({ ...edited, jobs: [] })).jobs).toEqual([]);
+  });
+
   it("rejects CSV without the resume renderer columns", () => {
     expect(() => parseResume("section,title,details\nName,Ada,Engineer")).toThrow(
       /must include/i,

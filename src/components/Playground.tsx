@@ -37,7 +37,6 @@ import {
   ResumeCsvError,
   toCsv,
   type ResumeEditorMode,
-  type ResumeProfile,
 } from "@/lib/resume/form";
 import {
   DEFAULT_ID_CARD_CSV,
@@ -742,11 +741,6 @@ export default function Playground({
     setResumeModeError(saved ? "" : "Your browser could not save this editor preference.");
   }
 
-  function updateResumeProfile(profile: ResumeProfile) {
-    if (!parsedResume?.data) return;
-    setCsv(toCsv({ ...parsedResume.data, profile }));
-  }
-
   function changeView(nextView: View) {
     const previousView = viewRef.current;
     if (previousView !== nextView && dirty.current[previousView] && userId) {
@@ -1100,8 +1094,8 @@ export default function Playground({
           {view === "resume" && resumeMode === "simple" ? (
             parsedResume?.data ? (
               <SimpleResumeForm
-                profile={parsedResume.data.profile}
-                onChange={updateResumeProfile}
+                data={parsedResume.data}
+                onChange={(next) => setCsv(toCsv(next))}
               />
             ) : (
               <section className="rounded-[12px] border border-line bg-white p-[20px]">

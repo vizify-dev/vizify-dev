@@ -1,20 +1,45 @@
 "use client";
 
-import type { ResumeProfile } from "@/lib/resume/form";
+import type { ResumeData, ResumeJob } from "@/lib/resume/form";
 
 const fieldClass =
   "mt-[5px] w-full rounded-[8px] border border-line bg-white px-[10px] py-[8px] text-[14px] text-ink outline-none focus:border-accent-light focus:ring-2 focus:ring-accent-light/20";
 const labelClass = "block text-[12px] font-semibold text-ink3";
 
 export default function SimpleResumeForm({
-  profile,
+  data,
   onChange,
 }: {
-  profile: ResumeProfile;
-  onChange: (profile: ResumeProfile) => void;
+  data: ResumeData;
+  onChange: (data: ResumeData) => void;
 }) {
-  function update(field: keyof ResumeProfile, value: string) {
-    onChange({ ...profile, [field]: value });
+  function updateProfile(field: keyof ResumeData["profile"], value: string) {
+    onChange({ ...data, profile: { ...data.profile, [field]: value } });
+  }
+
+  function updateJob(index: number, patch: Partial<ResumeJob>) {
+    onChange({
+      ...data,
+      jobs: data.jobs.map((job, current) => current === index ? { ...job, ...patch } : job),
+    });
+  }
+
+  function addJob() {
+    onChange({
+      ...data,
+      jobs: [
+        ...data.jobs,
+        {
+          id: `job:new:${Date.now()}`,
+          sourceIndex: null,
+          section: "Work Experience",
+          role: "",
+          company: "",
+          dates: "",
+          achievements: [],
+        },
+      ],
+    });
   }
 
   return (
@@ -26,16 +51,16 @@ export default function SimpleResumeForm({
             Name
             <input
               className={fieldClass}
-              value={profile.name}
-              onChange={(event) => update("name", event.target.value)}
+              value={data.profile.name}
+              onChange={(event) => updateProfile("name", event.target.value)}
             />
           </label>
           <label className={labelClass}>
             Professional title
             <input
               className={fieldClass}
-              value={profile.title}
-              onChange={(event) => update("title", event.target.value)}
+              value={data.profile.title}
+              onChange={(event) => updateProfile("title", event.target.value)}
             />
           </label>
           <label className={labelClass}>
@@ -43,8 +68,8 @@ export default function SimpleResumeForm({
             <input
               className={fieldClass}
               type="email"
-              value={profile.email}
-              onChange={(event) => update("email", event.target.value)}
+              value={data.profile.email}
+              onChange={(event) => updateProfile("email", event.target.value)}
             />
           </label>
           <label className={labelClass}>
@@ -52,27 +77,87 @@ export default function SimpleResumeForm({
             <input
               className={fieldClass}
               type="tel"
-              value={profile.phone}
-              onChange={(event) => update("phone", event.target.value)}
+              value={data.profile.phone}
+              onChange={(event) => updateProfile("phone", event.target.value)}
             />
           </label>
           <label className={`${labelClass} sm:col-span-2`}>
             Location
             <input
               className={fieldClass}
-              value={profile.location}
-              onChange={(event) => update("location", event.target.value)}
+              value={data.profile.location}
+              onChange={(event) => updateProfile("location", event.target.value)}
             />
           </label>
           <label className={`${labelClass} sm:col-span-2`}>
             Summary
             <textarea
               className={`${fieldClass} min-h-[110px] resize-y`}
-              value={profile.summary}
-              onChange={(event) => update("summary", event.target.value)}
+              value={data.profile.summary}
+              onChange={(event) => updateProfile("summary", event.target.value)}
             />
           </label>
         </div>
+      </section>
+
+      <section className="rounded-[12px] border border-line bg-white p-[16px] sm:p-[20px]">
+        <h2 className="mb-[14px] text-[15px] font-bold text-ink">Experience</h2>
+        <div className="space-y-[12px]">
+          {data.jobs.map((job, index) => (
+            <article key={job.id} className="rounded-[9px] bg-sunken p-[12px]">
+              <div className="grid gap-[10px] sm:grid-cols-2">
+                <label className={labelClass}>
+                  Role
+                  <input
+                    className={fieldClass}
+                    value={job.role}
+                    onChange={(event) => updateJob(index, { role: event.target.value })}
+                  />
+                </label>
+                <label className={labelClass}>
+                  Company
+                  <input
+                    className={fieldClass}
+                    value={job.company}
+                    onChange={(event) => updateJob(index, { company: event.target.value })}
+                  />
+                </label>
+                <label className={`${labelClass} sm:col-span-2`}>
+                  Dates
+                  <input
+                    className={fieldClass}
+                    value={job.dates}
+                    onChange={(event) => updateJob(index, { dates: event.target.value })}
+                  />
+                </label>
+                <label className={`${labelClass} sm:col-span-2`}>
+                  Achievements <span className="font-normal">(one per line)</span>
+                  <textarea
+                    className={`${fieldClass} min-h-[90px] resize-y`}
+                    value={job.achievements.join("\n")}
+                    onChange={(event) =>
+                      updateJob(index, { achievements: event.target.value.split(/\r?\n/) })
+                    }
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                className="mt-[8px] text-[12px] font-semibold text-red-700 hover:underline"
+                onClick={() => onChange({ ...data, jobs: data.jobs.filter((_, current) => current !== index) })}
+              >
+                Remove experience
+              </button>
+            </article>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="mt-[12px] rounded-[7px] border border-line px-[11px] py-[7px] text-[12px] font-semibold text-ink hover:bg-sunken"
+          onClick={addJob}
+        >
+          + Add experience
+        </button>
       </section>
     </div>
   );
