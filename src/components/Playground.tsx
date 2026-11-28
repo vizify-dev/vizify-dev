@@ -42,6 +42,7 @@ import {
   type ResumeEditorMode,
   type ResumeStyleSettings,
 } from "@/lib/resume/form";
+import { PROFESSION_PRESETS } from "@/lib/resume/presets";
 import {
   DEFAULT_ID_CARD_CSV,
   ID_CARD_THEMES,
@@ -144,6 +145,7 @@ export default function Playground({
   const [resumeMode, setResumeMode] = useState<ResumeEditorMode>("simple");
   const [resumeModeError, setResumeModeError] = useState("");
   const [resumeStyle, setResumeStyle] = useState<ResumeStyleSettings>(DEFAULT_RESUME_STYLE);
+  const [schemaGuideOpen, setSchemaGuideOpen] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
   const router = useRouter();
@@ -761,6 +763,19 @@ export default function Playground({
     if (selected) setCss(selected.css);
   }
 
+  function applyProfession(profession: string) {
+    const preset = PROFESSION_PRESETS.find((item) => item.id === profession);
+    if (!preset) return;
+    if (!isResumeSample(csv) && !window.confirm("This replaces your current resume content. Continue?")) {
+      return;
+    }
+
+    const presetTheme = resumeThemes.find((item) => item.id === preset.themeId);
+    if (theme && presetTheme) setCss(presetTheme.css);
+    setCandidateIndex(0);
+    setCsv(preset.csv);
+  }
+
   function changeView(nextView: View) {
     const previousView = viewRef.current;
     if (previousView !== nextView && dirty.current[previousView] && userId) {
@@ -1106,6 +1121,30 @@ export default function Playground({
         </div>
       </Dialog>
 
+      <Dialog
+        open={schemaGuideOpen}
+        onClose={() => setSchemaGuideOpen(false)}
+        className="relative z-50"
+      >
+        <div className="fixed inset-0 bg-black/40" aria-hidden="true" />
+        <div className="fixed inset-0 flex items-center justify-center p-[16px]">
+          <DialogPanel className="w-full max-w-[560px] rounded-[12px] bg-surface p-[24px] shadow-xl">
+            <DialogTitle className="text-[18px] font-semibold text-ink">
+              Resume CSV schema
+            </DialogTitle>
+            <p className="mt-[8px] text-[13px] text-ink3">
+              Keep these five columns in this order. Each row represents a profile field or resume entry.
+            </p>
+            <pre className="mt-[16px] overflow-x-auto rounded-[8px] bg-sunken p-[12px] text-[12px] text-ink">
+              section,title,subtitle,date,details{"\n"}Name,Your Name,Your Title,,{"\n"}About Me,,,,A short summary
+            </pre>
+            <Button className="mt-[18px]" onClick={() => setSchemaGuideOpen(false)}>
+              Close
+            </Button>
+          </DialogPanel>
+        </div>
+      </Dialog>
+
       <main className="flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden">
         <div
           style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties}
@@ -1126,6 +1165,7 @@ export default function Playground({
                     ["resume-editorial", "resume-classic", "resume-studio"].includes(item.id),
                   )
                   .map(({ id, name }) => ({ id, name }))}
+                onProfessionChange={applyProfession}
               />
             ) : (
               <section className="rounded-[12px] border border-line bg-white p-[20px]">
@@ -1144,6 +1184,18 @@ export default function Playground({
             )
           ) : (
             <>
+          {view === "resume" && resumeMode === "advanced" && (
+            <div className="rounded-[8px] bg-sky-50 px-[12px] py-[9px] text-[12px] text-ink3 lg:hidden">
+              Advanced CSV and CSS editing is easier on a larger screen.{" "}
+              <button
+                type="button"
+                className="font-semibold text-accent-light underline"
+                onClick={() => chooseResumeMode("simple")}
+              >
+                Switch to Simple mode
+              </button>
+            </div>
+          )}
           <EditorPane
             label="DATA"
             filename={`${view === "table" ? "data" : view}.csv`}
@@ -1170,6 +1222,15 @@ export default function Playground({
                       onRemove={onRemovePhoto}
                     />
                   )}
+                  {resumeMode === "advanced" && (
+                    <button
+                      type="button"
+                      className="text-[11px] font-semibold text-accent-light hover:underline"
+                      onClick={() => setSchemaGuideOpen(true)}
+                    >
+                      Schema guide
+                    </button>
+                  )}
                 </div>
               ) : undefined
             }
@@ -1184,34 +1245,49 @@ export default function Playground({
             label="CSS"
             filename="styles.css"
             action={
-              <Select
-                label="Theme"
-                value={theme?.id ?? "custom"}
-                display={`Theme: ${theme?.name ?? "Custom"}`}
-                onChange={(id) => {
-                  const nextTheme = themeList.find((t) => t.id === id);
+              <div className="flex items-center gap-[8px]">
+                <Select
+                  label="Theme"
+                  value={theme?.id ?? "custom"}
+                  display={`Theme: ${theme?.name ?? "Custom"}`}
+                  onChange={(id) => {
+                    const nextTheme = themeList.find((t) => t.id === id);
 
-                  if (!nextTheme) return;
+                    if (!nextTheme) return;
 
-                  setCss(nextTheme.css);
+                    setCss(nextTheme.css);
 
-                  if (
-                    view === "resume" &&
-                    nextTheme.sample &&
-                    isResumeSample(csv)
-                  ) {
-                    setCsv(nextTheme.sample);
-                  }
-                }}
-                options={[
-                  ...themeList.map((t) => ({
-                    value: t.id,
-                    label: t.name,
-                    hint: t.pro ? "free account" : undefined,
-                  })),
-                  { value: "custom", label: "Custom", disabled: true },
-                ]}
-              />
+                    if (
+                      view === "resume" &&
+                      nextTheme.sample &&
+                      isResumeSample(csv)
+                    ) {
+                      setCsv(nextTheme.sample);
+                    }
+                  }}
+                  options={[
+                    ...themeList.map((t) => ({
+                      value: t.id,
+                      label: t.name,
+                      hint: t.pro ? "free account" : undefined,
+                    })),
+                    { value: "custom", label: "Custom", disabled: true },
+                  ]}
+                />
+                {view === "resume" && resumeMode === "advanced" && (
+                  <button
+                    type="button"
+                    className="text-[11px] font-semibold text-accent-light hover:underline"
+                    onClick={() => {
+                      const baseTheme = resumeThemes.find((item) => item.id === "resume-classic");
+                      if (baseTheme) setCss(baseTheme.css);
+                      updateResumeStyle(DEFAULT_RESUME_STYLE);
+                    }}
+                  >
+                    Reset styles
+                  </button>
+                )}
+              </div>
             }
             language="css"
             value={css}

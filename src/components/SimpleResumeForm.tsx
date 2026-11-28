@@ -8,6 +8,10 @@ import type {
   ResumeProject,
   ResumeStyleSettings,
 } from "@/lib/resume/form";
+import {
+  PROFESSION_PRESETS,
+  type ProfessionPresetId,
+} from "@/lib/resume/presets";
 
 const fieldClass =
   "mt-[5px] w-full rounded-[8px] border border-line bg-white px-[10px] py-[8px] text-[14px] text-ink outline-none focus:border-accent-light focus:ring-2 focus:ring-accent-light/20";
@@ -22,6 +26,7 @@ export default function SimpleResumeForm({
   onThemeChange,
   customCss,
   themes,
+  onProfessionChange,
 }: {
   data: ResumeData;
   onChange: (data: ResumeData) => void;
@@ -31,6 +36,7 @@ export default function SimpleResumeForm({
   onThemeChange: (themeId: string) => void;
   customCss: boolean;
   themes: Array<{ id: string; name: string }>;
+  onProfessionChange: (profession: ProfessionPresetId) => void;
 }) {
   const [skillDraft, setSkillDraft] = useState("");
 
@@ -90,6 +96,22 @@ export default function SimpleResumeForm({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-[12px] overflow-y-auto p-[10px] sm:p-[16px]">
+      <label className={labelClass}>
+        Starter content
+        <select
+          className={fieldClass}
+          value=""
+          onChange={(event) => {
+            if (event.target.value) onProfessionChange(event.target.value as ProfessionPresetId);
+          }}
+        >
+          <option value="">Choose a profession starter…</option>
+          {PROFESSION_PRESETS.map((preset) => (
+            <option key={preset.id} value={preset.id}>{preset.label}</option>
+          ))}
+        </select>
+      </label>
+
       <section className="rounded-[12px] border border-line bg-white p-[16px] sm:p-[20px]">
         <h2 className="mb-[14px] text-[15px] font-bold text-ink">Visual style</h2>
         <div className="grid gap-[8px] sm:grid-cols-3">

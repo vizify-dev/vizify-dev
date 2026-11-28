@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyResumeStyle, parseResume, toCsv } from "./form";
+import { PROFESSION_PRESETS } from "./presets";
 
 const CSV = `section,title,subtitle,date,details
 Name,Ada Lovelace,Engineer,,
@@ -96,5 +97,21 @@ Education,Computer Science,University,2020,Graduated
     expect(result).toContain(customCss);
     expect(result).toContain("--accent: #0f766e");
     expect(result).toContain("--resume-text-size: 16px");
+  });
+
+  it("provides complete editable starter resumes for each profession", () => {
+    expect(PROFESSION_PRESETS.map((preset) => preset.label)).toEqual([
+      "Engineer",
+      "Analyst",
+      "Product",
+      "Marketer",
+      "Fresher",
+    ]);
+    for (const preset of PROFESSION_PRESETS) {
+      const resume = parseResume(preset.csv);
+      expect(resume.profile.title).toBe(preset.title);
+      expect(resume.jobs).toHaveLength(1);
+      expect(resume.skills.length).toBeGreaterThan(0);
+    }
   });
 });
