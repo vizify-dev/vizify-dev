@@ -17,6 +17,11 @@ const fieldClass =
   "mt-[5px] w-full rounded-[8px] border border-line bg-white px-[10px] py-[8px] text-[14px] text-ink outline-none focus:border-accent-light focus:ring-2 focus:ring-accent-light/20";
 const labelClass = "block text-[12px] font-semibold text-ink3";
 const accentColors = ["#2563eb", "#0f766e", "#be123c", "#7c3aed", "#d97706"];
+const themeDescriptions: Record<string, string> = {
+  "resume-classic": "A centered header and traditional, easy-to-scan sections.",
+  "resume-editorial": "Bold headings and a spacious, magazine-inspired layout.",
+  "resume-studio": "Warm paper tones and a creative, modern feel.",
+};
 export default function SimpleResumeForm({
   data,
   onChange,
@@ -129,6 +134,9 @@ export default function SimpleResumeForm({
               }`}
             >
               <span className="block text-[13px] font-bold text-ink">{item.name}</span>
+              <span className="mt-[5px] block text-[11px] leading-[15px] text-ink3">
+                {themeDescriptions[item.id]}
+              </span>
             </button>
           ))}
         </div>
@@ -137,7 +145,7 @@ export default function SimpleResumeForm({
             Custom styles are kept. Accent and typography controls won’t replace your CSS.
           </p>
         )}
-        <div className="mt-[16px] grid gap-[16px] sm:grid-cols-2">
+        <div className="mt-[16px] grid gap-[16px]">
           <div>
             <span className={labelClass}>Accent color</span>
             <div className="mt-[8px] flex flex-wrap gap-[9px]">
@@ -148,7 +156,7 @@ export default function SimpleResumeForm({
                   aria-label={`Set accent color ${color}`}
                   aria-pressed={style.accent === color}
                   onClick={() => onStyleChange({ ...style, accent: color })}
-                  className={`size-[30px] rounded-full border-2 ${
+                  className={`size-[30px] rounded-full border-2 transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-light focus-visible:ring-offset-2 ${
                     style.accent === color ? "border-ink ring-2 ring-ink/15" : "border-white shadow"
                   }`}
                   style={{ backgroundColor: color }}
