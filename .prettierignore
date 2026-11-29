@@ -5,3 +5,5 @@ pnpm-lock.yaml
 public
 *.generated.*
 src/**/*.generated.*
+src/**/templates/
+*.html
