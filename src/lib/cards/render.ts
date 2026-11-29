@@ -69,7 +69,13 @@ function fill(template: string, values: Record<string, string>): string {
 }
 
 const initials = (name: string) =>
-  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
 
 /** Only plain web images and data URLs; anything else (javascript:, file:) is dropped. */
 const safeImage = (url: string) => (/^(https?:\/\/|data:image\/)/i.test(url) ? url : "");
@@ -149,15 +155,11 @@ export function buildCardsDocument(
       const quote = (value: string) => `"${value.replace(/"/g, '""')}"`;
       const normalizedCsv = [
         LEGACY_HEADERS,
-        ...rows.map((row) => indexes.map((index) => (index < 0 ? "" : row[index] ?? ""))),
+        ...rows.map((row) => indexes.map((index) => (index < 0 ? "" : (row[index] ?? "")))),
       ]
         .map((row) => row.map(quote).join(","))
         .join("\n");
-      return buildDocument(
-        normalizedCsv,
-        `${css}\n${LEGACY_PRINT_CSS}`,
-        interactive,
-      );
+      return buildDocument(normalizedCsv, `${css}\n${LEGACY_PRINT_CSS}`, interactive);
     }
   }
 

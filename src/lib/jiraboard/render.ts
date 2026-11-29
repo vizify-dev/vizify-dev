@@ -23,9 +23,20 @@ import RUNTIME from "./runtime/board.runtime.generated.txt";
 const SCRIPT = SCRIPT_HTML.replace("/* BOARD_RUNTIME */", () => RUNTIME);
 
 const ORDER = [
-  "backlog", "to do", "todo", "open", "selected for development",
-  "in progress", "in review", "code review", "review", "testing", "qa",
-  "done", "closed", "resolved",
+  "backlog",
+  "to do",
+  "todo",
+  "open",
+  "selected for development",
+  "in progress",
+  "in review",
+  "code review",
+  "review",
+  "testing",
+  "qa",
+  "done",
+  "closed",
+  "resolved",
 ];
 const DONE = new Set(["done", "closed", "resolved"]);
 const AVATARS = ["#0052cc", "#00875a", "#ff5630", "#6554c0", "#00b8d9", "#ff991f"];
@@ -37,7 +48,11 @@ const PRIORITY: Record<string, { path: string; color: string }> = {
   lowest: { path: "M4 4l4 4 4-4M4 8l4 4 4-4", color: "#00875a" },
 };
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
 const rank = (lane: string) => {
   const i = ORDER.indexOf(lane.toLowerCase());
@@ -58,8 +73,7 @@ export function renderBoard(rows: string[][], themeId?: string, interactive = tr
   const chipPalette = theme.chips ?? JIRA_CHIPS;
   const [header = [], ...data] = rows;
   const names = header.map((h) => h.trim().toLowerCase());
-  const find = (...aliases: string[]) =>
-    names.flatMap((n, i) => (aliases.includes(n) ? [i] : []));
+  const find = (...aliases: string[]) => names.flatMap((n, i) => (aliases.includes(n) ? [i] : []));
   const cols = {
     summary: find("summary", "title"),
     status: find("status"),
@@ -84,8 +98,7 @@ export function renderBoard(rows: string[][], themeId?: string, interactive = tr
     };
   }
 
-  const cell = (r: string[], idx: number[]) =>
-    idx.map((i) => (r[i] ?? "").trim()).filter(Boolean);
+  const cell = (r: string[], idx: number[]) => idx.map((i) => (r[i] ?? "").trim()).filter(Boolean);
 
   const lanes = new Map<string, string[][]>();
   for (const r of data) {
@@ -110,9 +123,18 @@ export function renderBoard(rows: string[][], themeId?: string, interactive = tr
     const pts = cell(r, cols.points)[0];
     const key = cell(r, cols.key)[0];
     const who = cell(r, cols.assignee)[0];
-    const initials = who ? who.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() : "";
+    const initials = who
+      ? who
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((w) => w[0])
+          .join("")
+          .toUpperCase()
+      : "";
     return fill(CARD_HTML, {
-      CARD_STYLE: theme.cardColors ? ` style="--card:${theme.cardColors[n++ % theme.cardColors.length]}"` : "",
+      CARD_STYLE: theme.cardColors
+        ? ` style="--card:${theme.cardColors[n++ % theme.cardColors.length]}"`
+        : "",
       PRIORITY_ID: prio ? prioKey : "",
       TITLE: esc(cell(r, cols.summary)[0] ?? ""),
       CHIPS: chipList ? fill(CHIPS_HTML, { CHIP_LIST: chipList }) : "",
@@ -120,7 +142,11 @@ export function renderBoard(rows: string[][], themeId?: string, interactive = tr
       POINTS: pts ? fill(POINTS_HTML, { POINTS: esc(pts) }) : "",
       KEY: key ? fill(KEY_HTML, { DONE: done ? " done" : "", KEY: esc(key) }) : "",
       AVATAR: who
-        ? fill(AVATAR_HTML, { NAME: esc(who), COLOR: AVATARS[hash(who) % AVATARS.length], INITIALS: esc(initials) })
+        ? fill(AVATAR_HTML, {
+            NAME: esc(who),
+            COLOR: AVATARS[hash(who) % AVATARS.length],
+            INITIALS: esc(initials),
+          })
         : "",
     });
   };
@@ -156,7 +182,12 @@ export function renderBoard(rows: string[][], themeId?: string, interactive = tr
  * `themeId` only drives the inline per-card/lane colors and label chips.
  * interactive=false gives a static copy (no script, no search box), used for PDF export.
  */
-export function buildBoardDocument(csv: string, css: string, themeId?: string, interactive = true): string {
+export function buildBoardDocument(
+  csv: string,
+  css: string,
+  themeId?: string,
+  interactive = true,
+): string {
   const { body } = renderBoard(parseCsv(csv), themeId, interactive);
   const values: Record<string, string> = {
     "/* THEME_CSS */": css.replace(/<\/style/gi, "<\\/style"),

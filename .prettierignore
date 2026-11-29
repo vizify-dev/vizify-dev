@@ -1,0 +1,9 @@
+node_modules
+.next
+coverage
+pnpm-lock.yaml
+public
+*.generated.*
+src/**/*.generated.*
+src/**/templates/
+*.html

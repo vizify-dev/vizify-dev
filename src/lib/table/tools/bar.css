@@ -3,14 +3,20 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 16px;
-  font: 14px system-ui, sans-serif;
+  font:
+    14px system-ui,
+    sans-serif;
 }
 .vz-title {
-  font: 600 26px Georgia, serif;
+  font:
+    600 26px Georgia,
+    serif;
   margin-right: auto;
   white-space: nowrap;
 }
-.vz-title:empty { display: none; }
+.vz-title:empty {
+  display: none;
+}
 .vz-search {
   flex: 1;
   min-width: 0;
@@ -36,7 +42,9 @@
   color: #1f2837;
 }
 .vz-search kbd {
-  font: 11px system-ui, sans-serif;
+  font:
+    11px system-ui,
+    sans-serif;
   color: #5f6a7f;
   border: 1px solid #e2e7f0;
   border-radius: 6px;
@@ -62,4 +70,6 @@
   font-size: 12px;
   white-space: nowrap;
 }
-tr[hidden] { display: none !important; }
+tr[hidden] {
+  display: none !important;
+}
