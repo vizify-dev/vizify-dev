@@ -16,7 +16,11 @@ const ESC: Record<string, string> = {
   "'": "&#39;",
 };
 const esc = (value: string) => value.replace(/[&<>"']/g, (character) => ESC[character]);
-const split = (value: string) => value.split("|").map((item) => item.trim()).filter(Boolean);
+const split = (value: string) =>
+  value
+    .split("|")
+    .map((item) => item.trim())
+    .filter(Boolean);
 const safeSrc = (url: string) =>
   /^(https:\/\/|data:image\/)/i.test(url) || url === SAMPLE_PHOTO_SRC ? url : "";
 
@@ -32,9 +36,7 @@ const KINDS: [string, RegExp][] = [
 
 const TEMPLATES = new Map(
   Array.from(
-    RESUME_TEMPLATES_HTML.matchAll(
-      /<template data-template="([^"]+)">([\s\S]*?)<\/template>/g,
-    ),
+    RESUME_TEMPLATES_HTML.matchAll(/<template data-template="([^"]+)">([\s\S]*?)<\/template>/g),
     ([, name, content]) => [name, content.trim()] as const,
   ),
 );
@@ -65,9 +67,7 @@ function contactKind(value: string): "phone" | "mail" | "pin" | "web" {
 
 function rich(value: string): string {
   const match = /^([^:]{2,30}):\s+(.*)$/.exec(value);
-  return match
-    ? render("rich", { LABEL: esc(match[1]), VALUE: esc(match[2]) })
-    : esc(value);
+  return match ? render("rich", { LABEL: esc(match[1]), VALUE: esc(match[2]) }) : esc(value);
 }
 
 function languageLevel(value: string): { name: string; score: number | null } {
@@ -103,15 +103,17 @@ function readRows(csv: string): { rows: Row[]; missing: string[] } {
     return rows ? { rows, missing: [] } : { rows: [], missing: ["section"] };
   }
 
-  const rows = table.slice(1).map(
-    (row) =>
-      Object.fromEntries(
-        COLS.map((column) => [
-          column,
-          columnIndex(column) < 0 ? "" : (row[columnIndex(column)] ?? "").trim(),
-        ]),
-      ) as Row,
-  );
+  const rows = table
+    .slice(1)
+    .map(
+      (row) =>
+        Object.fromEntries(
+          COLS.map((column) => [
+            column,
+            columnIndex(column) < 0 ? "" : (row[columnIndex(column)] ?? "").trim(),
+          ]),
+        ) as Row,
+    );
   return { rows, missing: [] };
 }
 
@@ -215,14 +217,15 @@ export function resumeToHtml(csv: string, photoOverride = "", layout?: ResumeLay
       }),
     )
     .join("");
-  const displayName = layout === "graphic" && name.includes(" ")
-    ? (() => {
-        const parts = name.trim().match(/^(.+?)\s+(\S+)$/);
-        return parts
-          ? render("name-graphic", { FIRST: esc(parts[1]), LAST: esc(parts[2]) })
-          : render("name", { VALUE: esc(name) });
-      })()
-    : render("name", { VALUE: esc(name) });
+  const displayName =
+    layout === "graphic" && name.includes(" ")
+      ? (() => {
+          const parts = name.trim().match(/^(.+?)\s+(\S+)$/);
+          return parts
+            ? render("name-graphic", { FIRST: esc(parts[1]), LAST: esc(parts[2]) })
+            : render("name", { VALUE: esc(name) });
+        })()
+      : render("name", { VALUE: esc(name) });
   const head = render("header", {
     PHOTO: shownPhoto ? render("photo", { SRC: esc(shownPhoto) }) : "",
     IDENTITY: render("identity", {

@@ -38,8 +38,6 @@ type Props = {
   collapsed: boolean;
   onToggle: () => void;
   onChange: (value: string) => void;
-  
-  
 };
 
 export default function EditorPane({
@@ -71,7 +69,9 @@ export default function EditorPane({
             aria-label={`${collapsed ? "Expand" : "Collapse"} ${label} pane`}
             className="flex size-[20px] cursor-pointer items-center justify-center rounded-[4px] text-eddim transition-colors hover:bg-edline hover:text-edtext focus-visible:outline-2 focus-visible:outline-accent-light"
           >
-            <ChevronDownIcon className={`size-[16px] transition-transform ${collapsed ? "-rotate-90" : ""}`} />
+            <ChevronDownIcon
+              className={`size-[16px] transition-transform ${collapsed ? "-rotate-90" : ""}`}
+            />
           </button>
           <span className="tracking-[0.72px] text-eddim">{label}</span>
           <span className="rounded-[6px] bg-edline px-[8px] py-[5px] text-edtext">{filename}</span>

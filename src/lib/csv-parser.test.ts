@@ -14,14 +14,20 @@ describe("parseCsv: basics", () => {
   });
 
   it("handles LF, CRLF and CR line endings", () => {
-    const expected = [["a", "b"], ["1", "2"]];
+    const expected = [
+      ["a", "b"],
+      ["1", "2"],
+    ];
     expect(parseCsv("a,b\n1,2")).toEqual(expected);
     expect(parseCsv("a,b\r\n1,2")).toEqual(expected);
     expect(parseCsv("a,b\r1,2")).toEqual(expected);
   });
 
   it("ignores a trailing newline", () => {
-    expect(parseCsv("a,b\n1,2\n")).toEqual([["a", "b"], ["1", "2"]]);
+    expect(parseCsv("a,b\n1,2\n")).toEqual([
+      ["a", "b"],
+      ["1", "2"],
+    ]);
   });
 
   it("returns [] for empty input", () => {
@@ -30,15 +36,24 @@ describe("parseCsv: basics", () => {
   });
 
   it("drops fully blank and whitespace-only lines", () => {
-    expect(parseCsv("a,b\n\n1,2\n   \n")).toEqual([["a", "b"], ["1", "2"]]);
+    expect(parseCsv("a,b\n\n1,2\n   \n")).toEqual([
+      ["a", "b"],
+      ["1", "2"],
+    ]);
   });
 
   it("keeps empty fields", () => {
-    expect(parseCsv("a,,c\n,,")).toEqual([["a", "", "c"], ["", "", ""]]);
+    expect(parseCsv("a,,c\n,,")).toEqual([
+      ["a", "", "c"],
+      ["", "", ""],
+    ]);
   });
 
   it("strips a leading BOM", () => {
-    expect(parseCsv("\uFEFFa,b\n1,2")).toEqual([["a", "b"], ["1", "2"]]);
+    expect(parseCsv("\uFEFFa,b\n1,2")).toEqual([
+      ["a", "b"],
+      ["1", "2"],
+    ]);
   });
 });
 
@@ -52,7 +67,10 @@ describe("parseCsv: quoting", () => {
   });
 
   it("keeps LF and CRLF inside quoted fields", () => {
-    expect(parseCsv('"l1\nl2",x\n1,2')).toEqual([["l1\nl2", "x"], ["1", "2"]]);
+    expect(parseCsv('"l1\nl2",x\n1,2')).toEqual([
+      ["l1\nl2", "x"],
+      ["1", "2"],
+    ]);
     expect(parseCsv('"l1\r\nl2",x')).toEqual([["l1\r\nl2", "x"]]);
   });
 
@@ -84,7 +102,10 @@ describe("parseCsv: explicit delimiter", () => {
     ["\t", "a\tb\n1\t2"],
     ["|", "a|b\n1|2"],
   ] as const)("splits on %j", (delimiter, input) => {
-    expect(parseCsv(input, delimiter)).toEqual([["a", "b"], ["1", "2"]]);
+    expect(parseCsv(input, delimiter)).toEqual([
+      ["a", "b"],
+      ["1", "2"],
+    ]);
   });
 
   it("respects quotes with a non-comma delimiter", () => {
@@ -93,7 +114,10 @@ describe("parseCsv: explicit delimiter", () => {
 });
 
 describe("parseCsv: auto delimiter detection", () => {
-  const expected = [["a", "b", "c"], ["1", "2", "3"]];
+  const expected = [
+    ["a", "b", "c"],
+    ["1", "2", "3"],
+  ];
 
   it("detects comma", () => {
     expect(parseCsv("a,b,c\n1,2,3", "auto")).toEqual(expected);
@@ -116,7 +140,10 @@ describe("parseCsv: auto delimiter detection", () => {
   });
 
   it("ignores delimiters inside quotes when detecting", () => {
-    expect(parseCsv('"a,b,c";d\n1;2', "auto")).toEqual([["a,b,c", "d"], ["1", "2"]]);
+    expect(parseCsv('"a,b,c";d\n1;2', "auto")).toEqual([
+      ["a,b,c", "d"],
+      ["1", "2"],
+    ]);
   });
 
   it("aligns a record that uses a different delimiter than the header", () => {
@@ -128,10 +155,16 @@ describe("parseCsv: auto delimiter detection", () => {
   });
 
   it("prefers the header delimiter on a tie", () => {
-    expect(parseCsv("a;b\n1,5;2", "auto")).toEqual([["a", "b"], ["1,5", "2"]]);
+    expect(parseCsv("a;b\n1,5;2", "auto")).toEqual([
+      ["a", "b"],
+      ["1,5", "2"],
+    ]);
   });
 
   it("keeps the header delimiter for short rows", () => {
-    expect(parseCsv("a,b,c\n1,2", "auto")).toEqual([["a", "b", "c"], ["1", "2"]]);
+    expect(parseCsv("a,b,c\n1,2", "auto")).toEqual([
+      ["a", "b", "c"],
+      ["1", "2"],
+    ]);
   });
 });

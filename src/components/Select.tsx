@@ -20,7 +20,13 @@ type Props<T extends string> = {
 };
 
 /** Compact dropdown for the dark editor pane headers. */
-export default function Select<T extends string>({ value, display, options, onChange, label }: Props<T>) {
+export default function Select<T extends string>({
+  value,
+  display,
+  options,
+  onChange,
+  label,
+}: Props<T>) {
   const selected = options.find((o) => o.value === value);
   return (
     <Listbox value={value} onChange={onChange}>
