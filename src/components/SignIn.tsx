@@ -13,7 +13,17 @@ const FIELD =
 
 function EyeIcon({ off }: { off: boolean }) {
   return (
-    <svg viewBox="0 0 16 16" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 16 16"
+      width={18}
+      height={18}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" />
       <circle cx="8" cy="8" r="2" />
       {off && <path d="M2.5 13.5 13.5 2.5" />}
@@ -24,10 +34,22 @@ function EyeIcon({ off }: { off: boolean }) {
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 48 48" width={18} height={18} aria-hidden="true">
-      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5Z" />
-      <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.6Z" />
-      <path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1Z" />
-      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48Z" />
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5Z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.6Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1Z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48Z"
+      />
     </svg>
   );
 }
@@ -87,7 +109,9 @@ export default function SignIn() {
       <header className="flex items-center justify-between px-[24px] py-[20px] md:px-[56px]">
         <div className="flex items-center gap-[12px]">
           <Logo />
-          <span className="hidden font-mono text-[12px] text-ink3 sm:inline">/ data, dressed up.</span>
+          <span className="hidden font-mono text-[12px] text-ink3 sm:inline">
+            / data, dressed up.
+          </span>
         </div>
         <div className="flex items-center gap-[24px] text-[14px]">
           <span className="hidden text-ink3 md:inline">No account? No problem.</span>
@@ -102,13 +126,17 @@ export default function SignIn() {
         <h1 className="text-[32px] font-bold tracking-[-0.02em] text-ink md:text-[44px]">
           A little less raw. A lot more wow.
         </h1>
-        <p className="mt-[12px] text-[15px] text-ink3">Your data has potential. Let&apos;s give it a place to shine.</p>
+        <p className="mt-[12px] text-[15px] text-ink3">
+          Your data has potential. Let&apos;s give it a place to shine.
+        </p>
       </div>
 
       <main className="mx-auto grid w-full max-w-[1312px] flex-1 grid-cols-1 items-start gap-[32px] px-[24px] py-[40px] lg:grid-cols-[1fr_440px_1fr] lg:px-[56px]">
         {/* Left: raw material */}
         <section className="hidden lg:block" aria-label="The raw material">
-          <p className="mb-[16px] font-mono text-[11px] tracking-[0.72px] text-ink3">01 / THE RAW MATERIAL</p>
+          <p className="mb-[16px] font-mono text-[11px] tracking-[0.72px] text-ink3">
+            01 / THE RAW MATERIAL
+          </p>
           <div className="-rotate-[5deg] rounded-[12px] bg-ed p-[16px] font-mono text-[12px] leading-[1.6] text-edtext">
             <span className="text-eddim">untitled.csv</span>
             <pre className="mt-[6px] whitespace-pre-wrap">{`name,role,status\n"Alex",developer,"in progress"\n,designer,ready??`}</pre>
@@ -123,7 +151,9 @@ export default function SignIn() {
           />
           <div className="mt-[16px]">
             <p className="text-[20px] font-bold text-ink">Good data. Bad hair day.</p>
-            <p className="mt-[6px] text-[13px] text-ink3">Bring your commas. We&apos;ll bring the polish.</p>
+            <p className="mt-[6px] text-[13px] text-ink3">
+              Bring your commas. We&apos;ll bring the polish.
+            </p>
           </div>
         </section>
 
@@ -141,9 +171,13 @@ export default function SignIn() {
             <p className="font-mono text-[11px] tracking-[0.72px] text-accent-light">
               {mode === "in" ? "WELCOME BACK" : "GET STARTED"}
             </p>
-            <h2 className="mt-[8px] text-[30px] font-bold tracking-[-0.02em] text-ink">Make room for magic.</h2>
+            <h2 className="mt-[8px] text-[30px] font-bold tracking-[-0.02em] text-ink">
+              Make room for magic.
+            </h2>
             <p className="mt-[8px] text-[15px] text-ink3">
-              {mode === "in" ? "Sign in to pick up where you left off." : "Create a free account to save your work."}
+              {mode === "in"
+                ? "Sign in to pick up where you left off."
+                : "Create a free account to save your work."}
             </p>
 
             <button
@@ -197,7 +231,10 @@ export default function SignIn() {
               <label htmlFor="password" className="text-[14px] font-semibold text-ink">
                 Password
               </label>
-              <Link href="/forgot-password" className="text-[13px] text-accent-light hover:underline">
+              <Link
+                href="/forgot-password"
+                className="text-[13px] text-accent-light hover:underline"
+              >
                 Forgot password?
               </Link>
             </div>
@@ -263,7 +300,9 @@ export default function SignIn() {
 
         {/* Right: possibilities */}
         <section className="hidden space-y-[20px] lg:block" aria-label="The possibilities">
-          <p className="font-mono text-[11px] tracking-[0.72px] text-ink3">03 / THE POSSIBILITIES</p>
+          <p className="font-mono text-[11px] tracking-[0.72px] text-ink3">
+            03 / THE POSSIBILITIES
+          </p>
 
           {/* Board */}
           <div className="rotate-[2deg] overflow-hidden rounded-[10px] bg-surface shadow-lg">
@@ -280,7 +319,10 @@ export default function SignIn() {
                   <div key={title as string} className="rounded-[6px] bg-sunken p-[6px]">
                     <p className="mb-[4px] text-[8px] text-ink3">{title as string}</p>
                     {(cards as string[]).map((c) => (
-                      <p key={c} className="mb-[4px] rounded-[4px] bg-surface px-[6px] py-[4px] text-ink shadow-sm">
+                      <p
+                        key={c}
+                        className="mb-[4px] rounded-[4px] bg-surface px-[6px] py-[4px] text-ink shadow-sm"
+                      >
                         {c}
                       </p>
                     ))}
@@ -294,7 +336,13 @@ export default function SignIn() {
           <div className="flex overflow-hidden rounded-[10px] bg-surface shadow-lg">
             <div className="flex w-[84px] flex-col justify-between bg-ed p-[12px] text-edtext">
               <span className="text-[16px] font-bold text-white">AR</span>
-              <span className="font-mono text-[9px] leading-[1.6]">DESIGN<br />BUILD<br />REPEAT</span>
+              <span className="font-mono text-[9px] leading-[1.6]">
+                DESIGN
+                <br />
+                BUILD
+                <br />
+                REPEAT
+              </span>
             </div>
             <div className="flex-1 p-[16px]">
               <p className="text-[20px] font-bold text-ink">Alex Rivera</p>
