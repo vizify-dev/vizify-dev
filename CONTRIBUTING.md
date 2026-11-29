@@ -21,6 +21,7 @@ pnpm dev                     # http://localhost:3000
 | `pnpm dev` | Dev server (regenerates the runtime bundles first) |
 | `pnpm build` | Production build |
 | `pnpm lint` | ESLint |
+| `pnpm typecheck` | Generate Next route types, then run `tsc --noEmit` |
 | `pnpm test` | Vitest |
 
 > **Heads up:** this project uses a recent Next.js with breaking changes from older
@@ -30,8 +31,8 @@ pnpm dev                     # http://localhost:3000
 
 `scripts/build-table-tools-runtime.mjs` compiles several `*.runtime.ts` files into
 `*.runtime.generated.txt`. This runs automatically before `dev` and `build`. Generated files
-are git-ignored; never commit them. If a test or build complains about a missing
-`.generated.txt`, run `node scripts/build-table-tools-runtime.mjs`.
+are git-ignored; never commit them. Tests don't need them, but if you import one in new code
+and see a missing-module error, run `node scripts/build-table-tools-runtime.mjs`.
 
 ### Feature flags
 
@@ -44,7 +45,7 @@ certificates) and auth controls are gated by `NEXT_PUBLIC_FEATURE_*` variables, 
 1. Open or comment on an issue first for anything non-trivial.
 2. Branch from `main` (`feat/pop-theme`, `fix/csv-quotes`, ...).
 3. Keep PRs focused, and add or update tests.
-4. Before pushing, run `pnpm lint && pnpm test && pnpm build`.
+4. Before pushing, run `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
 5. Open a PR with a clear description and screenshots for UI changes.
 
 ### Commit messages

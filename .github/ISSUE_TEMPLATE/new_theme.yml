@@ -1,0 +1,23 @@
+name: New resume theme
+description: Propose a new resume theme (see CONTRIBUTING.md for the recipe)
+labels: [theme, good first issue]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Theme name
+    validations:
+      required: true
+  - type: textarea
+    id: look
+    attributes:
+      label: Look and feel
+      description: Describe the style, or link to a mockup or reference.
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contribution
+      options:
+        - label: I plan to implement this myself

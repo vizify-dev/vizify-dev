@@ -32,6 +32,7 @@ To try the other views, copy `.env.example` to `.env.local` and set the flags yo
 | `pnpm dev` | Start the dev server |
 | `pnpm build` / `pnpm start` | Production build / serve |
 | `pnpm lint` | Run ESLint |
+| `pnpm typecheck` | Type-check (runs `next typegen` first) |
 | `pnpm test` | Run Vitest |
 
 ## Project layout
