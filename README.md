@@ -7,10 +7,10 @@ left, see a live preview on the right, then export.
 
 ## Views
 
-| View | Status |
-| --- | --- |
-| Resume (Classic, Editorial, Graphic, Boardroom, Ledger, Midnight, Pop, Margin, Plain themes) | Enabled by default |
-| Table, ID card, Jira board, Cards, Certificates | Opt-in via `NEXT_PUBLIC_FEATURE_*` flags |
+| View                                                                                         | Status                                   |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Resume (Classic, Editorial, Graphic, Boardroom, Ledger, Midnight, Pop, Margin, Plain themes) | Enabled by default                       |
+| Table, ID card, Jira board, Cards, Certificates                                              | Opt-in via `NEXT_PUBLIC_FEATURE_*` flags |
 
 ![Resume sample](public/images/resume-sample.jpeg)
 
@@ -27,13 +27,13 @@ To try the other views, copy `.env.example` to `.env.local` and set the flags yo
 
 ## Scripts
 
-| Command | Description |
-| --- | --- |
-| `pnpm dev` | Start the dev server |
-| `pnpm build` / `pnpm start` | Production build / serve |
-| `pnpm lint` | Run ESLint |
-| `pnpm typecheck` | Type-check (runs `next typegen` first) |
-| `pnpm test` | Run Vitest |
+| Command                     | Description                            |
+| --------------------------- | -------------------------------------- |
+| `pnpm dev`                  | Start the dev server                   |
+| `pnpm build` / `pnpm start` | Production build / serve               |
+| `pnpm lint`                 | Run ESLint                             |
+| `pnpm typecheck`            | Type-check (runs `next typegen` first) |
+| `pnpm test`                 | Run Vitest                             |
 
 ## Project layout
 

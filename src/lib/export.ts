@@ -69,8 +69,9 @@ export function groupPrintableColumns(
   tableWidth: number,
   maxWidth = 980,
 ): number[][] {
-  const dataColumns = Array.from({ length: Math.max(0, columnWidths.length - 1) }, (_, index) =>
-    index + 1,
+  const dataColumns = Array.from(
+    { length: Math.max(0, columnWidths.length - 1) },
+    (_, index) => index + 1,
   );
   if (dataColumns.length === 0 || tableWidth <= maxWidth) return [dataColumns];
 

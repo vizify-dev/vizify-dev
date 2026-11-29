@@ -11,14 +11,26 @@ $coral-soft: #fff0f1;
 $ring: #c8d3df;
 
 $tones: (
-  "green": ($green, true, ("approved", "active", "done", "paid", "completed")),
+  "green": (
+    $green,
+    true,
+    ("approved", "active", "done", "paid", "completed"),
+  ),
   "amber": (
     #a87516,
     true,
-    ("awaiting approval", "awaiting", "pending", "in progress", "in_progress", "in-progress")
+    ("awaiting approval", "awaiting", "pending", "in progress", "in_progress", "in-progress"),
   ),
-  "coral": ($coral, true, ("rejected", "overdue", "failed", "blocked", "yesterday")),
-  "muted": ($muted, false, ("waiting", "n/a", "draft", "to do", "low")),
+  "coral": (
+    $coral,
+    true,
+    ("rejected", "overdue", "failed", "blocked", "yesterday"),
+  ),
+  "muted": (
+    $muted,
+    false,
+    ("waiting", "n/a", "draft", "to do", "low"),
+  ),
 );
 
 $flagged: "rejected", "overdue", "failed", "blocked", "yesterday";
@@ -32,8 +44,7 @@ html {
   background:
     radial-gradient(circle at 8% 5%, rgba(125, 111, 240, 0.1), transparent 27%),
     radial-gradient(circle at 92% 18%, rgba(49, 180, 191, 0.1), transparent 24%),
-    radial-gradient(circle at 80% 95%, rgba(244, 171, 120, 0.08), transparent 28%),
-    $cream;
+    radial-gradient(circle at 80% 95%, rgba(244, 171, 120, 0.08), transparent 28%), $cream;
 }
 
 body {
@@ -43,7 +54,13 @@ body {
   margin: 0 auto;
   padding: 28px 0 20px;
   color: $ink;
-  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family:
+    Inter,
+    ui-sans-serif,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
 
   .vz-bar {
     display: flex;

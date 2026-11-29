@@ -1,9 +1,4 @@
-import {
-  SAMPLE_EXECUTIVE,
-  SAMPLE_GRAPHIC,
-  SAMPLE_SIDEBAR,
-  SAMPLE_UIUX,
-} from "./resume-samples";
+import { SAMPLE_EXECUTIVE, SAMPLE_GRAPHIC, SAMPLE_SIDEBAR, SAMPLE_UIUX } from "./resume-samples";
 
 /** `sample` is the demo data shown when this theme is picked and the editor still holds a sample. */
 export type ThemeOption = {
@@ -49,4 +44,5 @@ export const RESUME_THEME_DEFS: ThemeDefinition[] = [
 ];
 
 /** True while the editor still holds one of our demo datasets (so swapping in another one is safe). */
-export const isResumeSample = (csv: string) => RESUME_THEME_DEFS.some((theme) => theme.sample === csv);
+export const isResumeSample = (csv: string) =>
+  RESUME_THEME_DEFS.some((theme) => theme.sample === csv);

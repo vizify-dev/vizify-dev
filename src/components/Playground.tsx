@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -20,16 +19,8 @@ import { buildDocument } from "@/lib/table/preview";
 import { buildResumeDocument } from "@/lib/resume";
 import { parseCsv } from "@/lib/csv-parser";
 import { importCandidateResumes } from "@/lib/resume/import-csv";
-import {
-  DEFAULT_RESUME_CSV,
-  isResumeSample,
-  type ThemeOption,
-} from "@/lib/resume/resume";
-import {
-  DEFAULT_ID_CARD_CSV,
-  ID_CARD_THEMES,
-  buildIdCardDocument,
-} from "@/lib/cards";
+import { DEFAULT_RESUME_CSV, isResumeSample, type ThemeOption } from "@/lib/resume/resume";
+import { DEFAULT_ID_CARD_CSV, ID_CARD_THEMES, buildIdCardDocument } from "@/lib/cards";
 import { persist, restore, savePhoto, saveSidebar, type Work } from "@/lib/storage";
 import { withTools } from "@/lib/table/tools";
 import type { Theme } from "@/lib/table/themes";
@@ -90,8 +81,9 @@ export default function Playground({
   const resumeCsv = candidates?.[activeCandidateIndex]?.csv ?? csv;
   const csvPhoto = useMemo(
     () =>
-      parseCsv(resumeCsv).find((row) => row[0]?.trim().toLowerCase() === "photo")?.[4]?.trim() ??
-      "",
+      parseCsv(resumeCsv)
+        .find((row) => row[0]?.trim().toLowerCase() === "photo")?.[4]
+        ?.trim() ?? "",
     [resumeCsv],
   );
   const themeList: ThemeOption[] =
@@ -204,24 +196,21 @@ export default function Playground({
   const onCsvChange = setCsv;
   const onCssChange = setCss;
 
-  const doc = useMemo(
-    () => {
-      const document =
-        view === "table"
-          ? withTools(buildDocument(csv, css))
-          : view === "idcard"
-            ? buildIdCardDocument(csv, css)
-            : view === "board"
-              ? buildBoardDocument(csv, css, themeId)
-              : view === "cards"
-                ? buildCardsDocument(csv, css, true, themeId)
-                : view === "certificates"
-                  ? buildCertificatesDocument(csv, css, themeId)
-                  : buildResumeDocument(resumeCsv, css, photo, resumeLayout);
-      return document.replace(/\r\n?/g, "\n");
-    },
-    [view, csv, resumeCsv, css, photo, resumeLayout, themeId],
-  );
+  const doc = useMemo(() => {
+    const document =
+      view === "table"
+        ? withTools(buildDocument(csv, css))
+        : view === "idcard"
+          ? buildIdCardDocument(csv, css)
+          : view === "board"
+            ? buildBoardDocument(csv, css, themeId)
+            : view === "cards"
+              ? buildCardsDocument(csv, css, true, themeId)
+              : view === "certificates"
+                ? buildCertificatesDocument(csv, css, themeId)
+                : buildResumeDocument(resumeCsv, css, photo, resumeLayout);
+    return document.replace(/\r\n?/g, "\n");
+  }, [view, csv, resumeCsv, css, photo, resumeLayout, themeId]);
 
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -275,13 +264,7 @@ export default function Playground({
 
         <div className="hidden min-w-px flex-1 lg:block" />
 
-        <input
-          ref={fileInput}
-          type="file"
-          accept={CSV_ACCEPT}
-          hidden
-          onChange={onUpload}
-        />
+        <input ref={fileInput} type="file" accept={CSV_ACCEPT} hidden onChange={onUpload} />
 
         <Button onClick={() => fileInput.current?.click()}>
           <UploadIcon />
@@ -289,29 +272,16 @@ export default function Playground({
         </Button>
 
         {AUTH_ENABLED && (
-          <Button
-            onClick={() =>
-              setStatus(persist(view, csv, css) ? "Saved" : "Not saved")
-            }
-          >
+          <Button onClick={() => setStatus(persist(view, csv, css) ? "Saved" : "Not saved")}>
             <SaveIcon />
             Save
           </Button>
         )}
 
-        <ExportMenu
-          view={view}
-          html={doc}
-          csv={csv}
-          staticHtml={staticDoc()}
-        />
+        <ExportMenu view={view} html={doc} csv={csv} staticHtml={staticDoc()} />
 
         {AUTH_ENABLED && (
-          <Button
-            variant="ghost"
-            disabled
-            title="Accounts aren't available in the client-only MVP"
-          >
+          <Button variant="ghost" disabled title="Accounts aren't available in the client-only MVP">
             Sign in
           </Button>
         )}
@@ -373,11 +343,7 @@ export default function Playground({
 
                   setCss(nextTheme.css);
 
-                  if (
-                    view === "resume" &&
-                    nextTheme.sample &&
-                    isResumeSample(csv)
-                  ) {
+                  if (view === "resume" && nextTheme.sample && isResumeSample(csv)) {
                     setCsv(nextTheme.sample);
                   }
                 }}

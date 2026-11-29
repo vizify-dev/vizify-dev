@@ -36,14 +36,14 @@ There is no server-side data store in the default build.
 Each view lives under `src/lib/<view>/` and exposes a `build*Document(csv, css, …)` function.
 `src/lib/features.ts` decides which views are enabled; only Resume is on by default.
 
-| View | Renderer | Themes |
-| --- | --- | --- |
-| Resume | `resume/index.ts` → `buildResumeDocument` | SCSS per theme in `resume/themes/<name>/resume.scss`, registered in `RESUME_THEME_DEFS` (`resume/resume.ts`) |
-| Table | `table/preview.ts` → `buildDocument`, wrapped by `table/tools.ts` → `withTools` | SCSS per theme in `table/themes/<id>/`, registered in `THEME_DEFS` (`table/themes/index.ts`) |
-| Jira board | `jiraboard/render.ts` → `buildBoardDocument` | Plain CSS in `jiraboard/styles/themes/`, listed in `jiraboard/board-themes.ts` |
-| Cards | `cards/render.ts` → `buildCardsDocument` | Plain CSS in `cards/styles/themes/`, listed in `cards/themes.ts` |
-| ID card | `cards/index.ts` → `buildIdCardDocument` | `ID_CARD_THEMES` in `cards/index.ts` |
-| Certificates | `certificates/render.ts` → `buildCertificatesDocument` | Plain CSS in `certificates/styles/themes/`, listed in `certificates/themes.ts` |
+| View         | Renderer                                                                        | Themes                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Resume       | `resume/index.ts` → `buildResumeDocument`                                       | SCSS per theme in `resume/themes/<name>/resume.scss`, registered in `RESUME_THEME_DEFS` (`resume/resume.ts`) |
+| Table        | `table/preview.ts` → `buildDocument`, wrapped by `table/tools.ts` → `withTools` | SCSS per theme in `table/themes/<id>/`, registered in `THEME_DEFS` (`table/themes/index.ts`)                 |
+| Jira board   | `jiraboard/render.ts` → `buildBoardDocument`                                    | Plain CSS in `jiraboard/styles/themes/`, listed in `jiraboard/board-themes.ts`                               |
+| Cards        | `cards/render.ts` → `buildCardsDocument`                                        | Plain CSS in `cards/styles/themes/`, listed in `cards/themes.ts`                                             |
+| ID card      | `cards/index.ts` → `buildIdCardDocument`                                        | `ID_CARD_THEMES` in `cards/index.ts`                                                                         |
+| Certificates | `certificates/render.ts` → `buildCertificatesDocument`                          | Plain CSS in `certificates/styles/themes/`, listed in `certificates/themes.ts`                               |
 
 All views share `src/lib/csv-parser.ts`. It handles quoted fields, embedded newlines, BOMs and
 delimiter auto-detection. All user values pass through `escapeHtml` (`src/lib/html.ts`) or the
