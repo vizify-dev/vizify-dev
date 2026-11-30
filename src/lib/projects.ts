@@ -14,7 +14,15 @@ export const ProjectPatch = ProjectInput.partial().refine(
   "Empty patch",
 );
 
-type Row = { id: string; name: string; view: string; csv?: string; css?: string; theme_id: string | null; updated_at: string };
+type Row = {
+  id: string;
+  name: string;
+  view: string;
+  csv?: string;
+  css?: string;
+  theme_id: string | null;
+  updated_at: string;
+};
 
 /** DB row (snake_case) -> API shape the frontend already expects */
 export const toApi = (r: Row) => ({

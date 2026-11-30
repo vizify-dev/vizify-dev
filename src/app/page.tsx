@@ -15,12 +15,7 @@ export default function Home() {
 async function HomePlayground() {
   if (process.env.NODE_ENV === "development") {
     await connection();
-    return (
-      <Playground
-        themes={loadThemes()}
-        resumeThemes={loadResumeThemes()}
-      />
-    );
+    return <Playground themes={loadThemes()} resumeThemes={loadResumeThemes()} />;
   }
 
   return <CachedHomePlayground />;

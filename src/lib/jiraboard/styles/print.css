@@ -1,3 +1,11 @@
-@page{size:A4 landscape;margin:10mm}
-*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.board-tools{display:none}
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+* {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.board-tools {
+  display: none;
+}

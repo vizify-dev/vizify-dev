@@ -15,7 +15,11 @@ export async function GET(_: Request, { params }: Ctx) {
 
   const supabase = await createClient();
   const { data } = await supabase
-    .from("projects").select(COLS).eq("id", id).eq("user_id", user.id).maybeSingle();
+    .from("projects")
+    .select(COLS)
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .maybeSingle();
   return data ? Response.json(toApi(data)) : notFound();
 }
 
@@ -40,8 +44,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
   const supabase = await createClient();
   const { data } = await supabase
-    .from("projects").update(update).eq("id", id).eq("user_id", user.id)
-    .select(COLS).maybeSingle();
+    .from("projects")
+    .update(update)
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .select(COLS)
+    .maybeSingle();
   return data ? Response.json(toApi(data)) : notFound();
 }
 
@@ -52,6 +60,11 @@ export async function DELETE(_: Request, { params }: Ctx) {
 
   const supabase = await createClient();
   const { data } = await supabase
-    .from("projects").delete().eq("id", id).eq("user_id", user.id).select("id").maybeSingle();
+    .from("projects")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .select("id")
+    .maybeSingle();
   return data ? new Response(null, { status: 204 }) : notFound();
 }
