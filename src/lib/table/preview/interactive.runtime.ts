@@ -61,7 +61,8 @@
     if (all.length === 0) return "text";
     const need = all.length * 0.8;
     if (numbers(column).length >= need) return "number";
-    if (all.filter((v) => DATE_LIKE.test(v) && !Number.isNaN(Date.parse(v))).length >= need) return "date";
+    if (all.filter((v) => DATE_LIKE.test(v) && !Number.isNaN(Date.parse(v))).length >= need)
+      return "date";
     return "text";
   }
   const kinds = headers.map((_h, column) => kindOf(column));
@@ -198,7 +199,6 @@
   }
 
   function render(): void {
-
     const allRows = sortedRows();
     const size = pageSize === 0 ? Math.max(1, allRows.length) : pageSize;
     const pageCount = Math.max(1, Math.ceil(allRows.length / size));

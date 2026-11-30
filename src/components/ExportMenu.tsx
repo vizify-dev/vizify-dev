@@ -16,12 +16,7 @@ export default function ExportMenu({ view, html, csv, staticHtml }: ExportMenuPr
   const baseName = `vizify-${view}`;
   const hasJavascript = view !== "resume" && view !== "idcard";
   const files = useMemo(
-    () =>
-      separateHtmlAssets(
-        html,
-        `${baseName}.css`,
-        hasJavascript ? `${baseName}.js` : undefined,
-      ),
+    () => separateHtmlAssets(html, `${baseName}.css`, hasJavascript ? `${baseName}.js` : undefined),
     [baseName, hasJavascript, html],
   );
 
@@ -31,12 +26,7 @@ export default function ExportMenu({ view, html, csv, staticHtml }: ExportMenuPr
       onDownloadCss={() => download(files.css, "text/css;charset=utf-8", `${baseName}.css`)}
       onDownloadJavascript={
         hasJavascript
-          ? () =>
-              download(
-                files.javascript,
-                "text/javascript;charset=utf-8",
-                `${baseName}.js`,
-              )
+          ? () => download(files.javascript, "text/javascript;charset=utf-8", `${baseName}.js`)
           : undefined
       }
       onDownloadCsv={() => download(csv, "text/csv;charset=utf-8", `${baseName}.csv`)}

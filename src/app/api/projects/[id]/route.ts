@@ -15,7 +15,12 @@ export async function GET(_: Request, { params }: Ctx) {
 
   const supabase = await createClient();
   const { data } = await supabase
-    .from("projects").select(COLS).eq("id", id).eq("user_id", user.id).is("deleted_at", null).maybeSingle();
+    .from("projects")
+    .select(COLS)
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .is("deleted_at", null)
+    .maybeSingle();
   return data ? Response.json(toApi(data)) : notFound();
 }
 
@@ -40,8 +45,13 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
   const supabase = await createClient();
   const { data } = await supabase
-    .from("projects").update(update).eq("id", id).eq("user_id", user.id)
-    .select(COLS).maybeSingle();
+    .from("projects")
+    .update(update)
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .is("deleted_at", null)
+    .select(COLS)
+    .maybeSingle();
   return data ? Response.json(toApi(data)) : notFound();
 }
 

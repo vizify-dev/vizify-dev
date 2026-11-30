@@ -1,14 +1,24 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { safeNextPath } from "@/lib/safe-next-path";
+
+function safeNextUrl(path: string | null, origin: string): URL {
+  const fallback = new URL("/", origin);
+  if (!path) return fallback;
+
+  try {
+    const destination = new URL(path, origin);
+    return destination.origin === origin ? destination : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
-  const destination = safeNextPath(searchParams.get("next"));
   const code = searchParams.get("code");
   if (code) {
     const supabase = await createClient();
     await supabase.auth.exchangeCodeForSession(code);
   }
-  return NextResponse.redirect(new URL(destination, origin));
+  return NextResponse.redirect(safeNextUrl(searchParams.get("next"), origin));
 }

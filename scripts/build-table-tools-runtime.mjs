@@ -34,11 +34,13 @@ for (const runtimePath of runtimePaths) {
   );
 
   if (errors.length > 0) {
-    console.error(ts.formatDiagnosticsWithColorAndContext(errors, {
-      getCurrentDirectory: process.cwd,
-      getCanonicalFileName: (fileName) => fileName,
-      getNewLine: () => "\n",
-    }));
+    console.error(
+      ts.formatDiagnosticsWithColorAndContext(errors, {
+        getCurrentDirectory: process.cwd,
+        getCanonicalFileName: (fileName) => fileName,
+        getNewLine: () => "\n",
+      }),
+    );
     hasErrors = true;
   } else {
     await writeFile(outputPath, result.outputText, "utf8");
