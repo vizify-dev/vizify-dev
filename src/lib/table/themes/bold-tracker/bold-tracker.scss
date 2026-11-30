@@ -1,9 +1,13 @@
 @use "../base";
 @use "../mixins" as *;
 
-:root { --vz-title: "Task Tracker"; }
+:root {
+  --vz-title: "Task Tracker";
+}
 
-html { background: #fffdf5; }
+html {
+  background: #fffdf5;
+}
 
 body {
   box-sizing: border-box;
@@ -13,15 +17,22 @@ body {
   color: #000;
   font-family: "Arial Black", Impact, system-ui, sans-serif;
 
-  .vz-bar { margin-bottom: 22px; }
+  .vz-bar {
+    margin-bottom: 22px;
+  }
 
   .vz-title {
-    font: 900 44px "Arial Black", Impact, sans-serif;
+    font:
+      900 44px "Arial Black",
+      Impact,
+      sans-serif;
     text-transform: uppercase;
     background: linear-gradient(transparent 82%, #facc15 82%);
   }
 
-  .vz-search { max-width: 240px; }
+  .vz-search {
+    max-width: 240px;
+  }
 
   .vz-search,
   .vz-bar select,
@@ -33,8 +44,13 @@ body {
     font-weight: 800;
   }
 
-  .vz-search kbd { display: none; }
-  .vz-count { color: #000; font-weight: 800; }
+  .vz-search kbd {
+    display: none;
+  }
+  .vz-count {
+    color: #000;
+    font-weight: 800;
+  }
 }
 
 table {
@@ -48,7 +64,7 @@ th {
   color: #000;
   font-size: 15px;
   font-weight: 900;
-  letter-spacing: .04em;
+  letter-spacing: 0.04em;
   border: 2px solid #000;
 }
 
@@ -72,10 +88,16 @@ td {
   }
 }
 
-tbody tr:hover td { background: #fef9c3; }
+tbody tr:hover td {
+  background: #fef9c3;
+}
 
-tr[data-status="in-progress"] td:first-child::before { content: "✎"; }
-tr[data-status="done"] td:first-child::before { content: "✓"; }
+tr[data-status="in-progress"] td:first-child::before {
+  content: "✎";
+}
+tr[data-status="done"] td:first-child::before {
+  content: "✓";
+}
 
 .status-pill {
   border: 2px solid #000;
@@ -84,9 +106,18 @@ tr[data-status="done"] td:first-child::before { content: "✓"; }
   font-weight: 900;
   text-transform: uppercase;
 
-  &.in-progress { background: #f97316; color: #fff; }
-  &.done { background: #16a34a; color: #fff; }
-  &.not-started { background: #2563eb; color: #fff; }
+  &.in-progress {
+    background: #f97316;
+    color: #fff;
+  }
+  &.done {
+    background: #16a34a;
+    color: #fff;
+  }
+  &.not-started {
+    background: #2563eb;
+    color: #fff;
+  }
 }
 
 .avatar {
@@ -94,8 +125,14 @@ tr[data-status="done"] td:first-child::before { content: "✓"; }
   color: #fff;
 }
 
-tr[data-status="in-progress"] .avatar { background: #f97316 !important; }
-tr[data-status="done"] .avatar { background: #16a34a !important; }
-tr[data-status="not-started"] .avatar { background: #2563eb !important; }
+tr[data-status="in-progress"] .avatar {
+  background: #f97316 !important;
+}
+tr[data-status="done"] .avatar {
+  background: #16a34a !important;
+}
+tr[data-status="not-started"] .avatar {
+  background: #2563eb !important;
+}
 
 @include due-icon("000000");

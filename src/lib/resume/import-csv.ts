@@ -9,17 +9,17 @@ export type ImportedResumeCandidate = {
 
 const normalizeHeader = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
 const splitItems = (value: string) =>
-  value.split(/[;|]/).map((item) => item.trim()).filter(Boolean);
+  value
+    .split(/[;|]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
 
 function quoteCsv(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
 }
 
 function toResumeCsv(rows: string[][]): string {
-  return [
-    RESUME_COLUMNS.join(","),
-    ...rows.map((row) => row.map(quoteCsv).join(",")),
-  ].join("\n");
+  return [RESUME_COLUMNS.join(","), ...rows.map((row) => row.map(quoteCsv).join(","))].join("\n");
 }
 
 function convertCandidate(

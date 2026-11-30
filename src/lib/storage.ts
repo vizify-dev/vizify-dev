@@ -3,9 +3,7 @@ import type { View } from "@/components/ViewSwitch";
 export const VIEWS: View[] = ["table", "resume", "board", "cards", "certificates", "idcard"];
 export type Work = Record<View, { csv: string; css: string }>;
 
-export type Restored = Partial<
-  Record<View, { csv: string | null; css: string | null }>
->;
+export type Restored = Partial<Record<View, { csv: string | null; css: string | null }>>;
 
 const KEYS: Record<View, { csv: string; css: string }> = {
   table: { csv: "vizify:csv", css: "vizify:css" },
@@ -50,7 +48,12 @@ export function saveSidebar(width: number) {
 }
 
 /** Reads everything saved so far. Never throws; missing values come back empty. */
-export function restore(): { work: Restored; view: View | null; sidebar: number | null; photo: string } {
+export function restore(): {
+  work: Restored;
+  view: View | null;
+  sidebar: number | null;
+  photo: string;
+} {
   const work: Restored = {};
   let view: View | null = null;
   let sidebar: number | null = null;
@@ -75,4 +78,17 @@ export function restore(): { work: Restored; view: View | null; sidebar: number 
   }
 
   return { work, view, sidebar, photo };
+}
+/** Clears every locally saved draft (used on sign-out). */
+export function clearLocal() {
+  try {
+    for (const v of VIEWS) {
+      localStorage.removeItem(KEYS[v].csv);
+      localStorage.removeItem(KEYS[v].css);
+    }
+    localStorage.removeItem(VIEW_KEY);
+    localStorage.removeItem(PHOTO_KEY);
+  } catch {
+    // storage blocked
+  }
 }
