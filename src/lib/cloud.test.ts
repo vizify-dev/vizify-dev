@@ -1,10 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  ApiError,
-  isRetryableSaveFailure,
-  ProjectConflictError,
-  saveProject,
-} from "./cloud";
+import { ApiError, isRetryableSaveFailure, ProjectConflictError, saveProject } from "./cloud";
 
 const fetchMock = vi.fn<typeof fetch>();
 
