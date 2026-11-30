@@ -5,6 +5,9 @@ import type { ResumeData } from "@/lib/resume/form";
 import { PROFESSION_PRESETS, type ProfessionPresetId } from "@/lib/resume/presets";
 import AboutSection from "./simple-resume/AboutSection";
 import ExperienceSection from "./simple-resume/ExperienceSection";
+import EducationSection from "./simple-resume/EducationSection";
+import ProjectsSection from "./simple-resume/ProjectsSection";
+import SkillsSection from "./simple-resume/SkillsSection";
 
 export default function SimpleResumeForm({
   data,
@@ -63,6 +66,15 @@ export default function SimpleResumeForm({
       </section>
       <AboutSection data={data} onChange={onChange} />
       <ExperienceSection jobs={data.jobs} onChange={(jobs) => onChange({ ...data, jobs })} />
+      <SkillsSection skills={data.skills} onChange={(skills) => onChange({ ...data, skills })} />
+      <ProjectsSection
+        projects={data.projects}
+        onChange={(projects) => onChange({ ...data, projects })}
+      />
+      <EducationSection
+        education={data.education}
+        onChange={(education) => onChange({ ...data, education })}
+      />
     </div>
   );
 }
