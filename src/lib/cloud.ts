@@ -1,7 +1,12 @@
 import type { View } from "@/components/ViewSwitch";
 
 export type CloudProject = {
-  id: string; name: string; view: View; csv?: string; css?: string; themeId: string | null;
+  id: string;
+  name: string;
+  view: View;
+  csv?: string;
+  css?: string;
+  themeId: string | null;
 };
 
 export type SyncResult = {
@@ -24,19 +29,34 @@ export const getProject = (id: string) => api<CloudProject>(`/api/projects/${id}
 
 /** csv is only used when creating. Updates leave it out; CSV goes through syncProject. */
 export function saveProject(
-  id: string | undefined, view: View, csv: string | undefined, css: string, themeId: string | null,
+  id: string | undefined,
+  view: View,
+  csv: string | undefined,
+  css: string,
+  themeId: string | null,
 ) {
   return id
-    ? api<CloudProject>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify({ css, themeId }) })
-    : api<CloudProject>("/api/projects", { method: "POST", body: JSON.stringify({ view, csv: csv ?? "", css, themeId }) });
+    ? api<CloudProject>(`/api/projects/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ css, themeId }),
+      })
+    : api<CloudProject>("/api/projects", {
+        method: "POST",
+        body: JSON.stringify({ view, csv: csv ?? "", css, themeId }),
+      });
 }
 
 /** Push local edits (csv set) or just check S3 for changes (csv undefined). */
 export const syncProject = (id: string, csv: string | undefined, baseEtag: string | null) =>
-  api<SyncResult>(`/api/projects/${id}/sync`, { method: "POST", body: JSON.stringify({ csv, baseEtag }) });
+  api<SyncResult>(`/api/projects/${id}/sync`, {
+    method: "POST",
+    body: JSON.stringify({ csv, baseEtag }),
+  });
+
 export const renameProject = (id: string, name: string) =>
   api<CloudProject>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify({ name }) });
+
 export const duplicateProject = (id: string) =>
   api<CloudProject>(`/api/projects/${id}/duplicate`, { method: "POST" });
-export const deleteProject = (id: string) =>
-  api<void>(`/api/projects/${id}`, { method: "DELETE" });
+
+export const deleteProject = (id: string) => api<void>(`/api/projects/${id}`, { method: "DELETE" });

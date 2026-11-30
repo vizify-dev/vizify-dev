@@ -1,7 +1,9 @@
 table {
   border-collapse: collapse;
   width: 100%;
-  font: 14px system-ui, sans-serif;
+  font:
+    14px system-ui,
+    sans-serif;
 }
 
 th,
@@ -61,12 +63,24 @@ td {
   color: white;
   flex-shrink: 0;
 
-  &.tone-0 { background: #0d9488; }
-  &.tone-1 { background: #db2777; }
-  &.tone-2 { background: #d97706; }
-  &.tone-3 { background: #4f46e5; }
-  &.tone-4 { background: #16a34a; }
-  &.tone-5 { background: #dc2626; }
+  &.tone-0 {
+    background: #0d9488;
+  }
+  &.tone-1 {
+    background: #db2777;
+  }
+  &.tone-2 {
+    background: #d97706;
+  }
+  &.tone-3 {
+    background: #4f46e5;
+  }
+  &.tone-4 {
+    background: #16a34a;
+  }
+  &.tone-5 {
+    background: #dc2626;
+  }
 }
 
 .due-cell {

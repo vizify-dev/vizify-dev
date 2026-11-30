@@ -2,9 +2,13 @@
 
 @import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap");
 
-:root { --vz-title: "$ cat tasks.csv"; }
+:root {
+  --vz-title: "$ cat tasks.csv";
+}
 
-html { background: #050b07; }
+html {
+  background: #050b07;
+}
 
 body {
   box-sizing: border-box;
@@ -13,7 +17,7 @@ body {
   padding: 32px 28px;
   color: #5cff9d;
   font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
-  text-shadow: 0 0 6px rgba(92, 255, 157, .45);
+  text-shadow: 0 0 6px rgba(92, 255, 157, 0.45);
 
   &::before {
     content: "";
@@ -26,15 +30,22 @@ body {
     z-index: 5;
     background: repeating-linear-gradient(
       0deg,
-      rgba(0, 0, 0, .22) 0,
-      rgba(0, 0, 0, .22) 1px,
+      rgba(0, 0, 0, 0.22) 0,
+      rgba(0, 0, 0, 0.22) 1px,
       transparent 1px,
       transparent 3px
     );
   }
 
-  .vz-bar { margin-bottom: 18px; }
-  .vz-title { font: 700 22px "JetBrains Mono", monospace; color: #5cff9d; }
+  .vz-bar {
+    margin-bottom: 18px;
+  }
+  .vz-title {
+    font:
+      700 22px "JetBrains Mono",
+      monospace;
+    color: #5cff9d;
+  }
 
   .vz-search,
   .vz-bar select,
@@ -47,9 +58,15 @@ body {
     color-scheme: dark;
   }
 
-  .vz-search input { color: #5cff9d; }
-  .vz-search kbd { display: none; }
-  .vz-count { color: #3fae72; }
+  .vz-search input {
+    color: #5cff9d;
+  }
+  .vz-search kbd {
+    display: none;
+  }
+  .vz-count {
+    color: #3fae72;
+  }
 }
 
 .vz-title::after {
@@ -59,15 +76,22 @@ body {
 }
 
 @keyframes blink {
-  50% { opacity: 0; }
+  50% {
+    opacity: 0;
+  }
 }
 
-table { font: 13px "JetBrains Mono", ui-monospace, monospace; }
+table {
+  font:
+    13px "JetBrains Mono",
+    ui-monospace,
+    monospace;
+}
 
 th {
   color: #9dffc6;
   font-size: 11px;
-  letter-spacing: .14em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   border-bottom: 1px solid #2f8f5c;
 }
@@ -77,11 +101,13 @@ td {
 
   &:first-child::before {
     content: "> ";
-    opacity: .55;
+    opacity: 0.55;
   }
 }
 
-tbody tr:hover td { background: rgba(92, 255, 157, .08); }
+tbody tr:hover td {
+  background: rgba(92, 255, 157, 0.08);
+}
 
 .status-pill,
 .status-pill.in-progress,
@@ -96,11 +122,21 @@ tbody tr:hover td { background: rgba(92, 255, 157, .08); }
 }
 
 .status-pill {
-  &::before { content: "["; }
-  &::after { content: "]"; }
-  &.in-progress { color: #ffd166; }
-  &.done { color: #5cff9d; }
-  &.not-started { color: #7aa2ff; }
+  &::before {
+    content: "[";
+  }
+  &::after {
+    content: "]";
+  }
+  &.in-progress {
+    color: #ffd166;
+  }
+  &.done {
+    color: #5cff9d;
+  }
+  &.not-started {
+    color: #7aa2ff;
+  }
 }
 
 .avatar {
