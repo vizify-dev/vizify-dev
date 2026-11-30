@@ -6,7 +6,11 @@ import { loadResumeThemes } from "@/lib/resume/themes/load";
 
 export default function DashboardPage() {
   return (
-    <Suspense fallback={<main className="grid min-h-screen place-items-center text-ink3">Loading dashboard…</main>}>
+    <Suspense
+      fallback={
+        <main className="grid min-h-screen place-items-center text-ink3">Loading dashboard…</main>
+      }
+    >
       <DashboardContent />
     </Suspense>
   );

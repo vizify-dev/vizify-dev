@@ -38,8 +38,11 @@ export async function POST(req: Request, { params }: Ctx) {
   }
   const input = parsed.data;
 
-  if (input.photo !== undefined && input.photo !== "" &&
-      !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(input.photo)) {
+  if (
+    input.photo !== undefined &&
+    input.photo !== "" &&
+    !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(input.photo)
+  ) {
     return Response.json({ error: "Invalid photo" }, { status: 400 });
   }
   if (input.themeId !== undefined && !canUseTheme(user.plan, input.themeId))
@@ -74,10 +77,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
   const key = project.s3_key ?? csvKey(user.id, id);
   try {
-    const [remoteEtag, remoteCss] = await Promise.all([
-      headCsv(key),
-      getCss(cssKey(key)),
-    ]);
+    const [remoteEtag, remoteCss] = await Promise.all([headCsv(key), getCss(cssKey(key))]);
     if (
       (remoteEtag !== project.s3_etag || (remoteCss !== null && remoteCss !== project.css)) &&
       !input.overwrite
