@@ -1,9 +1,13 @@
 @use "../base";
 @use "../mixins" as *;
 
-:root { --vz-title: "My Tasks"; }
+:root {
+  --vz-title: "My Tasks";
+}
 
-html { background: #070a14; }
+html {
+  background: #070a14;
+}
 
 body {
   box-sizing: border-box;
@@ -12,10 +16,14 @@ body {
   padding: 28px 24px;
   color: #e6e9f5;
 
-  .vz-bar { margin-bottom: 20px; }
+  .vz-bar {
+    margin-bottom: 20px;
+  }
 
   .vz-title {
-    font: 800 36px system-ui, sans-serif;
+    font:
+      800 36px system-ui,
+      sans-serif;
     background: linear-gradient(90deg, #a855f7, #38bdf8);
     -webkit-background-clip: text;
     background-clip: text;
@@ -29,8 +37,12 @@ body {
     color: #8b93b5;
     border-radius: 12px;
 
-    input { color: #e6e9f5; }
-    kbd { display: none; }
+    input {
+      color: #e6e9f5;
+    }
+    kbd {
+      display: none;
+    }
   }
 
   .vz-bar select,
@@ -42,7 +54,9 @@ body {
     color-scheme: dark;
   }
 
-  .vz-count { color: #8b93b5; }
+  .vz-count {
+    color: #8b93b5;
+  }
 }
 
 table {
@@ -54,7 +68,7 @@ th {
   background: linear-gradient(90deg, #1a1f4d, #12183a);
   color: #c7cdf5;
   font-size: 12px;
-  letter-spacing: .1em;
+  letter-spacing: 0.1em;
   border-top: 1px solid #2f3a7a;
   border-bottom: 1px solid #2f3a7a;
 
@@ -86,27 +100,50 @@ td {
   }
 }
 
-tbody tr:hover td { background: #131a36; }
+tbody tr:hover td {
+  background: #131a36;
+}
 
 .status-pill {
   border: 1.5px solid currentColor;
   box-shadow: 0 0 12px -2px currentColor;
 
-  &.in-progress { background: rgba(248, 113, 113, .08); color: #f87171; }
-  &.done { background: rgba(74, 222, 128, .08); color: #4ade80; }
-  &.not-started { background: rgba(96, 165, 250, .08); color: #60a5fa; }
+  &.in-progress {
+    background: rgba(248, 113, 113, 0.08);
+    color: #f87171;
+  }
+  &.done {
+    background: rgba(74, 222, 128, 0.08);
+    color: #4ade80;
+  }
+  &.not-started {
+    background: rgba(96, 165, 250, 0.08);
+    color: #60a5fa;
+  }
 }
 
 .avatar {
   outline: 2px solid #a855f7;
   outline-offset: 2px;
 
-  &.tone-0 { outline-color: #2dd4bf; }
-  &.tone-1 { outline-color: #f472b6; }
-  &.tone-2 { outline-color: #fbbf24; }
-  &.tone-3 { outline-color: #818cf8; }
-  &.tone-4 { outline-color: #4ade80; }
-  &.tone-5 { outline-color: #f87171; }
+  &.tone-0 {
+    outline-color: #2dd4bf;
+  }
+  &.tone-1 {
+    outline-color: #f472b6;
+  }
+  &.tone-2 {
+    outline-color: #fbbf24;
+  }
+  &.tone-3 {
+    outline-color: #818cf8;
+  }
+  &.tone-4 {
+    outline-color: #4ade80;
+  }
+  &.tone-5 {
+    outline-color: #f87171;
+  }
 }
 
 @include due-icon("94a3b8");

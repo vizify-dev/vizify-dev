@@ -392,7 +392,18 @@ body[data-layout="uiux"] {
     background: $blue;
     content: "";
     filter: drop-shadow(5px 5px 0 $orange);
-    clip-path: polygon(50% 0, 61% 34%, 98% 35%, 68% 57%, 79% 94%, 50% 71%, 20% 94%, 31% 57%, 2% 35%, 39% 34%);
+    clip-path: polygon(
+      50% 0,
+      61% 34%,
+      98% 35%,
+      68% 57%,
+      79% 94%,
+      50% 71%,
+      20% 94%,
+      31% 57%,
+      2% 35%,
+      39% 34%
+    );
   }
 
   .r-uiux-socials {
@@ -719,7 +730,6 @@ body[data-layout="uiux"] {
     width: 6px;
     height: 6px;
   }
-
 }
 
 @media print {

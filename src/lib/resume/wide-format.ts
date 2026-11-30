@@ -10,7 +10,11 @@ export type ResumeRow = {
 export function readWideResumeRows(table: string[][]): ResumeRow[] | null {
   if (table.length === 0) return null;
 
-  const normalize = (value: string) => value.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  const normalize = (value: string) =>
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
   const normalizedHeader = table[0].map(normalize);
   const fieldIndex = (...names: string[]) =>
     names.reduce(
@@ -25,13 +29,7 @@ export function readWideResumeRows(table: string[][]): ResumeRow[] | null {
       const index = fieldIndex(...names);
       return index < 0 ? "" : (source[index] ?? "").trim();
     };
-    const add = (
-      section: string,
-      title = "",
-      subtitle = "",
-      date = "",
-      details = "",
-    ) => {
+    const add = (section: string, title = "", subtitle = "", date = "", details = "") => {
       if ([title, subtitle, date, details].some(Boolean)) {
         rows.push({ section, title, subtitle, date, details });
       }

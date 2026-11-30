@@ -56,7 +56,12 @@ export function saveSidebar(width: number) {
 }
 
 /** Reads everything saved so far. Never throws; missing values come back empty. */
-export function restore(): { work: Restored; view: View | null; sidebar: number | null; photo: string } {
+export function restore(): {
+  work: Restored;
+  view: View | null;
+  sidebar: number | null;
+  photo: string;
+} {
   const work: Restored = {};
   let view: View | null = null;
   let sidebar: number | null = null;
@@ -82,4 +87,18 @@ export function restore(): { work: Restored; view: View | null; sidebar: number 
   }
 
   return { work, view, sidebar, photo };
+}
+/** Clears every locally saved draft (used on sign-out). */
+export function clearLocal() {
+  try {
+    for (const v of VIEWS) {
+      localStorage.removeItem(KEYS[v].csv);
+      localStorage.removeItem(KEYS[v].css);
+      localStorage.removeItem(KEYS[v].themeId);
+    }
+    localStorage.removeItem(VIEW_KEY);
+    localStorage.removeItem(PHOTO_KEY);
+  } catch {
+    // storage blocked
+  }
 }

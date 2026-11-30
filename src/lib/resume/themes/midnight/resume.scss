@@ -7,12 +7,17 @@
   margin: 0 auto;
   background: #f0efed;
   color: #2a3037;
-  font: 11.5px/1.65 "Raleway", system-ui, sans-serif;
+  font:
+    11.5px/1.65 "Raleway",
+    system-ui,
+    sans-serif;
   box-shadow: 0 8px 30px rgba(31, 40, 55, 0.12);
 }
 
 .r-head,
-.r-body { display: contents; }
+.r-body {
+  display: contents;
+}
 
 .r-photo {
   display: block;
@@ -54,7 +59,9 @@
   text-transform: none;
 }
 
-.r-head .r-contact { display: none; }
+.r-head .r-contact {
+  display: none;
+}
 
 .r-side,
 .r-main {
@@ -76,8 +83,12 @@
   padding: 22px 36px 36px 34px;
 }
 
-.r-sec { margin: 0 0 26px; }
-.r-side .r-sec { margin-bottom: 28px; }
+.r-sec {
+  margin: 0 0 26px;
+}
+.r-side .r-sec {
+  margin-bottom: 28px;
+}
 
 .r-sec h2 {
   display: flex;
@@ -108,7 +119,9 @@
   flex: none;
 }
 
-.r-side .r-sec[data-s="contact"] { display: block; }
+.r-side .r-sec[data-s="contact"] {
+  display: block;
+}
 
 .r-clist,
 .r-skills,
@@ -192,7 +205,9 @@
   line-height: 1.65;
 }
 
-.r-entry { margin-bottom: 18px; }
+.r-entry {
+  margin-bottom: 18px;
+}
 
 .r-line {
   display: flex;
@@ -281,7 +296,9 @@
   list-style: none;
 }
 
-.r-side .r-bullets { display: none; }
+.r-side .r-bullets {
+  display: none;
+}
 
 html body .resume:not(.resume--graphic):not(.resume--uiux) {
   .r-text,
@@ -293,8 +310,12 @@ html body .resume:not(.resume--graphic):not(.resume--uiux) {
     line-height: 1.65 !important;
   }
 
-  .r-title { font-size: 11.5px !important; }
-  .r-date { font-size: 11px !important; }
+  .r-title {
+    font-size: 11.5px !important;
+  }
+  .r-date {
+    font-size: 11px !important;
+  }
 }
 
 @media (max-width: 640px) {
@@ -304,7 +325,10 @@ html body .resume:not(.resume--graphic):not(.resume--uiux) {
     background: #fff;
   }
 
-  .r-head { display: block; padding: 28px 24px; }
+  .r-head {
+    display: block;
+    padding: 28px 24px;
+  }
   .r-photo {
     display: block;
     width: 160px;
@@ -326,5 +350,7 @@ html body .resume:not(.resume--graphic):not(.resume--uiux) {
 }
 
 @media print {
-  .resume { box-shadow: none; }
+  .resume {
+    box-shadow: none;
+  }
 }
