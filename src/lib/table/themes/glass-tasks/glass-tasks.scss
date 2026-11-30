@@ -1,7 +1,9 @@
 @use "../base";
 @use "../mixins" as *;
 
-:root { --vz-title: "My Tasks"; }
+:root {
+  --vz-title: "My Tasks";
+}
 
 html {
   background: linear-gradient(135deg, #d8c7fb 0%, #cfe2f8 50%, #bff0da 100%) fixed;
@@ -47,7 +49,9 @@ body {
     margin-right: 56px;
     flex-shrink: 0;
     background: #a78bfa;
-    box-shadow: 22px 0 0 #60a5fa, 44px 0 0 #6ee7b7;
+    box-shadow:
+      22px 0 0 #60a5fa,
+      44px 0 0 #6ee7b7;
   }
 }
 
@@ -76,10 +80,14 @@ td {
     font-weight: 500;
   }
 
-  &:last-child { border-radius: 0 16px 16px 0; }
+  &:last-child {
+    border-radius: 0 16px 16px 0;
+  }
 }
 
-tbody tr:hover td { background: rgba(255, 255, 255, 0.9); }
+tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.9);
+}
 
 .status-pill::before {
   content: "";
@@ -89,6 +97,8 @@ tbody tr:hover td { background: rgba(255, 255, 255, 0.9); }
   background: currentColor;
 }
 
-.avatar { box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.6); }
+.avatar {
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.6);
+}
 
 @include due-icon("64748b");

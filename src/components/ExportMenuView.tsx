@@ -38,17 +38,13 @@ export default function ExportMenuView({
         <MenuItem>
           <button type="button" className={ITEM} onClick={onDownloadHtml}>
             <span className="text-[14px] font-semibold">HTML file</span>
-            <span className="text-[12px] text-ink3">
-              Markup with separate asset files · .html
-            </span>
+            <span className="text-[12px] text-ink3">Markup with separate asset files · .html</span>
           </button>
         </MenuItem>
         <MenuItem>
           <button type="button" className={ITEM} onClick={onDownloadCss}>
             <span className="text-[14px] font-semibold">CSS file</span>
-            <span className="text-[12px] text-ink3">
-              Stylesheet referenced by the HTML
-            </span>
+            <span className="text-[12px] text-ink3">Stylesheet referenced by the HTML</span>
           </button>
         </MenuItem>
         {onDownloadJavascript && (
@@ -64,17 +60,13 @@ export default function ExportMenuView({
         <MenuItem>
           <button type="button" className={ITEM} onClick={onDownloadCsv}>
             <span className="text-[14px] font-semibold">CSV file</span>
-            <span className="text-[12px] text-ink3">
-              Your data as plain text · .csv
-            </span>
+            <span className="text-[12px] text-ink3">Your data as plain text · .csv</span>
           </button>
         </MenuItem>
         <MenuItem>
           <button type="button" className={ITEM} onClick={onDownloadPdf}>
             <span className="text-[14px] font-semibold">PDF</span>
-            <span className="text-[12px] text-ink3">
-              Opens print dialog · Save as PDF
-            </span>
+            <span className="text-[12px] text-ink3">Opens print dialog · Save as PDF</span>
           </button>
         </MenuItem>
         <div className="mx-[4px] my-[6px] h-px bg-line" />

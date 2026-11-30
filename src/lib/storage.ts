@@ -13,6 +13,7 @@ const KEYS: Record<View, { csv: string; css: string; themeId: string }> = {
     css: "vizify:resume:css",
     themeId: "vizify:resume:theme",
   },
+  idcard: { csv: "vizify:idcard:csv", css: "vizify:idcard:css", themeId: "vizify:idcard:theme" },
   board: { csv: "vizify:board:csv", css: "vizify:board:css", themeId: "vizify:board:theme" },
   cards: { csv: "vizify:cards:csv", css: "vizify:cards:css", themeId: "vizify:cards:theme" },
   certificates: {
@@ -20,7 +21,6 @@ const KEYS: Record<View, { csv: string; css: string; themeId: string }> = {
     css: "vizify:certificates:css",
     themeId: "vizify:certificates:theme",
   },
-  idcard: { csv: "vizify:idcard:csv", css: "vizify:idcard:css", themeId: "vizify:idcard:theme" },
 };
 
 const VIEW_KEY = "vizify:view";
@@ -59,19 +59,24 @@ export function saveSidebar(width: number) {
 }
 
 /** Reads everything saved so far. Never throws; missing values come back empty. */
-export function restore(): { work: Restored; view: View | null; sidebar: number | null; photo: string } {
+export function restore(): {
+  work: Restored;
+  view: View | null;
+  sidebar: number | null;
+  photo: string;
+} {
   const work: Restored = {};
   let view: View | null = null;
   let sidebar: number | null = null;
   let photo = "";
 
   try {
-    for (const v of VIEWS) {
-      const csv = localStorage.getItem(KEYS[v].csv);
-      const css = localStorage.getItem(KEYS[v].css);
-      const themeId = localStorage.getItem(KEYS[v].themeId);
+    for (const currentView of VIEWS) {
+      const csv = localStorage.getItem(KEYS[currentView].csv);
+      const css = localStorage.getItem(KEYS[currentView].css);
+      const themeId = localStorage.getItem(KEYS[currentView].themeId);
       if (csv !== null || css !== null || themeId !== null) {
-        work[v] = { csv, css, themeId };
+        work[currentView] = { csv, css, themeId };
       }
     }
 
@@ -84,4 +89,18 @@ export function restore(): { work: Restored; view: View | null; sidebar: number 
   }
 
   return { work, view, sidebar, photo };
+}
+/** Clears every locally saved draft (used on sign-out). */
+export function clearLocal() {
+  try {
+    for (const v of VIEWS) {
+      localStorage.removeItem(KEYS[v].csv);
+      localStorage.removeItem(KEYS[v].css);
+      localStorage.removeItem(KEYS[v].themeId);
+    }
+    localStorage.removeItem(VIEW_KEY);
+    localStorage.removeItem(PHOTO_KEY);
+  } catch {
+    // storage blocked
+  }
 }

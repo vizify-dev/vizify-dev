@@ -10,7 +10,11 @@ export type ResumeRow = {
 export function readWideResumeRows(table: string[][]): ResumeRow[] | null {
   if (table.length === 0) return null;
 
-  const normalize = (value: string) => value.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  const normalize = (value: string) =>
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
   const normalizedHeader = table[0].map(normalize);
   const fieldIndex = (...names: string[]) =>
     names.reduce(
@@ -26,8 +30,12 @@ export function readWideResumeRows(table: string[][]): ResumeRow[] | null {
     return items
       .split(delimiter)
       .map((item) => item.trim())
-      .filter((item, index, all) => item && all.findIndex((candidate) =>
-        candidate.trim().toLowerCase() === item.toLowerCase()) === index);
+      .filter(
+        (item, index, all) =>
+          item &&
+          all.findIndex((candidate) => candidate.trim().toLowerCase() === item.toLowerCase()) ===
+            index,
+      );
   };
 
   for (const source of table.slice(1)) {
@@ -35,13 +43,7 @@ export function readWideResumeRows(table: string[][]): ResumeRow[] | null {
       const index = fieldIndex(...names);
       return index < 0 ? "" : (source[index] ?? "").trim();
     };
-    const add = (
-      section: string,
-      title = "",
-      subtitle = "",
-      date = "",
-      details = "",
-    ) => {
+    const add = (section: string, title = "", subtitle = "", date = "", details = "") => {
       if ([title, subtitle, date, details].some(Boolean)) {
         rows.push({ section, title, subtitle, date, details });
       }
@@ -99,8 +101,10 @@ export function readWideResumeRows(table: string[][]): ResumeRow[] | null {
     const date = [startDate, endDate].filter(Boolean).join(" - ");
     const experienceKey =
       `experience:${jobTitle}|${company}|${date}|${responsibilities}`.toLowerCase();
-    if (!emitted.has(experienceKey) &&
-      [company, jobTitle, startDate, endDate, responsibilities].some(Boolean)) {
+    if (
+      !emitted.has(experienceKey) &&
+      [company, jobTitle, startDate, endDate, responsibilities].some(Boolean)
+    ) {
       emitted.add(experienceKey);
       add("Work Experience", jobTitle || company, jobTitle ? company : "", date, responsibilities);
     }
