@@ -49,4 +49,5 @@ export const RESUME_THEME_DEFS: ThemeDefinition[] = [
 export const DEFAULT_RESUME_THEME_ID = "resume-plain";
 
 /** True while the editor still holds one of our demo datasets (so swapping in another one is safe). */
-export const isResumeSample = (csv: string) => RESUME_THEME_DEFS.some((theme) => theme.sample === csv);
+export const isResumeSample = (csv: string) =>
+  RESUME_THEME_DEFS.some((theme) => theme.sample === csv);

@@ -1,0 +1,37 @@
+name: Bug report
+description: Something is broken or behaving unexpectedly
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Include the input (CSV, resume data, ...) if relevant. Remove any personal data.
+      placeholder: |
+        1. Open the Resume view
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: view
+    attributes:
+      label: Which view?
+      options: [Resume, Table, ID card, Board, Cards, Certificates, Export, Other]
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Browser / OS
+      placeholder: Chrome 130 on macOS 15
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or console output

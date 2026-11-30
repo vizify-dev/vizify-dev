@@ -1,4 +1,6 @@
-:root{--ui:"Geist",system-ui,sans-serif}
+:root {
+  --ui: "Geist", system-ui, sans-serif;
+}
 
 body {
   margin: 0;
@@ -103,7 +105,9 @@ body {
 .cssv-empty {
   margin: 16px 0;
   color: #5f6a7f;
-  font: 14px system-ui, sans-serif;
+  font:
+    14px system-ui,
+    sans-serif;
 }
 
 .cssv-cell {
