@@ -78,9 +78,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
     .eq("id", id)
     .eq("user_id", user.id)
     .is("deleted_at", null);
-  const { data, error } = await (expectedUpdatedAt
-    ? query.eq("updated_at", expectedUpdatedAt)
-    : query)
+  const { data, error } = await (
+    expectedUpdatedAt ? query.eq("updated_at", expectedUpdatedAt) : query
+  )
     .select(COLS)
     .maybeSingle();
   if (error) {

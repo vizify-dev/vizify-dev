@@ -8,14 +8,21 @@ export const ProjectInput = z.object({
   css: z.string().max(500_000),
   themeId: z.string().max(50).nullable().optional(),
 });
-export const ProjectPatch = ProjectInput.partial().extend({
-  expectedUpdatedAt: z.string().trim().min(1).max(100).optional(),
-}).refine(
-  (o) => Object.keys(o).some((key) => key !== "expectedUpdatedAt"),
-  "Empty patch",
-);
+export const ProjectPatch = ProjectInput.partial()
+  .extend({
+    expectedUpdatedAt: z.string().trim().min(1).max(100).optional(),
+  })
+  .refine((o) => Object.keys(o).some((key) => key !== "expectedUpdatedAt"), "Empty patch");
 
-type Row = { id: string; name: string; view: string; csv?: string; css?: string; theme_id: string | null; updated_at: string };
+type Row = {
+  id: string;
+  name: string;
+  view: string;
+  csv?: string;
+  css?: string;
+  theme_id: string | null;
+  updated_at: string;
+};
 
 /** DB row (snake_case) -> API shape the frontend already expects */
 export const toApi = (r: Row) => ({

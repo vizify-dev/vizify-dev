@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import liveDot from "@/assets/icons/live-dot.svg";
 import Button, { buttonClass } from "@/components/Button";
@@ -28,15 +28,14 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   DEFAULT_RESUME_CSV,
+  DEFAULT_RESUME_THEME_ID,
   isResumeSample,
   type ThemeOption,
 } from "@/lib/resume/resume";
+import { DEFAULT_ID_CARD_CSV, ID_CARD_THEMES, buildIdCardDocument } from "@/lib/cards";
+import { SAMPLE_PHOTO_SRC } from "@/lib/resume/resume-samples";
 import {
-  DEFAULT_ID_CARD_CSV,
-  ID_CARD_THEMES,
-  buildIdCardDocument,
-} from "@/lib/cards";
-import {
+  clearLocal,
   persist,
   restore,
   savePhoto,
@@ -82,17 +81,6 @@ type ConflictSave = {
   expectedUpdatedAt: string;
 };
 
-/** Removes every vizify:* key so the next person on this browser starts clean. */
-function clearLocal() {
-  try {
-    Object.keys(localStorage)
-      .filter((key) => key.startsWith("vizify:"))
-      .forEach((key) => localStorage.removeItem(key));
-  } catch {
-    // storage blocked
-  }
-}
-
 export default function Playground({
   themes,
   resumeThemes,
@@ -103,9 +91,11 @@ export default function Playground({
   projectId?: string;
 }) {
   const [view, setView] = useState<View>(DEFAULT_VIEW);
+  const defaultResumeTheme =
+    resumeThemes.find((theme) => theme.id === DEFAULT_RESUME_THEME_ID) ?? resumeThemes[0];
   const [data, setData] = useState<Work>({
     table: { csv: DEFAULT_CSV, css: themes[0]?.css ?? "" },
-    resume: { csv: DEFAULT_RESUME_CSV, css: resumeThemes[0]?.css ?? "" },
+    resume: { csv: DEFAULT_RESUME_CSV, css: defaultResumeTheme?.css ?? "" },
     idcard: {
       csv: DEFAULT_ID_CARD_CSV,
       css: ID_CARD_THEMES[0]?.css ?? "",
@@ -135,7 +125,9 @@ export default function Playground({
   const { user, loading: userLoading } = useUser();
   const userId = user?.id ?? null;
   const userIdRef = useRef(userId);
-  userIdRef.current = userId;
+  useLayoutEffect(() => {
+    userIdRef.current = userId;
+  }, [userId]);
   const [cloudReady, setCloudReady] = useState(false);
   const projectIds = useRef<Partial<Record<View, string>>>({});
   const dirty = useRef<Partial<Record<View, boolean>>>({});
@@ -149,8 +141,10 @@ export default function Playground({
   const themeIdRef = useRef<string | null>(null);
   const projectNameRef = useRef(projectName);
   const nameDraftRef = useRef(nameDraft);
-  projectNameRef.current = projectName;
-  nameDraftRef.current = nameDraft;
+  useLayoutEffect(() => {
+    projectNameRef.current = projectName;
+    nameDraftRef.current = nameDraft;
+  }, [projectName, nameDraft]);
   const savePromise = useRef<Promise<boolean> | null>(null);
   const nameSavePromise = useRef<Promise<boolean> | null>(null);
   const flushPendingSaveRef = useRef<() => Promise<boolean>>(async () => false);
@@ -170,8 +164,9 @@ export default function Playground({
   const resumeCsv = candidates?.[activeCandidateIndex]?.csv ?? csv;
   const csvPhoto = useMemo(
     () =>
-      parseCsv(resumeCsv).find((row) => row[0]?.trim().toLowerCase() === "photo")?.[4]?.trim() ??
-      "",
+      parseCsv(resumeCsv)
+        .find((row) => row[0]?.trim().toLowerCase() === "photo")?.[4]
+        ?.trim() ?? "",
     [resumeCsv],
   );
   const themeList: ThemeOption[] =
@@ -188,31 +183,42 @@ export default function Playground({
               : certificatesThemeOptions;
   const theme = themeList.find((t) => t.css === css);
   const themeId = theme?.id;
-  themeIdRef.current = themeId ?? null;
+  useLayoutEffect(() => {
+    themeIdRef.current = themeId ?? null;
+  }, [themeId]);
   const resumeLayout =
-    theme?.id === "resume-graphic"
-      ? "graphic"
+    theme?.id === "resume-pop"
+      ? "uiux"
       : theme?.id === "resume-boardroom"
         ? "executive"
-        : theme?.id === "resume-midnight"
-          ? "sidebar"
-          : theme?.id === "resume-pop"
-            ? "uiux"
-            : undefined;
+        : undefined;
+  const resumeFallbackPhoto = themeId === "resume-pop" ? SAMPLE_PHOTO_SRC : "";
 
   // Restore saved work after mount (avoids SSR hydration mismatch).
   useEffect(() => {
     const saved = restore();
+    const cssForTheme = (
+      list: { id: string; css: string }[],
+      savedCss: string | null,
+      savedThemeId: string | null,
+    ) => list.find((item) => item.id === savedThemeId)?.css ?? savedCss;
 
     setData((current) => {
       const restored: Work = {
         table: {
           csv: saved.work.table?.csv ?? current.table.csv,
-          css: saved.work.table?.css ?? current.table.css,
+          css:
+            cssForTheme(themes, saved.work.table?.css ?? null, saved.work.table?.themeId ?? null) ??
+            current.table.css,
         },
         resume: {
           csv: saved.work.resume?.csv ?? current.resume.csv,
-          css: saved.work.resume?.css ?? current.resume.css,
+          css:
+            cssForTheme(
+              resumeThemes,
+              saved.work.resume?.css ?? null,
+              saved.work.resume?.themeId ?? null,
+            ) ?? current.resume.css,
         },
         idcard: {
           csv: saved.work.idcard?.csv ?? current.idcard.csv,
@@ -220,18 +226,34 @@ export default function Playground({
         },
         board: {
           csv: saved.work.board?.csv ?? current.board.csv,
-          css: saved.work.board?.css ?? current.board.css,
+          css:
+            cssForTheme(
+              boardThemeOptions,
+              saved.work.board?.css ?? null,
+              saved.work.board?.themeId ?? null,
+            ) ?? current.board.css,
         },
         cards: {
           csv:
             saved.work.cards?.csv?.replace(/\r\n/g, "\n") === LEGACY_CARDS_CSV
               ? CARDS_CSV
               : (saved.work.cards?.csv ?? current.cards.csv),
-          css: migrateLegacyCardsThemeCss(saved.work.cards?.css ?? current.cards.css),
+          css: migrateLegacyCardsThemeCss(
+            cssForTheme(
+              cardsThemeOptions,
+              saved.work.cards?.css ?? null,
+              saved.work.cards?.themeId ?? null,
+            ) ?? current.cards.css,
+          ),
         },
         certificates: {
           csv: saved.work.certificates?.csv ?? current.certificates.csv,
-          css: saved.work.certificates?.css ?? current.certificates.css,
+          css:
+            cssForTheme(
+              certificatesThemeOptions,
+              saved.work.certificates?.css ?? null,
+              saved.work.certificates?.themeId ?? null,
+            ) ?? current.certificates.css,
         },
       };
       dataRef.current = restored;
@@ -256,18 +278,18 @@ export default function Playground({
     photoRef.current = saved.photo;
     if (saved.photo) setPhoto(saved.photo);
     setLoaded(true);
-  }, []);
+  }, [resumeThemes, themes]);
 
   // Guests: autosave to localStorage shortly after the user stops typing.
   useEffect(() => {
     if (!loaded || (AUTH_ENABLED && userId) || requestedProjectId) return;
     const t = setTimeout(
-      () => setStatus(persist(view, csv, css) ? "saved" : "idle"),
+      () => setStatus(persist(view, csv, css, themeId ?? "") ? "saved" : "idle"),
       AUTOSAVE_MS,
     );
 
     return () => clearTimeout(t);
-  }, [view, csv, css, loaded, userId, requestedProjectId]);
+  }, [view, csv, css, themeId, loaded, userId, requestedProjectId]);
 
   // Signed in: load the user's latest project for each view.
   useEffect(() => {
@@ -411,13 +433,7 @@ export default function Playground({
       if (savePromise.current === activeSave) savePromise.current = null;
       if (dirty.current[viewToSave]) {
         const latest = dataRef.current[viewToSave];
-        return cloudSave(
-          viewToSave,
-          latest.csv,
-          latest.css,
-          themeIdToSave,
-          photoRef.current,
-        );
+        return cloudSave(viewToSave, latest.csv, latest.css, themeIdToSave, photoRef.current);
       }
       return true;
     }
@@ -448,8 +464,7 @@ export default function Playground({
           throw new Error("The project version is unavailable. Reload and try again.");
         }
         const photoToPersist =
-          viewToSave === "resume" &&
-          (photoDirty.current || (isNewProject && photoToSave !== ""))
+          viewToSave === "resume" && (photoDirty.current || (isNewProject && photoToSave !== ""))
             ? photoToSave
             : undefined;
 
@@ -550,7 +565,8 @@ export default function Playground({
         let updated: CloudProject;
         try {
           const expected = updatedAts.current[view];
-          if (!expected) throw new Error("The project version is unavailable. Reload and try again.");
+          if (!expected)
+            throw new Error("The project version is unavailable. Reload and try again.");
           updated = await renameProject(id, name, expected);
         } catch (error) {
           if (!(error instanceof ProjectConflictError) || !error.updatedAt) throw error;
@@ -595,7 +611,9 @@ export default function Playground({
     return cloudSave(view, latest.csv, latest.css, themeIdRef.current, photoRef.current);
   }
 
-  flushPendingSaveRef.current = flushPendingSave;
+  useLayoutEffect(() => {
+    flushPendingSaveRef.current = flushPendingSave;
+  });
 
   async function leaveEditor(event: React.MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
@@ -610,10 +628,7 @@ export default function Playground({
     return () => {
       const viewToSave = viewRef.current;
       if (!AUTH_ENABLED || !userIdRef.current) return;
-      if (
-        dirty.current[viewToSave] ||
-        nameDraftRef.current.trim() !== projectNameRef.current
-      ) {
+      if (dirty.current[viewToSave] || nameDraftRef.current.trim() !== projectNameRef.current) {
         void flushPendingSaveRef.current();
       }
     };
@@ -692,22 +707,20 @@ export default function Playground({
     saveSidebar(next);
   }
 
-  function update(field: "csv" | "css") {
-    return (v: string) => {
-      dirty.current[view] = true;
-      revisions.current[view] = (revisions.current[view] ?? 0) + 1;
-      setStatus("idle");
-      const next = {
-        ...dataRef.current,
-        [view]: { ...dataRef.current[view], [field]: v },
-      };
-      dataRef.current = next;
-      setData(next);
+  function update(field: "csv" | "css", value: string) {
+    dirty.current[view] = true;
+    revisions.current[view] = (revisions.current[view] ?? 0) + 1;
+    setStatus("idle");
+    const next = {
+      ...dataRef.current,
+      [view]: { ...dataRef.current[view], [field]: value },
     };
+    dataRef.current = next;
+    setData(next);
   }
 
-  const setCsv = update("csv");
-  const setCss = update("css");
+  const setCsv = (value: string) => update("csv", value);
+  const setCss = (value: string) => update("css", value);
   const onCsvChange = setCsv;
   const onCssChange = setCss;
 
@@ -715,36 +728,27 @@ export default function Playground({
     const previousView = viewRef.current;
     if (previousView !== nextView && dirty.current[previousView] && userId) {
       const pending = dataRef.current[previousView];
-      void cloudSave(
-        previousView,
-        pending.csv,
-        pending.css,
-        themeIdRef.current,
-        photoRef.current,
-      );
+      void cloudSave(previousView, pending.csv, pending.css, themeIdRef.current, photoRef.current);
     }
     viewRef.current = nextView;
     setView(nextView);
   }
 
-  const doc = useMemo(
-    () => {
-      const document =
-        view === "table"
-          ? withTools(buildDocument(csv, css))
-          : view === "idcard"
-            ? buildIdCardDocument(csv, css)
-            : view === "board"
-              ? buildBoardDocument(csv, css, themeId)
-              : view === "cards"
-                ? buildCardsDocument(csv, css, true, themeId)
-                : view === "certificates"
-                  ? buildCertificatesDocument(csv, css, themeId)
-                  : buildResumeDocument(resumeCsv, css, photo, resumeLayout);
-      return document.replace(/\r\n?/g, "\n");
-    },
-    [view, csv, resumeCsv, css, photo, resumeLayout, themeId],
-  );
+  const doc = useMemo(() => {
+    const document =
+      view === "table"
+        ? withTools(buildDocument(csv, css))
+        : view === "idcard"
+          ? buildIdCardDocument(csv, css)
+          : view === "board"
+            ? buildBoardDocument(csv, css, themeId)
+            : view === "cards"
+              ? buildCardsDocument(csv, css, true, themeId)
+              : view === "certificates"
+                ? buildCertificatesDocument(csv, css, themeId)
+                : buildResumeDocument(resumeCsv, css, photo, resumeLayout, resumeFallbackPhoto);
+    return document.replace(/\r\n?/g, "\n");
+  }, [view, csv, resumeCsv, css, photo, resumeLayout, resumeFallbackPhoto, themeId]);
 
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -796,7 +800,7 @@ export default function Playground({
             ? buildCardsDocument(csv, css, false, themeId)
             : view === "certificates"
               ? buildCertificatesDocument(csv, css, themeId, false)
-              : buildResumeDocument(resumeCsv, css, photo, resumeLayout);
+              : buildResumeDocument(resumeCsv, css, photo, resumeLayout, resumeFallbackPhoto);
 
   async function retrySave() {
     if (status === "conflict") {
@@ -810,7 +814,13 @@ export default function Playground({
     if (nameDraft.trim() !== projectName) {
       if (!(await saveProjectName())) return;
       if (dirty.current[view]) {
-        await cloudSave(view, dataRef.current[view].csv, dataRef.current[view].css, themeIdRef.current, photoRef.current);
+        await cloudSave(
+          view,
+          dataRef.current[view].csv,
+          dataRef.current[view].css,
+          themeIdRef.current,
+          photoRef.current,
+        );
       }
       return;
     }
@@ -818,7 +828,7 @@ export default function Playground({
       await cloudSave(view, csv, css, themeId ?? null, photoRef.current);
       return;
     }
-    const saved = persist(view, csv, css) && (view !== "resume" || savePhoto(photo));
+    const saved = persist(view, csv, css, themeId ?? "") && (view !== "resume" || savePhoto(photo));
     setRetryableFailure(!saved);
     setStatus(saved ? "saved" : "failed");
   }
@@ -907,7 +917,9 @@ export default function Playground({
       <main className="grid min-h-screen place-items-center bg-sunken p-[24px]">
         <section className="w-full max-w-[520px] rounded-[16px] border border-line bg-surface p-[32px] text-center shadow-sm">
           <h1 className="text-[24px] font-bold text-ink">Could not open this resume</h1>
-          <p role="alert" className="mt-[12px] text-[14px] text-red-700">{projectLoadError}</p>
+          <p role="alert" className="mt-[12px] text-[14px] text-red-700">
+            {projectLoadError}
+          </p>
           <Link href="/dashboard" className={`${buttonClass("primary")} mt-[24px]`}>
             Back to My Resumes
           </Link>
@@ -952,7 +964,7 @@ export default function Playground({
             <SaveStatus
               state={status}
               retryable={retryableFailure}
-              onRetry={() => status === "conflict" ? setConflictOpen(true) : void retrySave()}
+              onRetry={() => (status === "conflict" ? setConflictOpen(true) : void retrySave())}
             />
           </>
         )}
@@ -967,13 +979,7 @@ export default function Playground({
 
         <div className="hidden min-w-px flex-1 lg:block" />
 
-        <input
-          ref={fileInput}
-          type="file"
-          accept={CSV_ACCEPT}
-          hidden
-          onChange={onUpload}
-        />
+        <input ref={fileInput} type="file" accept={CSV_ACCEPT} hidden onChange={onUpload} />
 
         <Button onClick={() => fileInput.current?.click()}>
           <UploadIcon />
@@ -982,7 +988,7 @@ export default function Playground({
         {AUTH_ENABLED && !userId && (
           <Button
             onClick={() => {
-              const saved = persist(view, csv, css);
+              const saved = persist(view, csv, css, themeId ?? "");
               setRetryableFailure(!saved);
               setStatus(saved ? "saved" : "failed");
             }}
@@ -995,7 +1001,7 @@ export default function Playground({
           <SaveStatus
             state={status}
             retryable={retryableFailure}
-            onRetry={() => status === "conflict" ? setConflictOpen(true) : void retrySave()}
+            onRetry={() => (status === "conflict" ? setConflictOpen(true) : void retrySave())}
           />
         )}
         <ExportMenu view={view} html={doc} csv={csv} staticHtml={staticDoc()} />
@@ -1023,9 +1029,7 @@ export default function Playground({
               <Button variant="ghost" onClick={() => void reloadConflict()}>
                 Load latest
               </Button>
-              <Button onClick={() => void overwriteConflict()}>
-                Keep my edits
-              </Button>
+              <Button onClick={() => void overwriteConflict()}>Keep my edits</Button>
             </div>
           </DialogPanel>
         </div>
@@ -1078,8 +1082,8 @@ export default function Playground({
             action={
               <Select
                 label="Theme"
-                value={theme?.id ?? "custom"}
-                display={`Theme: ${theme?.name ?? "Custom"}`}
+                value={theme?.id ?? ""}
+                display={`Theme: ${theme?.name ?? ""}`}
                 onChange={(id) => {
                   const nextTheme = themeList.find((t) => t.id === id);
 
@@ -1087,11 +1091,7 @@ export default function Playground({
 
                   setCss(nextTheme.css);
 
-                  if (
-                    view === "resume" &&
-                    nextTheme.sample &&
-                    isResumeSample(csv)
-                  ) {
+                  if (view === "resume" && nextTheme.sample && isResumeSample(csv)) {
                     setCsv(nextTheme.sample);
                   }
                 }}
@@ -1099,9 +1099,8 @@ export default function Playground({
                   ...themeList.map((t) => ({
                     value: t.id,
                     label: t.name,
-                    hint: t.pro ? "free account" : undefined,
+                    hint: t.hint ?? (t.pro ? "free account" : undefined),
                   })),
-                  { value: "custom", label: "Custom", disabled: true },
                 ]}
               />
             }

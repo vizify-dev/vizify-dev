@@ -56,7 +56,6 @@ export async function POST(req: Request) {
   if (error?.message.includes("project_limit_reached"))
     return Response.json({ error: "Project limit reached" }, { status: 403 });
   if (error) return Response.json({ error: "Failed" }, { status: 500 });
-
   const key = csvKey(user.id, data.id);
   try {
     const etag = await putCsv(key, input.csv);

@@ -38,9 +38,8 @@ export function csvToHtmlTable(csv: string, interactiveCells = true): string {
       replaceToken(
         HEADER_CELL_TEMPLATE.trim(),
         "<!-- CELL_CONTENT -->",
-        escapeHtml(value.trim() ? value : `Column ${index + 1}`).replace(
-          /_/g,
-          () => HEADER_BREAK.trim(),
+        escapeHtml(value.trim() ? value : `Column ${index + 1}`).replace(/_/g, () =>
+          HEADER_BREAK.trim(),
         ),
       ),
     )

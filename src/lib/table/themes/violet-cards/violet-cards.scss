@@ -1,9 +1,13 @@
 @use "../base";
 @use "../mixins" as *;
 
-:root { --vz-title: "My Tasks"; }
+:root {
+  --vz-title: "My Tasks";
+}
 
-html { background: #f5f3ff; }
+html {
+  background: #f5f3ff;
+}
 
 body {
   box-sizing: border-box;
@@ -13,7 +17,7 @@ body {
   overflow: hidden;
   background: #fff;
   border-radius: 28px;
-  box-shadow: 0 30px 60px -24px rgba(79, 70, 229, .35);
+  box-shadow: 0 30px 60px -24px rgba(79, 70, 229, 0.35);
   color: #1e1b4b;
 
   .vz-bar {
@@ -23,11 +27,15 @@ body {
   }
 
   .vz-title {
-    font: 700 30px system-ui, sans-serif;
+    font:
+      700 30px system-ui,
+      sans-serif;
     color: #fff;
   }
 
-  .vz-search { max-width: 260px; }
+  .vz-search {
+    max-width: 260px;
+  }
 
   .vz-search,
   .vz-bar select,
@@ -37,10 +45,14 @@ body {
     border-radius: 14px;
   }
 
-  .vz-count { color: #e0e7ff; }
+  .vz-count {
+    color: #e0e7ff;
+  }
 }
 
-.vz-title::before { content: "✦ "; }
+.vz-title::before {
+  content: "✦ ";
+}
 
 table {
   width: calc(100% - 48px);
@@ -52,7 +64,7 @@ table {
 th {
   color: #6d28d9;
   font-size: 12px;
-  letter-spacing: .1em;
+  letter-spacing: 0.1em;
 }
 
 td {
@@ -65,17 +77,23 @@ td {
     font-weight: 700;
   }
 
-  &:last-child { border-radius: 0 18px 18px 0; }
+  &:last-child {
+    border-radius: 0 18px 18px 0;
+  }
 }
 
 tbody tr {
-  &:nth-child(3n+2) td { background: #ecfbf3; }
-  &:nth-child(3n) td { background: #fff1e8; }
+  &:nth-child(3n + 2) td {
+    background: #ecfbf3;
+  }
+  &:nth-child(3n) td {
+    background: #fff1e8;
+  }
 }
 
 .status-pill {
   border: 1px solid #ddd6fe;
-  box-shadow: 0 4px 10px -4px rgba(124, 58, 237, .3);
+  box-shadow: 0 4px 10px -4px rgba(124, 58, 237, 0.3);
 
   &::before {
     content: "";

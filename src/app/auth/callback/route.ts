@@ -4,11 +4,10 @@ import { safeNextPath } from "@/lib/safe-next-path";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
-  const destination = safeNextPath(searchParams.get("next"));
   const code = searchParams.get("code");
   if (code) {
     const supabase = await createClient();
     await supabase.auth.exchangeCodeForSession(code);
   }
-  return NextResponse.redirect(new URL(destination, origin));
+  return NextResponse.redirect(new URL(safeNextPath(searchParams.get("next")), origin));
 }

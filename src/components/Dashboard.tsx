@@ -80,7 +80,8 @@ export default function Dashboard({
         }
       })
       .catch((error: unknown) => {
-        if (active) setLoadError(error instanceof Error ? error.message : "Could not load projects.");
+        if (active)
+          setLoadError(error instanceof Error ? error.message : "Could not load projects.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -200,16 +201,24 @@ export default function Dashboard({
   }
 
   if (userLoading) {
-    return withPanel(<main className="grid min-h-screen place-items-center text-ink3">Loading account…</main>);
+    return withPanel(
+      <main className="grid min-h-screen place-items-center text-ink3">Loading account…</main>,
+    );
   }
 
   if (!user) {
     return withPanel(
       <main className="grid min-h-screen place-items-center bg-sunken p-[24px]">
         <section className="w-full max-w-[440px] rounded-[16px] border border-line bg-surface p-[32px] text-center shadow-sm">
-          <div className="flex justify-center"><Logo /></div>
-          <h1 className="mt-[24px] text-[24px] font-bold text-ink">Sign in to view your projects</h1>
-          <p className="mt-[8px] text-[14px] text-ink3">Your saved projects are linked to your account.</p>
+          <div className="flex justify-center">
+            <Logo />
+          </div>
+          <h1 className="mt-[24px] text-[24px] font-bold text-ink">
+            Sign in to view your projects
+          </h1>
+          <p className="mt-[8px] text-[14px] text-ink3">
+            Your saved projects are linked to your account.
+          </p>
           <Link
             href={mode === "panel" ? "/sign-in?next=%2F" : "/sign-in?next=%2Fdashboard"}
             className={`${buttonClass("primary")} mt-[24px]`}
@@ -217,7 +226,7 @@ export default function Dashboard({
             Sign in
           </Link>
         </section>
-      </main>
+      </main>,
     );
   }
 
@@ -232,7 +241,9 @@ export default function Dashboard({
             </Button>
           ) : (
             <>
-              <Link href="/" className={buttonClass("ghost")}>Editor</Link>
+              <Link href="/" className={buttonClass("ghost")}>
+                Editor
+              </Link>
               <AuthButton user={user} onSignOut={() => router.refresh()} />
             </>
           )}
@@ -242,11 +253,15 @@ export default function Dashboard({
       <section className="mx-auto max-w-[1200px] px-[20px] py-[40px] sm:px-[40px] sm:py-[56px]">
         <div className="flex flex-col justify-between gap-[20px] sm:flex-row sm:items-end">
           <div>
-            <p className="font-mono text-[11px] tracking-[0.12em] text-accent-light">YOUR WORKSPACE</p>
+            <p className="font-mono text-[11px] tracking-[0.12em] text-accent-light">
+              YOUR WORKSPACE
+            </p>
             <h1 className="mt-[8px] text-[32px] font-bold tracking-[-0.03em] text-ink sm:text-[40px]">
               Your projects
             </h1>
-            <p className="mt-[8px] text-[15px] text-ink3">Pick up where you left off, or start something new.</p>
+            <p className="mt-[8px] text-[15px] text-ink3">
+              Pick up where you left off, or start something new.
+            </p>
           </div>
           <Button variant="primary" disabled={busy} onClick={() => void createResume()}>
             {busy ? "Working…" : "+ New resume"}
@@ -254,7 +269,10 @@ export default function Dashboard({
         </div>
 
         {actionError && (
-          <p role="alert" className="mt-[20px] rounded-[8px] border border-red-200 bg-red-50 px-[14px] py-[10px] text-[14px] text-red-700">
+          <p
+            role="alert"
+            className="mt-[20px] rounded-[8px] border border-red-200 bg-red-50 px-[14px] py-[10px] text-[14px] text-red-700"
+          >
             {actionError}
           </p>
         )}
@@ -284,23 +302,44 @@ export default function Dashboard({
         </div>
 
         {loading ? (
-          <div className="mt-[32px] grid gap-[16px] sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading projects">
+          <div
+            className="mt-[32px] grid gap-[16px] sm:grid-cols-2 lg:grid-cols-3"
+            aria-label="Loading projects"
+          >
             {[0, 1, 2].map((item) => (
-              <div key={item} className="h-[240px] animate-pulse rounded-[12px] border border-line bg-surface" />
+              <div
+                key={item}
+                className="h-[240px] animate-pulse rounded-[12px] border border-line bg-surface"
+              />
             ))}
           </div>
         ) : loadError ? (
           <div className="mt-[32px] rounded-[12px] border border-line bg-surface p-[28px] text-center">
-            <p role="alert" className="text-[14px] text-red-700">{loadError}</p>
-            <Button className="mt-[16px]" onClick={() => { setLoading(true); setRefreshKey((key) => key + 1); }}>
+            <p role="alert" className="text-[14px] text-red-700">
+              {loadError}
+            </p>
+            <Button
+              className="mt-[16px]"
+              onClick={() => {
+                setLoading(true);
+                setRefreshKey((key) => key + 1);
+              }}
+            >
               Try again
             </Button>
           </div>
         ) : visibleProjects.length === 0 ? (
           <div className="mt-[32px] rounded-[12px] border border-line bg-surface px-[24px] py-[56px] text-center">
-            <div className="mx-auto grid size-[52px] place-items-center rounded-[14px] bg-sunken text-[24px]" aria-hidden="true">✦</div>
+            <div
+              className="mx-auto grid size-[52px] place-items-center rounded-[14px] bg-sunken text-[24px]"
+              aria-hidden="true"
+            >
+              ✦
+            </div>
             <h2 className="mt-[16px] text-[20px] font-bold text-ink">
-              {projects.length === 0 ? "Your next great thing starts here" : "No projects match your search"}
+              {projects.length === 0
+                ? "Your next great thing starts here"
+                : "No projects match your search"}
             </h2>
             <p className="mx-auto mt-[8px] max-w-[420px] text-[14px] leading-6 text-ink3">
               {projects.length === 0
@@ -308,7 +347,12 @@ export default function Dashboard({
                 : "Try another name or clear the search to see all your projects."}
             </p>
             {projects.length === 0 && (
-              <Button variant="primary" disabled={busy} className="mt-[20px]" onClick={() => void createResume()}>
+              <Button
+                variant="primary"
+                disabled={busy}
+                className="mt-[20px]"
+                onClick={() => void createResume()}
+              >
                 + New resume
               </Button>
             )}
@@ -339,7 +383,9 @@ export default function Dashboard({
                   </div>
                   <div className="mt-[14px] flex items-start justify-between gap-[10px]">
                     <div className="min-w-0">
-                      <h2 className="truncate text-[16px] font-semibold text-ink">{project.name}</h2>
+                      <h2 className="truncate text-[16px] font-semibold text-ink">
+                        {project.name}
+                      </h2>
                       <p className="mt-[4px] text-[12px] text-ink3">
                         {project.updatedAt
                           ? `Updated ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(project.updatedAt))}`
@@ -376,16 +422,40 @@ export default function Dashboard({
                       className="z-50 min-w-[150px] rounded-[9px] border border-line bg-surface p-[5px] shadow-lg [--anchor-gap:5px] focus:outline-none"
                     >
                       <MenuItem>
-                        <button type="button" className={MENU_ITEM} onClick={() => openProject(project)}>Open</button>
+                        <button
+                          type="button"
+                          className={MENU_ITEM}
+                          onClick={() => openProject(project)}
+                        >
+                          Open
+                        </button>
                       </MenuItem>
                       <MenuItem>
-                        <button type="button" className={MENU_ITEM} onClick={() => void rename(project)}>Rename</button>
+                        <button
+                          type="button"
+                          className={MENU_ITEM}
+                          onClick={() => void rename(project)}
+                        >
+                          Rename
+                        </button>
                       </MenuItem>
                       <MenuItem>
-                        <button type="button" className={MENU_ITEM} onClick={() => void duplicate(project)}>Duplicate</button>
+                        <button
+                          type="button"
+                          className={MENU_ITEM}
+                          onClick={() => void duplicate(project)}
+                        >
+                          Duplicate
+                        </button>
                       </MenuItem>
                       <MenuItem>
-                        <button type="button" className={`${MENU_ITEM} text-red-700`} onClick={() => void remove(project)}>Delete</button>
+                        <button
+                          type="button"
+                          className={`${MENU_ITEM} text-red-700`}
+                          onClick={() => void remove(project)}
+                        >
+                          Delete
+                        </button>
                       </MenuItem>
                     </MenuItems>
                   </Menu>
@@ -395,6 +465,6 @@ export default function Dashboard({
           </div>
         )}
       </section>
-    </main>
+    </main>,
   );
 }

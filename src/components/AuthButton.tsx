@@ -9,7 +9,13 @@ import { createClient } from "@/lib/supabase/client";
 const INPUT =
   "h-[40px] w-full rounded-[8px] border border-line bg-surface px-[12px] text-[14px] text-ink outline-none focus-visible:outline-2 focus-visible:outline-[#0098c4]";
 
-export default function AuthButton({ user, onSignOut }: { user: User | null; onSignOut: () => void }) {
+export default function AuthButton({
+  user,
+  onSignOut,
+}: {
+  user: User | null;
+  onSignOut: () => void;
+}) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState(false);
@@ -87,7 +93,9 @@ export default function AuthButton({ user, onSignOut }: { user: User | null; onS
 
   return (
     <>
-      <Button variant="ghost" onClick={() => setOpen(true)}>Sign in</Button>
+      <Button variant="ghost" onClick={() => setOpen(true)}>
+        Sign in
+      </Button>
       <Dialog open={open} onClose={() => setOpen(false)} className="relative z-50">
         <div className="fixed inset-0 bg-black/40" aria-hidden="true" />
         <div className="fixed inset-0 flex items-center justify-center p-[16px]">
@@ -96,17 +104,39 @@ export default function AuthButton({ user, onSignOut }: { user: User | null; onS
               {mode === "in" ? "Sign in to Vizify" : "Create your account"}
             </DialogTitle>
 
-            <Button className="w-full" onClick={google}>Continue with Google</Button>
+            <Button className="w-full" onClick={google}>
+              Continue with Google
+            </Button>
             <div className="my-[16px] flex items-center gap-[8px] text-[12px] text-ink3">
               <div className="h-px flex-1 bg-line" /> or <div className="h-px flex-1 bg-line" />
             </div>
 
             <form onSubmit={submit} className="flex flex-col gap-[10px]">
               {mode === "up" && (
-                <input className={INPUT} placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+                <input
+                  className={INPUT}
+                  placeholder="Name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
               )}
-              <input className={INPUT} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-              <input className={INPUT} type="password" placeholder="Password (8+ characters)" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <input
+                className={INPUT}
+                type="email"
+                placeholder="Email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+              <input
+                className={INPUT}
+                type="password"
+                placeholder="Password (8+ characters)"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
               {error && <p className="text-[13px] text-red-600">{error}</p>}
               {info && <p className="text-[13px] text-green-700">{info}</p>}
               <Button type="submit" variant="primary" disabled={busy}>
@@ -117,7 +147,11 @@ export default function AuthButton({ user, onSignOut }: { user: User | null; onS
             <button
               type="button"
               className="mt-[12px] w-full text-center text-[13px] text-ink3 hover:text-ink"
-              onClick={() => { setMode(mode === "in" ? "up" : "in"); setError(""); setInfo(""); }}
+              onClick={() => {
+                setMode(mode === "in" ? "up" : "in");
+                setError("");
+                setInfo("");
+              }}
             >
               {mode === "in" ? "No account? Sign up" : "Have an account? Sign in"}
             </button>

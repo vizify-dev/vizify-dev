@@ -81,12 +81,19 @@ export function saveProject(
         method: "POST",
         body: JSON.stringify({ view, csv, css, themeId, expectedUpdatedAt, photo, overwrite }),
       })
-    : api<CloudProject>("/api/projects", { method: "POST", body: JSON.stringify({ view, csv: csv ?? "", css, themeId }) });
+    : api<CloudProject>("/api/projects", {
+        method: "POST",
+        body: JSON.stringify({ view, csv: csv ?? "", css, themeId }),
+      });
 }
 
 /** Push local edits (csv set) or just check S3 for changes (csv undefined). */
 export const syncProject = (id: string, csv: string | undefined, baseEtag: string | null) =>
-  api<SyncResult>(`/api/projects/${id}/sync`, { method: "POST", body: JSON.stringify({ csv, baseEtag }) });
+  api<SyncResult>(`/api/projects/${id}/sync`, {
+    method: "POST",
+    body: JSON.stringify({ csv, baseEtag }),
+  });
+
 export const renameProject = (id: string, name: string, expectedUpdatedAt?: string) =>
   api<CloudProject>(`/api/projects/${id}`, {
     method: "PATCH",
@@ -94,5 +101,5 @@ export const renameProject = (id: string, name: string, expectedUpdatedAt?: stri
   });
 export const duplicateProject = (id: string) =>
   api<CloudProject>(`/api/projects/${id}/duplicate`, { method: "POST" });
-export const deleteProject = (id: string) =>
-  api<void>(`/api/projects/${id}`, { method: "DELETE" });
+
+export const deleteProject = (id: string) => api<void>(`/api/projects/${id}`, { method: "DELETE" });
