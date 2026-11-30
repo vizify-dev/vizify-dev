@@ -1,0 +1,396 @@
+import { parseCsv } from "../csv-parser";
+
+const REQUIRED_COLUMNS = ["section", "title", "subtitle", "date", "details"] as const;
+type Column = (typeof REQUIRED_COLUMNS)[number];
+type ProfileField = "email" | "phone" | "location" | "summary";
+
+export type ResumeEditorMode = "simple" | "advanced";
+export type ResumeStyleSettings = {
+  accent: string;
+  typography: "modern" | "classic" | "editorial";
+  textSize: number;
+  textSizeUnit?: "pt";
+};
+export type ResumeJob = {
+  id: string;
+  sourceIndex: number | null;
+  section: string;
+  role: string;
+  company: string;
+  dates: string;
+  achievements: string[];
+};
+export type ResumeProject = {
+  id: string;
+  sourceIndex: number | null;
+  section: string;
+  name: string;
+  description: string;
+};
+export type ResumeEducation = {
+  id: string;
+  sourceIndex: number | null;
+  section: string;
+  degree: string;
+  institution: string;
+  dates: string;
+  details: string;
+};
+export type ResumeProfile = {
+  name: string;
+  title: string;
+  email: string;
+  phone: string;
+  location: string;
+  summary: string;
+};
+export type ResumeData = {
+  profile: ResumeProfile;
+  jobs: ResumeJob[];
+  skills: string[];
+  projects: ResumeProject[];
+  education: ResumeEducation[];
+  sourceRows: string[][];
+  columns: Record<Column, number>;
+  profileRows: Partial<Record<"name" | ProfileField, number>>;
+  jobRows: number[];
+  skillRows: number[];
+  projectRows: number[];
+  educationRows: number[];
+};
+
+export class ResumeCsvError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ResumeCsvError";
+  }
+}
+
+const normalize = (value: string) => value.trim().toLowerCase();
+const splitItems = (value: string) =>
+  value
+    .split("|")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+export function parseResume(csv: string): ResumeData {
+  const sourceRows = parseCsv(csv);
+  if (!sourceRows.length) throw new ResumeCsvError("The CSV is empty.");
+
+  const header = sourceRows[0].map(normalize);
+  const columns = Object.fromEntries(
+    REQUIRED_COLUMNS.map((column) => [column, header.indexOf(column)]),
+  ) as Record<Column, number>;
+  if (REQUIRED_COLUMNS.some((column) => columns[column] < 0)) {
+    throw new ResumeCsvError(`The CSV must include these columns: ${REQUIRED_COLUMNS.join(", ")}.`);
+  }
+  if (sourceRows.slice(1).some((row) => row.length > header.length)) {
+    throw new ResumeCsvError("A CSV row has more values than the header.");
+  }
+
+  const profile: ResumeProfile = {
+    name: "",
+    title: "",
+    email: "",
+    phone: "",
+    location: "",
+    summary: "",
+  };
+  const profileRows: ResumeData["profileRows"] = {};
+  const jobs: ResumeJob[] = [];
+  const skills: string[] = [];
+  const projects: ResumeProject[] = [];
+  const education: ResumeEducation[] = [];
+  const jobRows: number[] = [];
+  const skillRows: number[] = [];
+  const projectRows: number[] = [];
+  const educationRows: number[] = [];
+
+  sourceRows.slice(1).forEach((row, offset) => {
+    const sourceIndex = offset + 1;
+    const value = (column: Column) => row[columns[column]]?.trim() ?? "";
+    const section = normalize(value("section"));
+    if (section === "name" && profileRows.name === undefined) {
+      profile.name = value("title");
+      profile.title = value("subtitle");
+      profileRows.name = sourceIndex;
+    } else if (section === "contact") {
+      const contact = value("details");
+      const field: ProfileField | null = contact.includes("@")
+        ? "email"
+        : /^[+\d(][\d\s().+-]{5,}$/.test(contact)
+          ? "phone"
+          : /^(https?:\/\/|www\.)/i.test(contact)
+            ? null
+            : "location";
+      if (field && profileRows[field] === undefined) {
+        profile[field] = contact;
+        profileRows[field] = sourceIndex;
+      }
+    } else if (
+      /about|summary|profile|objective/i.test(section) &&
+      profileRows.summary === undefined
+    ) {
+      profile.summary = value("details");
+      profileRows.summary = sourceIndex;
+    } else if (/experience|employment|work/i.test(section)) {
+      jobRows.push(sourceIndex);
+      jobs.push({
+        id: `job:${sourceIndex}`,
+        sourceIndex,
+        section: value("section"),
+        role: value("title"),
+        company: value("subtitle"),
+        dates: value("date"),
+        achievements: splitItems(value("details")),
+      });
+    } else if (/skill/i.test(section)) {
+      skills.push(...splitItems(value("details")));
+      skillRows.push(sourceIndex);
+    } else if (/project/i.test(section)) {
+      projectRows.push(sourceIndex);
+      projects.push({
+        id: `project:${sourceIndex}`,
+        sourceIndex,
+        section: value("section"),
+        name: value("title"),
+        description: value("details"),
+      });
+    } else if (/education|academic/i.test(section)) {
+      educationRows.push(sourceIndex);
+      education.push({
+        id: `education:${sourceIndex}`,
+        sourceIndex,
+        section: value("section"),
+        degree: value("title"),
+        institution: value("subtitle"),
+        dates: value("date"),
+        details: value("details"),
+      });
+    }
+  });
+
+  return {
+    profile,
+    jobs,
+    skills,
+    projects,
+    education,
+    sourceRows,
+    columns,
+    profileRows,
+    jobRows,
+    skillRows,
+    projectRows,
+    educationRows,
+  };
+}
+
+function quoteCsv(value: string) {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+export function toCsv(data: ResumeData): string {
+  const rows = data.sourceRows.map((row) => [...row]);
+  const removed = new Set([
+    ...data.jobRows,
+    ...data.skillRows,
+    ...data.projectRows,
+    ...data.educationRows,
+  ]);
+  const set = (row: string[], column: Column, value: string) => {
+    row[data.columns[column]] = value;
+  };
+  const append = (values: Partial<Record<Column, string>>) => {
+    const row = Array.from({ length: data.sourceRows[0].length }, () => "");
+    for (const column of REQUIRED_COLUMNS) {
+      if (values[column] !== undefined) set(row, column, values[column]);
+    }
+    rows.push(row);
+  };
+
+  if (data.profileRows.name === undefined) {
+    if (data.profile.name || data.profile.title) {
+      append({ section: "Name", title: data.profile.name, subtitle: data.profile.title });
+    }
+  } else {
+    const row = rows[data.profileRows.name];
+    set(row, "title", data.profile.name);
+    set(row, "subtitle", data.profile.title);
+  }
+
+  for (const field of ["email", "phone", "location"] as const) {
+    const sourceIndex = data.profileRows[field];
+    if (sourceIndex === undefined) {
+      if (data.profile[field]) append({ section: "Contact", details: data.profile[field] });
+    } else {
+      set(rows[sourceIndex], "details", data.profile[field]);
+    }
+  }
+
+  if (data.profileRows.summary === undefined) {
+    if (data.profile.summary) append({ section: "About Me", details: data.profile.summary });
+  } else {
+    set(rows[data.profileRows.summary], "details", data.profile.summary);
+  }
+
+  for (const job of data.jobs) {
+    const row =
+      job.sourceIndex === null
+        ? Array.from({ length: data.sourceRows[0].length }, () => "")
+        : [...(rows[job.sourceIndex] ?? [])];
+    set(row, "section", job.section || "Work Experience");
+    set(row, "title", job.role);
+    set(row, "subtitle", job.company);
+    set(row, "date", job.dates);
+    set(row, "details", job.achievements.filter(Boolean).join("|"));
+    if (job.sourceIndex === null) rows.push(row);
+    else {
+      rows[job.sourceIndex] = row;
+      removed.delete(job.sourceIndex);
+    }
+  }
+
+  if (data.skillRows.length) {
+    data.skillRows.forEach((sourceIndex, index) => {
+      const row = [...rows[sourceIndex]];
+      set(row, "details", index === 0 ? data.skills.filter(Boolean).join("|") : "");
+      rows[sourceIndex] = row;
+      removed.delete(sourceIndex);
+    });
+  } else if (data.skills.length) {
+    append({ section: "Technical Skills", details: data.skills.filter(Boolean).join("|") });
+  }
+
+  for (const project of data.projects) {
+    const row =
+      project.sourceIndex === null
+        ? Array.from({ length: data.sourceRows[0].length }, () => "")
+        : [...(rows[project.sourceIndex] ?? [])];
+    set(row, "section", project.section || "Projects");
+    set(row, "title", project.name);
+    set(row, "details", project.description);
+    if (project.sourceIndex === null) rows.push(row);
+    else {
+      rows[project.sourceIndex] = row;
+      removed.delete(project.sourceIndex);
+    }
+  }
+
+  for (const education of data.education) {
+    const row =
+      education.sourceIndex === null
+        ? Array.from({ length: data.sourceRows[0].length }, () => "")
+        : [...(rows[education.sourceIndex] ?? [])];
+    set(row, "section", education.section || "Education");
+    set(row, "title", education.degree);
+    set(row, "subtitle", education.institution);
+    set(row, "date", education.dates);
+    set(row, "details", education.details);
+    if (education.sourceIndex === null) rows.push(row);
+    else {
+      rows[education.sourceIndex] = row;
+      removed.delete(education.sourceIndex);
+    }
+  }
+
+  return (
+    rows
+      .filter((_, index) => index === 0 || !removed.has(index))
+      .map((row) => row.map(quoteCsv).join(","))
+      .join("\n") + "\n"
+  );
+}
+
+export const DEFAULT_RESUME_STYLE: ResumeStyleSettings = {
+  accent: "#284c3e",
+  typography: "editorial",
+  textSize: 11,
+  textSizeUnit: "pt",
+};
+
+const ACCENT_PATTERN = /^#[\da-f]{6}$/i;
+const LEGACY_ACCENT_COLORS: Record<string, string> = {
+  "#2563eb": "#6d87a8",
+  "#0f766e": "#284c3e",
+  "#be123c": "#a77990",
+  "#7c3aed": "#6d87a8",
+  "#d97706": "#b5814a",
+};
+
+export function normalizeResumeStyle(value: unknown): ResumeStyleSettings {
+  if (!value || typeof value !== "object") return DEFAULT_RESUME_STYLE;
+  const style = value as Partial<ResumeStyleSettings>;
+  const accent = typeof style.accent === "string" ? style.accent.toLowerCase() : "";
+  const textSize =
+    typeof style.textSize === "number" && Number.isFinite(style.textSize)
+      ? style.textSizeUnit === "pt"
+        ? Math.round(style.textSize)
+        : Math.round(style.textSize * 0.75)
+      : DEFAULT_RESUME_STYLE.textSize;
+  return {
+    accent: ACCENT_PATTERN.test(accent)
+      ? (LEGACY_ACCENT_COLORS[accent] ?? accent)
+      : DEFAULT_RESUME_STYLE.accent,
+    typography:
+      style.typography === "classic" || style.typography === "editorial"
+        ? style.typography
+        : "modern",
+    textSize: Math.min(14, Math.max(10, textSize)),
+    textSizeUnit: "pt",
+  };
+}
+
+export function applyResumeStyle(css: string, value: ResumeStyleSettings): string {
+  const style = normalizeResumeStyle(value);
+  const fonts = {
+    modern: {
+      body: '"Arial", "Helvetica Neue", sans-serif',
+      heading: '"Arial", "Helvetica Neue", sans-serif',
+    },
+    classic: {
+      body: '"Georgia", "Times New Roman", serif',
+      heading: '"Georgia", "Times New Roman", serif',
+    },
+    editorial: {
+      body: '"Helvetica Neue", Arial, sans-serif',
+      heading: '"Georgia", "Times New Roman", serif',
+    },
+  }[style.typography];
+
+  return `${css}
+:root {
+  --accent: ${style.accent};
+  --body-font: ${fonts.body};
+  --heading-font: ${fonts.heading};
+  --resume-text-size: ${style.textSize}pt;
+}
+.resume {
+  font-family: var(--body-font) !important;
+  font-size: var(--resume-text-size) !important;
+}
+.resume .r-head h1,
+.resume .r-role,
+.resume .r-sec h2 {
+  font-family: var(--heading-font) !important;
+}
+.resume .r-text,
+.resume .r-sub,
+.resume .r-bullets li,
+.resume .r-list li,
+.resume .r-skills li {
+  font-size: var(--resume-text-size) !important;
+}
+.resume .r-title {
+  font-size: calc(var(--resume-text-size) * 1.04) !important;
+}
+.resume .r-date {
+  font-size: calc(var(--resume-text-size) * 0.9) !important;
+}
+.resume .r-head {
+  border-color: var(--accent) !important;
+}
+.resume .r-sec h2 {
+  color: var(--accent) !important;
+}`;
+}
