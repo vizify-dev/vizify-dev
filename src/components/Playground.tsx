@@ -356,7 +356,6 @@ export default function Playground({
       window.removeEventListener("focus", pull);
       clearInterval(timer);
     };
-     
   }, [userId, cloudReady, view]);
 
   function handleSignOut() {
