@@ -18,6 +18,7 @@ import { DEFAULT_VIEW, isViewEnabled } from "@/lib/features";
 import AuthButton from "@/components/AuthButton";
 import SaveStatus, { type SaveState } from "@/components/SaveStatus";
 import Dashboard from "@/components/Dashboard";
+import SimpleResumeForm from "@/components/SimpleResumeForm";
 import { useUser } from "@/app/hooks/useUser";
 import { DEFAULT_CSV } from "@/lib/table/defaults";
 import { fileToPhoto } from "@/lib/resume/photo";
@@ -25,6 +26,8 @@ import { buildDocument } from "@/lib/table/preview";
 import { buildResumeDocument } from "@/lib/resume";
 import { parseCsv } from "@/lib/csv-parser";
 import { importCandidateResumes } from "@/lib/resume/import-csv";
+import { parseResume, ResumeCsvError, toCsv, type ResumeEditorMode } from "@/lib/resume/form";
+import { PROFESSION_PRESETS } from "@/lib/resume/presets";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -72,6 +75,7 @@ const SIDEBAR_MIN = 280;
 const PREVIEW_MIN = 360;
 const AUTOSAVE_MS = 500;
 const PULL_INTERVAL_MS = 30_000;
+const EMPTY_RESUME_CSV = "section,title,subtitle,date,details\n";
 
 type ConflictSave = {
   view: View;
@@ -117,6 +121,7 @@ export default function Playground({
   const [conflictOpen, setConflictOpen] = useState(false);
   const [dataCollapsed, setDataCollapsed] = useState(false);
   const [cssCollapsed, setCssCollapsed] = useState(false);
+  const [resumeMode, setResumeMode] = useState<ResumeEditorMode>("simple");
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
   const router = useRouter();
@@ -163,6 +168,18 @@ export default function Playground({
   const activeCandidateIndex =
     candidates && candidates.length > 0 ? Math.min(candidateIndex, candidates.length - 1) : 0;
   const resumeCsv = candidates?.[activeCandidateIndex]?.csv ?? csv;
+  const parsedResume = useMemo(() => {
+    if (view !== "resume") return null;
+    try {
+      return { data: parseResume(csv), error: "" };
+    } catch (error) {
+      return {
+        data: null,
+        error:
+          error instanceof ResumeCsvError ? error.message : "The resume CSV could not be read.",
+      };
+    }
+  }, [csv, view]);
   const csvPhoto = useMemo(
     () =>
       parseCsv(resumeCsv)
@@ -725,6 +742,40 @@ export default function Playground({
   const onCsvChange = setCsv;
   const onCssChange = setCss;
 
+  function isStarterCsv(value: string) {
+    return (
+      value.trim() === EMPTY_RESUME_CSV.trim() ||
+      isResumeSample(value) ||
+      PROFESSION_PRESETS.some((preset) => preset.csv === value)
+    );
+  }
+
+  function applyProfession(profession: string) {
+    const preset = PROFESSION_PRESETS.find((item) => item.id === profession);
+    if (!preset) return false;
+    if (
+      !isStarterCsv(csv) &&
+      !window.confirm("This replaces your current resume content. Continue?")
+    ) {
+      return false;
+    }
+
+    const presetTheme = resumeThemes.find((item) => item.id === preset.themeId);
+    if (theme && presetTheme) setCss(presetTheme.css);
+    setCandidateIndex(0);
+    setCsv(preset.csv);
+    return true;
+  }
+
+  function clearResumeSample() {
+    if (!isStarterCsv(csv) && !window.confirm("This clears all resume content. Continue?")) {
+      return false;
+    }
+    setCandidateIndex(0);
+    setCsv(EMPTY_RESUME_CSV);
+    return true;
+  }
+
   function changeView(nextView: View) {
     const previousView = viewRef.current;
     if (previousView !== nextView && dirty.current[previousView] && userId) {
@@ -972,6 +1023,28 @@ export default function Playground({
 
         <ViewSwitch value={view} onChange={changeView} />
 
+        {view === "resume" && (
+          <div
+            role="group"
+            aria-label="Resume editor mode"
+            className="flex shrink-0 rounded-[8px] border border-line bg-sunken p-[3px]"
+          >
+            {(["simple", "advanced"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={resumeMode === mode}
+                onClick={() => setResumeMode(mode)}
+                className={`rounded-[6px] px-[10px] py-[6px] text-[12px] font-semibold capitalize ${
+                  resumeMode === mode ? "bg-white text-ink shadow-sm" : "text-ink3"
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+        )}
+
         {userId && (
           <Button variant="ghost" onClick={() => setProjectManagerOpen(true)}>
             Projects
@@ -1041,76 +1114,103 @@ export default function Playground({
           style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties}
           className="flex min-h-[480px] w-full shrink-0 flex-col gap-[8px] sm:min-h-[560px] lg:min-h-0 lg:w-(--sidebar-w) lg:flex-none"
         >
-          <EditorPane
-            label="DATA"
-            filename={`${view === "table" ? "data" : view}.csv`}
-            action={
-              view === "resume" ? (
-                <div className="flex items-center gap-[6px]">
-                  {candidates && candidates.length > 1 && (
-                    <Select
-                      label="Candidate"
-                      value={String(activeCandidateIndex)}
-                      display={`Candidate: ${candidates[activeCandidateIndex]?.name ?? ""}`}
-                      onChange={(value) => setCandidateIndex(Number(value))}
-                      options={candidates.map((candidate, index) => ({
-                        value: String(index),
-                        label: candidate.name,
-                      }))}
-                    />
-                  )}
-                  {theme?.id !== "resume-ledger" && (
-                    <PhotoButton
-                      hasPhoto={photo !== "" || csvPhoto !== ""}
-                      canRemove={photo !== ""}
-                      onPick={onPhoto}
-                      onRemove={onRemovePhoto}
-                    />
-                  )}
-                </div>
-              ) : undefined
-            }
-            language="plaintext"
-            value={csv}
-            collapsed={dataCollapsed}
-            onToggle={() => setDataCollapsed((c) => !c)}
-            onChange={onCsvChange}
-          />
-
-          <EditorPane
-            label="CSS"
-            filename="styles.css"
-            action={
-              <Select
-                label="Theme"
-                value={theme?.id ?? ""}
-                display={`Theme: ${theme?.name ?? ""}`}
-                onChange={(id) => {
-                  const nextTheme = themeList.find((t) => t.id === id);
-
-                  if (!nextTheme) return;
-
-                  setCss(nextTheme.css);
-
-                  if (view === "resume" && nextTheme.sample && isResumeSample(csv)) {
-                    setCsv(nextTheme.sample);
-                  }
-                }}
-                options={[
-                  ...themeList.map((t) => ({
-                    value: t.id,
-                    label: t.name,
-                    hint: t.hint ?? (t.pro ? "free account" : undefined),
-                  })),
-                ]}
+          {view === "resume" && resumeMode === "simple" ? (
+            parsedResume?.data ? (
+              <SimpleResumeForm
+                data={parsedResume.data}
+                onChange={(next) => setCsv(toCsv(next))}
+                onProfessionChange={applyProfession}
+                onClearSample={clearResumeSample}
               />
-            }
-            language="css"
-            value={css}
-            collapsed={cssCollapsed}
-            onToggle={() => setCssCollapsed((c) => !c)}
-            onChange={onCssChange}
-          />
+            ) : (
+              <section className="rounded-[12px] border border-line bg-white p-[20px]">
+                <h2 className="text-[15px] font-bold text-ink">Fix your CSV first</h2>
+                <p role="alert" className="mt-[8px] text-[13px] text-red-700">
+                  {parsedResume?.error ?? "The resume CSV could not be read."}
+                </p>
+                <button
+                  type="button"
+                  className="mt-[12px] text-[13px] font-semibold text-accent-light hover:underline"
+                  onClick={() => setResumeMode("advanced")}
+                >
+                  Open Advanced mode
+                </button>
+              </section>
+            )
+          ) : (
+            <>
+              <EditorPane
+                label="DATA"
+                filename={`${view === "table" ? "data" : view}.csv`}
+                action={
+                  view === "resume" ? (
+                    <div className="flex items-center gap-[6px]">
+                      {candidates && candidates.length > 1 && (
+                        <Select
+                          label="Candidate"
+                          value={String(activeCandidateIndex)}
+                          display={`Candidate: ${candidates[activeCandidateIndex]?.name ?? ""}`}
+                          onChange={(value) => setCandidateIndex(Number(value))}
+                          options={candidates.map((candidate, index) => ({
+                            value: String(index),
+                            label: candidate.name,
+                          }))}
+                        />
+                      )}
+                      {theme?.id !== "resume-ledger" && (
+                        <PhotoButton
+                          hasPhoto={photo !== "" || csvPhoto !== ""}
+                          canRemove={photo !== ""}
+                          onPick={onPhoto}
+                          onRemove={onRemovePhoto}
+                        />
+                      )}
+                    </div>
+                  ) : undefined
+                }
+                language="plaintext"
+                value={csv}
+                collapsed={dataCollapsed}
+                onToggle={() => setDataCollapsed((c) => !c)}
+                onChange={onCsvChange}
+              />
+
+              <EditorPane
+                label="CSS"
+                filename="styles.css"
+                action={
+                  <Select
+                    label="Theme"
+                    value={theme?.id ?? ""}
+                    display={`Theme: ${theme?.name ?? ""}`}
+                    onChange={(id) => {
+                      const nextTheme = themeList.find((t) => t.id === id);
+
+                      if (!nextTheme) return;
+
+                      setCss(nextTheme.css);
+
+                      if (view === "resume" && nextTheme.sample && isResumeSample(csv)) {
+                        setCsv(nextTheme.sample);
+                      }
+                    }}
+                    options={[
+                      ...themeList.map((t) => ({
+                        value: t.id,
+                        label: t.name,
+                        hint: t.hint ?? (t.pro ? "free account" : undefined),
+                      })),
+                    ]}
+                  />
+                }
+                language="css"
+                value={css}
+                collapsed={cssCollapsed}
+                onToggle={() => setCssCollapsed((c) => !c)}
+                onChange={onCssChange}
+              />
+            </>
+          )}
         </div>
 
         <ResizeHandle
