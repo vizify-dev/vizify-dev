@@ -20,7 +20,19 @@ describe("OpenAI-compatible provider (stub server)", () => {
           seen.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(b) });
           res.statusCode = status;
           res.setHeader("content-type", "application/json");
-          res.end(JSON.stringify({ choices: [{ message: { content: modelReply() } }] }));
+          res.end(
+            JSON.stringify(
+              status === 200
+                ? { choices: [{ message: { content: modelReply() } }] }
+                : {
+                    error: {
+                      code: 503,
+                      status: "UNAVAILABLE",
+                      message: "provider temporarily busy",
+                    },
+                  },
+            ),
+          );
         });
       })
       .listen(0);
@@ -46,16 +58,18 @@ describe("OpenAI-compatible provider (stub server)", () => {
     expect(seen[0].body.messages[0].role).toBe("system");
     expect(seen[0].body.messages[1].role).toBe("user");
   });
-  it("throws LlmError on non-200", async () => {
-    status = 429;
+  it("includes safe provider details on a non-200 response", async () => {
+    status = 503;
     const llm = createOpenAICompatChat({
       apiKey: "k",
       model: "m",
       baseUrl: `http://127.0.0.1:${port}`,
     });
-    await expect(
-      llm({ system: "s", messages: [{ role: "user", content: "x" }] }),
-    ).rejects.toBeInstanceOf(LlmError);
+    await expect(llm({ system: "s", messages: [{ role: "user", content: "x" }] })).rejects.toThrow(
+      new LlmError(
+        'LLM request failed (503) for model "m": UNAVAILABLE 503 provider temporarily busy',
+      ),
+    );
     status = 200;
   });
 });

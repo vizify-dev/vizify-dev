@@ -82,6 +82,7 @@ export function makeTailorHandler(deps: TailorDeps) {
     try {
       result = await deps.tailor({ csv, job });
     } catch (e) {
+      console.error("AI tailoring failed", e);
       await deps.refundCredit(user.id);
       if (e instanceof TailorError)
         return err(e.code === "INVALID_RESUME" ? 400 : 502, e.code, e.message);

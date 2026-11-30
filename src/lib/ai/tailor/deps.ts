@@ -1,7 +1,5 @@
-// Production wiring (Next.js + Supabase). Not unit-tested: adjust imports to your existing server clients.
-import { cookies } from "next/headers";
-import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
+import { createClient as createAdminClient } from "@supabase/supabase-js";
+import { createClient as createServerClient } from "@/lib/supabase/server";
 import { fetchJobPage } from "./job-fetch";
 import { createLlmFromEnv, createChatLlmFromEnv } from "./llm";
 import { chatTurn } from "./chat";
@@ -10,7 +8,7 @@ import type { TailorDeps } from "./handler";
 import type { ChatDeps } from "./chat-handler";
 
 const admin = () =>
-  createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false },
   });
 
@@ -18,24 +16,20 @@ export function prodDeps(): TailorDeps {
   const llm = createLlmFromEnv();
   return {
     async getUser() {
-      const jar = await cookies();
-      const sb = createServerClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-          cookies: { getAll: () => jar.getAll(), setAll() {} },
-        },
-      );
-      const { data } = await sb.auth.getUser(); // validates the JWT with Supabase
+      const sb = await createServerClient();
+      const { data, error } = await sb.auth.getUser();
+      if (error) throw error;
       return data.user ? { id: data.user.id } : null;
     },
     async loadProject(userId, id) {
-      const { data } = await admin()
+      const { data, error } = await admin()
         .from("projects")
         .select("name,csv,css,theme_id")
         .eq("id", id)
         .eq("user_id", userId)
+        .is("deleted_at", null)
         .maybeSingle();
+      if (error) throw error;
       return data;
     },
     async consumeCredit(userId) {
@@ -44,7 +38,8 @@ export function prodDeps(): TailorDeps {
       return data as number | null;
     },
     async refundCredit(userId) {
-      await admin().rpc("refund_ai_credit", { p_user: userId });
+      const { error } = await admin().rpc("refund_ai_credit", { p_user: userId });
+      if (error) throw error;
     },
     async saveVersion(userId, v) {
       const { data, error } = await admin()

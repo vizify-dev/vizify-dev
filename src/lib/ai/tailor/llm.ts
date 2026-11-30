@@ -4,6 +4,16 @@ export type ChatLlmFn = (p: { system: string; messages: ChatMessage[] }) => Prom
 
 export class LlmError extends Error {}
 
+async function providerErrorMessage(res: Response, model: string): Promise<string> {
+  const payload = (await res.json().catch(() => null)) as {
+    error?: { code?: string | number; message?: string; status?: string };
+  } | null;
+  const detail = [payload?.error?.status, payload?.error?.code, payload?.error?.message]
+    .filter((value) => value !== undefined && value !== "")
+    .join(" ");
+  return `LLM request failed (${res.status}) for model "${model}"${detail ? `: ${detail}` : ""}`;
+}
+
 type ClaudeOpts = {
   apiKey: string;
   model?: string;
@@ -31,7 +41,7 @@ export function createClaudeChat(o: ClaudeOpts): ChatLlmFn {
       },
       body: JSON.stringify({ model, max_tokens: maxTokens, system, messages }),
     });
-    if (!res.ok) throw new LlmError(`LLM request failed (${res.status})`);
+    if (!res.ok) throw new LlmError(await providerErrorMessage(res, model));
     const data = (await res.json()) as { content?: { type: string; text?: string }[] };
     const text = (data.content ?? [])
       .filter((b) => b.type === "text")
@@ -68,7 +78,7 @@ export function createOpenAICompatChat(o: {
         messages: [{ role: "system", content: system }, ...messages],
       }),
     });
-    if (!res.ok) throw new LlmError(`LLM request failed (${res.status})`);
+    if (!res.ok) throw new LlmError(await providerErrorMessage(res, model));
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     const text = data.choices?.[0]?.message?.content ?? "";
     if (!text) throw new LlmError("LLM returned no text");
