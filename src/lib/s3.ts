@@ -1,4 +1,9 @@
-import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
+import {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+} from "@aws-sdk/client-s3";
 
 const s3 = new S3Client({ region: process.env.AWS_REGION! });
 const Bucket = process.env.S3_BUCKET!;
@@ -13,9 +18,7 @@ function isMissingS3Object(error: unknown): boolean {
   const err = error as AwsError;
   if (err.name === "NoSuchBucket" || err.Code === "NoSuchBucket") return false;
   return (
-    err.name === "NotFound" ||
-    err.name === "NoSuchKey" ||
-    err.$metadata?.httpStatusCode === 404
+    err.name === "NotFound" || err.name === "NoSuchKey" || err.$metadata?.httpStatusCode === 404
   );
 }
 
