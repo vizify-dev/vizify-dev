@@ -1,24 +1,39 @@
 "use client";
 
 import { useState } from "react";
-import type { ResumeData } from "@/lib/resume/form";
+import type { ResumeData, ResumeStyleSettings } from "@/lib/resume/form";
 import { PROFESSION_PRESETS, type ProfessionPresetId } from "@/lib/resume/presets";
 import AboutSection from "./simple-resume/AboutSection";
 import ExperienceSection from "./simple-resume/ExperienceSection";
 import EducationSection from "./simple-resume/EducationSection";
 import ProjectsSection from "./simple-resume/ProjectsSection";
 import SkillsSection from "./simple-resume/SkillsSection";
+import StyleSection from "./simple-resume/StyleSection";
 
 export default function SimpleResumeForm({
   data,
   onChange,
   onProfessionChange,
   onClearSample,
+  style,
+  onStyleChange,
+  themeId,
+  onThemeChange,
+  onResetStyle,
+  customCss,
+  themes,
 }: {
   data: ResumeData;
   onChange: (data: ResumeData) => void;
   onProfessionChange: (profession: ProfessionPresetId) => boolean;
   onClearSample: () => boolean;
+  style: ResumeStyleSettings;
+  onStyleChange: (style: ResumeStyleSettings) => void;
+  themeId?: string;
+  onThemeChange: (themeId: string) => void;
+  onResetStyle: () => void;
+  customCss: boolean;
+  themes: Array<{ id: string; name: string }>;
 }) {
   const [selectedProfession, setSelectedProfession] = useState("");
   const activeProfession =
@@ -74,6 +89,15 @@ export default function SimpleResumeForm({
       <EducationSection
         education={data.education}
         onChange={(education) => onChange({ ...data, education })}
+      />
+      <StyleSection
+        style={style}
+        onStyleChange={onStyleChange}
+        themeId={themeId}
+        onThemeChange={onThemeChange}
+        onResetStyle={onResetStyle}
+        customCss={customCss}
+        themes={themes}
       />
     </div>
   );
