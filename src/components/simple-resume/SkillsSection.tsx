@@ -58,7 +58,7 @@ export default function SkillsSection({
           }}
         >
           <input
-            className="h-8 min-w-0 flex-1 rounded-[7px] border border-line bg-white px-3 text-xs text-ink"
+            className="h-8 min-w-0 flex-1 rounded-[7px] border border-line bg-white px-3 text-xs text-ink placeholder:text-ink3/60"
             autoFocus
             aria-label="Add a skill"
             placeholder="Type a skill and press Enter"
