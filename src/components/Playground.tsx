@@ -135,9 +135,11 @@ export default function Playground({
   const [conflictOpen, setConflictOpen] = useState(false);
   const [dataCollapsed, setDataCollapsed] = useState(false);
   const [cssCollapsed, setCssCollapsed] = useState(false);
-  const [resumeMode, setResumeMode] = useState<ResumeEditorMode>("simple");
+  const [resumeMode, setResumeMode] = useState<ResumeEditorMode>(() => restoreResumeMode("draft"));
   const [resumeModeError, setResumeModeError] = useState("");
-  const [resumeStyle, setResumeStyle] = useState<ResumeStyleSettings>(DEFAULT_RESUME_STYLE);
+  const [resumeStyle, setResumeStyle] = useState<ResumeStyleSettings>(() =>
+    restoreResumeStyle("draft"),
+  );
   const [simpleMobilePreview, setSimpleMobilePreview] = useState(false);
   const [simplePreviewZoom, setSimplePreviewZoom] = useState(90);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
@@ -176,12 +178,6 @@ export default function Playground({
   const conflictNameRef = useRef<string | null>(null);
   const retryTimersRef = useRef<number[]>([]);
   const retryAttemptRef = useRef(0);
-
-  useEffect(() => {
-    const scope = requestedProjectId ?? "draft";
-    setResumeMode(() => restoreResumeMode(scope));
-    setResumeStyle(() => restoreResumeStyle(scope));
-  }, [requestedProjectId]);
 
   const { csv, css } = data[view];
   // A CSV with one row per person becomes several resumes; the user picks which to preview.
