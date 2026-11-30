@@ -5,14 +5,12 @@ export type CurrentUser = { id: string; plan: Exclude<Plan, "guest"> } | null;
 
 export async function currentUser(): Promise<CurrentUser> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data } = await supabase
-    .from("profiles")
-    .select("plan")
-    .eq("id", user.id)
-    .maybeSingle();
+  const { data } = await supabase.from("profiles").select("plan").eq("id", user.id).maybeSingle();
 
   if (!data) return { id: user.id, plan: "free" };
 

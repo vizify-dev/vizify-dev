@@ -35,9 +35,7 @@ const THEMES = [
 export const cardsThemeOptions: ThemeOption[] = THEMES.map((t) => ({
   id: t.id,
   name: t.name,
-  css: LEGACY_CARD_THEME_IDS.includes(t.id)
-    ? t.css
-    : `${BASE_CSS}\n${t.css}`,
+  css: LEGACY_CARD_THEME_IDS.includes(t.id) ? t.css : `${BASE_CSS}\n${t.css}`,
 }));
 
 export function migrateLegacyCardsThemeCss(css: string): string {
@@ -48,9 +46,7 @@ export function migrateLegacyCardsThemeCss(css: string): string {
     { id: "cards-pattern", page: "#e6e7ea", accent: "#f0a62a" },
   ].find(
     ({ page, accent }) =>
-      css.includes(".id-card") &&
-      css.includes(`--page:${page}`) &&
-      css.includes(`--c1:${accent}`),
+      css.includes(".id-card") && css.includes(`--page:${page}`) && css.includes(`--c1:${accent}`),
   );
   return cardsThemeOptions.find((theme) => theme.id === legacyTheme?.id)?.css ?? css;
 }
