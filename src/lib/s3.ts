@@ -6,8 +6,12 @@ import {
 } from "@aws-sdk/client-s3";
 
 const s3 = new S3Client({ region: process.env.AWS_REGION! });
-const Bucket = process.env.S3_BUCKET!;
-if (!Bucket) throw new Error("S3_BUCKET is not set");
+
+function getBucket() {
+  const bucket = process.env.S3_BUCKET;
+  if (!bucket) throw new Error("S3_BUCKET is not set");
+  return bucket;
+}
 
 export const csvKey = (uid: string, pid: string) => `users/${uid}/${pid}.csv`;
 
@@ -24,14 +28,19 @@ function isMissingS3Object(error: unknown): boolean {
 
 export async function putCsv(Key: string, text: string) {
   const r = await s3.send(
-    new PutObjectCommand({ Bucket, Key, Body: text, ContentType: "text/csv; charset=utf-8" }),
+    new PutObjectCommand({
+      Bucket: getBucket(),
+      Key,
+      Body: text,
+      ContentType: "text/csv; charset=utf-8",
+    }),
   );
   return r.ETag!;
 }
 
 export async function headCsv(Key: string): Promise<string | null> {
   try {
-    const r = await s3.send(new HeadObjectCommand({ Bucket, Key }));
+    const r = await s3.send(new HeadObjectCommand({ Bucket: getBucket(), Key }));
     return r.ETag ?? null;
   } catch (e: unknown) {
     if (isMissingS3Object(e)) return null;
@@ -40,6 +49,6 @@ export async function headCsv(Key: string): Promise<string | null> {
 }
 
 export async function getCsv(Key: string) {
-  const r = await s3.send(new GetObjectCommand({ Bucket, Key }));
+  const r = await s3.send(new GetObjectCommand({ Bucket: getBucket(), Key }));
   return { text: await r.Body!.transformToString(), etag: r.ETag! };
 }
