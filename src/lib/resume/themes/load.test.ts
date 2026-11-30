@@ -9,6 +9,7 @@ describe("resume theme registry", () => {
       ["resume-margin", "Margin", undefined],
       ["resume-boardroom", "Boardroom", "ATS-friendly"],
       ["resume-plain", "Plain", "ATS-friendly"],
+      ["resume-studio", "Studio", undefined],
     ]);
   });
 });

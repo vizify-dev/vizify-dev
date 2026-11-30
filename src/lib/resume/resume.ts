@@ -44,6 +44,7 @@ export const RESUME_THEME_DEFS: ThemeDefinition[] = [
     hint: "ATS-friendly",
   },
   { id: "resume-plain", name: "Plain", directory: "plain", sample: D, hint: "ATS-friendly" },
+  { id: "resume-studio", name: "Studio", directory: "studio", sample: D },
 ];
 
 export const DEFAULT_RESUME_THEME_ID = "resume-plain";

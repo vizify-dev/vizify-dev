@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyResumeStyle, normalizeResumeStyle, parseResume, ResumeCsvError, toCsv } from "./form";
+import { PROFESSION_PRESETS } from "./presets";
 
 const CSV = `section,title,subtitle,date,details
 Name,Jordan Lee,Product Designer,,
@@ -87,5 +88,15 @@ describe("resume form CSV model", () => {
     expect(applyResumeStyle(".resume { color: black; }", style)).toContain(
       "--resume-text-size: 12pt",
     );
+  });
+
+  it("provides complete editable starters for each profession", () => {
+    expect(PROFESSION_PRESETS).toHaveLength(5);
+    for (const preset of PROFESSION_PRESETS) {
+      const resume = parseResume(preset.csv);
+      expect(resume.profile.title).toBe(preset.title);
+      expect(resume.jobs).toHaveLength(1);
+      expect(resume.skills.length).toBeGreaterThan(0);
+    }
   });
 });
