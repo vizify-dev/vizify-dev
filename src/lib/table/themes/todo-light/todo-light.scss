@@ -16,7 +16,7 @@ $tones: (
   "green": (
     $green,
     true,
-    ("approved", "active", "done", "paid", "completed", "hot", "won", "gold", "platinum")
+    ("approved", "active", "done", "paid", "completed", "hot", "won", "gold", "platinum"),
   ),
   "amber": (
     #a56b12,
@@ -30,13 +30,27 @@ $tones: (
       "in-progress",
       "warm",
       "qualified"
-    )
+    ),
   ),
-  "coral": ($coral, true, ("rejected", "overdue", "failed", "blocked", "yesterday")),
+  "coral": (
+    $coral,
+    true,
+    ("rejected", "overdue", "failed", "blocked", "yesterday"),
+  ),
   "muted": (
     $muted,
     false,
-    ("waiting", "n/a", "draft", "to do", "not started", "not_started", "not-started", "low", "cold")
+    (
+      "waiting",
+      "n/a",
+      "draft",
+      "to do",
+      "not started",
+      "not_started",
+      "not-started",
+      "low",
+      "cold"
+    ),
   ),
 );
 
@@ -48,7 +62,10 @@ $flagged: "rejected", "overdue", "failed", "blocked", "yesterday";
 
 html {
   min-height: 100%;
-  background: $cream fixed;
+  background:
+    radial-gradient(circle at 8% 5%, rgba(125, 111, 240, 0.1), transparent 27%),
+    radial-gradient(circle at 92% 18%, rgba(49, 180, 191, 0.1), transparent 24%),
+    radial-gradient(circle at 80% 95%, rgba(244, 171, 120, 0.08), transparent 28%), $cream fixed;
 }
 
 body {

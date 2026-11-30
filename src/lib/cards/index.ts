@@ -16,7 +16,8 @@ import MINIMAL_MONO_CSS from "./styles/themes/minimal-mono.css";
 const withBase = (css: string) => `${BASE_CSS}\n${css}`;
 
 /** Columns the ID card themes read, in this order: Photo, Name, Role, Company, Tagline, Website, ID, Expires, Phone, Email. */
-export const DEFAULT_ID_CARD_CSV = "Photo,Name,Role,Company,Tagline,Website,ID,Expires,Phone,Email\nhttps://i.pravatar.cc/500?img=12,Tarcisio Ribeiro,Engineer CEO,Alto Qi,Build smart solutions.,altoqi.com.br,DD06031995,18 Sep 2029,+91 98765 43210,tarcisio@example.com\nhttps://i.pravatar.cc/500?img=33,Joao Vitor,Systems Analyst,Alto Qi,Build smart solutions.,altoqi.com.br,DD06031996,18 Sep 2029,+91 98765 43211,joao@example.com\nhttps://i.pravatar.cc/500?img=47,Marija Cigoja,Sales Manager,DS Group,Quality you can trust.,dsgroup.example,DS-1042,01 Jan 2030,+91 98765 43212,marija@example.com\nhttps://i.pravatar.cc/500?img=15,Randi Pratama Putra,Leader,Fiqtuals,Design with intent.,fiqtuals.example,FQ-0007,30 Jun 2028,+62 812 3456 789,randi@example.com\nhttps://i.pravatar.cc/500?img=59,Ivan Maric,Installation Technician,DS Group,Quality you can trust.,dsgroup.example,DS-1043,01 Jan 2030,+91 98765 43213,ivan@example.com\n";
+export const DEFAULT_ID_CARD_CSV =
+  "Photo,Name,Role,Company,Tagline,Website,ID,Expires,Phone,Email\nhttps://i.pravatar.cc/500?img=12,Tarcisio Ribeiro,Engineer CEO,Alto Qi,Build smart solutions.,altoqi.com.br,DD06031995,18 Sep 2029,+91 98765 43210,tarcisio@example.com\nhttps://i.pravatar.cc/500?img=33,Joao Vitor,Systems Analyst,Alto Qi,Build smart solutions.,altoqi.com.br,DD06031996,18 Sep 2029,+91 98765 43211,joao@example.com\nhttps://i.pravatar.cc/500?img=47,Marija Cigoja,Sales Manager,DS Group,Quality you can trust.,dsgroup.example,DS-1042,01 Jan 2030,+91 98765 43212,marija@example.com\nhttps://i.pravatar.cc/500?img=15,Randi Pratama Putra,Leader,Fiqtuals,Design with intent.,fiqtuals.example,FQ-0007,30 Jun 2028,+62 812 3456 789,randi@example.com\nhttps://i.pravatar.cc/500?img=59,Ivan Maric,Installation Technician,DS Group,Quality you can trust.,dsgroup.example,DS-1043,01 Jan 2030,+91 98765 43213,ivan@example.com\n";
 
 export const ID_CARD_THEMES: ThemeOption[] = [
   { id: "id-clean", name: "Clean (green)", css: withBase(CLEAN_CSS) },
@@ -53,7 +54,12 @@ const COLUMNS: string[][] = [
 
 const safeImg = (u: string) => (/^(https?:\/\/|data:image\/)/i.test(u) ? u : "");
 const initials = (name: string) =>
-  name.split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase();
+  name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] ?? "")
+    .join("")
+    .toUpperCase();
 
 /** Builds the ID card document using the matching markup for each theme style. */
 export function buildIdCardDocument(csv: string, css: string): string {

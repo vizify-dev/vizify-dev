@@ -1,8 +1,7 @@
 import { parseCsv } from "@/lib/csv-parser";
 import RESUME_TEMPLATES_HTML from "./templates.html";
-import { SAMPLE_PHOTO_SRC } from "./resume-samples";
 import { readWideResumeRows, type ResumeRow } from "./wide-format";
-
+import { safePhotoSrc } from "./photo";
 const COLS = ["section", "title", "subtitle", "date", "details"] as const;
 type Col = (typeof COLS)[number];
 type Row = ResumeRow;
@@ -16,10 +15,11 @@ const ESC: Record<string, string> = {
   "'": "&#39;",
 };
 const esc = (value: string) => value.replace(/[&<>"']/g, (character) => ESC[character]);
-const split = (value: string) => value.split("|").map((item) => item.trim()).filter(Boolean);
-const safeSrc = (url: string) =>
-  /^(https:\/\/|data:image\/)/i.test(url) || url === SAMPLE_PHOTO_SRC ? url : "";
-
+const split = (value: string) =>
+  value
+    .split("|")
+    .map((item) => item.trim())
+    .filter(Boolean);
 const KINDS: [string, RegExp][] = [
   ["about", /about|summary|profile|objective/],
   ["experience", /experience|employment|work/],
@@ -32,9 +32,7 @@ const KINDS: [string, RegExp][] = [
 
 const TEMPLATES = new Map(
   Array.from(
-    RESUME_TEMPLATES_HTML.matchAll(
-      /<template data-template="([^"]+)">([\s\S]*?)<\/template>/g,
-    ),
+    RESUME_TEMPLATES_HTML.matchAll(/<template data-template="([^"]+)">([\s\S]*?)<\/template>/g),
     ([, name, content]) => [name, content.trim()] as const,
   ),
 );
@@ -65,9 +63,7 @@ function contactKind(value: string): "phone" | "mail" | "pin" | "web" {
 
 function rich(value: string): string {
   const match = /^([^:]{2,30}):\s+(.*)$/.exec(value);
-  return match
-    ? render("rich", { LABEL: esc(match[1]), VALUE: esc(match[2]) })
-    : esc(value);
+  return match ? render("rich", { LABEL: esc(match[1]), VALUE: esc(match[2]) }) : esc(value);
 }
 
 function languageLevel(value: string): { name: string; score: number | null } {
@@ -103,15 +99,17 @@ function readRows(csv: string): { rows: Row[]; missing: string[] } {
     return rows ? { rows, missing: [] } : { rows: [], missing: ["section"] };
   }
 
-  const rows = table.slice(1).map(
-    (row) =>
-      Object.fromEntries(
-        COLS.map((column) => [
-          column,
-          columnIndex(column) < 0 ? "" : (row[columnIndex(column)] ?? "").trim(),
-        ]),
-      ) as Row,
-  );
+  const rows = table
+    .slice(1)
+    .map(
+      (row) =>
+        Object.fromEntries(
+          COLS.map((column) => [
+            column,
+            columnIndex(column) < 0 ? "" : (row[columnIndex(column)] ?? "").trim(),
+          ]),
+        ) as Row,
+    );
   return { rows, missing: [] };
 }
 
@@ -174,7 +172,12 @@ function renderSection(name: string, rows: Row[], layout?: ResumeLayout): string
 }
 
 /** Converts resume CSV into HTML. All user-provided text and image sources are escaped. */
-export function resumeToHtml(csv: string, photoOverride = "", layout?: ResumeLayout): string {
+export function resumeToHtml(
+  csv: string,
+  photoOverride = "",
+  layout?: ResumeLayout,
+  fallbackPhoto = "",
+): string {
   const { rows, missing } = readRows(csv);
   if (missing.length) {
     return render("error", {
@@ -197,7 +200,7 @@ export function resumeToHtml(csv: string, photoOverride = "", layout?: ResumeLay
       name = row.title || name;
       role = row.subtitle || role;
     } else if (key === "photo") {
-      photo = safeSrc(row.details) || photo;
+      photo = safePhotoSrc(row.details) || photo;
     } else if (key === "contact") {
       contactName = row.section;
       contacts.push(...split(row.details));
@@ -206,7 +209,7 @@ export function resumeToHtml(csv: string, photoOverride = "", layout?: ResumeLay
     }
   }
 
-  const shownPhoto = safeSrc(photoOverride) || photo;
+  const shownPhoto = safePhotoSrc(photoOverride) || photo || safePhotoSrc(fallbackPhoto);
   const contactItems = contacts
     .map((contact) =>
       render("contact-item", {
@@ -215,14 +218,15 @@ export function resumeToHtml(csv: string, photoOverride = "", layout?: ResumeLay
       }),
     )
     .join("");
-  const displayName = layout === "graphic" && name.includes(" ")
-    ? (() => {
-        const parts = name.trim().match(/^(.+?)\s+(\S+)$/);
-        return parts
-          ? render("name-graphic", { FIRST: esc(parts[1]), LAST: esc(parts[2]) })
-          : render("name", { VALUE: esc(name) });
-      })()
-    : render("name", { VALUE: esc(name) });
+  const displayName =
+    layout === "graphic" && name.includes(" ")
+      ? (() => {
+          const parts = name.trim().match(/^(.+?)\s+(\S+)$/);
+          return parts
+            ? render("name-graphic", { FIRST: esc(parts[1]), LAST: esc(parts[2]) })
+            : render("name", { VALUE: esc(name) });
+        })()
+      : render("name", { VALUE: esc(name) });
   const head = render("header", {
     PHOTO: shownPhoto ? render("photo", { SRC: esc(shownPhoto) }) : "",
     IDENTITY: render("identity", {
@@ -303,11 +307,12 @@ export function buildResumeDocument(
   css: string,
   photo = "",
   layout?: ResumeLayout,
+  fallbackPhoto = "",
 ): string {
   const safeCss = css.replace(/<\/style/gi, "<\\/style");
   return render("document", {
     RESUME_CSS: safeCss,
     LAYOUT: layout ?? "",
-    RESUME: resumeToHtml(csv, photo, layout),
+    RESUME: resumeToHtml(csv, photo, layout, fallbackPhoto),
   });
 }

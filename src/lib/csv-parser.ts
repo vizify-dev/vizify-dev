@@ -83,9 +83,7 @@ function detectRecordDelimiter(record: string, expectedColumns: number, preferre
  * Auto-detection chooses a delimiter per record so mixed-delimiter imports can be aligned.
  */
 export function parseCsv(input: string, delimiter: CsvDelimiter | "auto" = ","): string[][] {
-  const cleaned = input
-    .replace(/^\uFEFF/, "")
-    .replace(INVALID_CONTROL_CHARACTERS, "");
+  const cleaned = input.replace(/^\uFEFF/, "").replace(INVALID_CONTROL_CHARACTERS, "");
   const records = splitRecords(cleaned);
   if (records.length === 0) return [];
 

@@ -7,7 +7,8 @@ const BASE =
 
 const VARIANTS = {
   outline: "border border-line bg-surface px-[16px] text-ink hover:bg-sunken active:bg-line",
-  primary: "bg-accent-light px-[16px] text-ed hover:brightness-95 active:brightness-90 data-open:brightness-90",
+  primary:
+    "bg-accent-light px-[16px] text-ed hover:brightness-95 active:brightness-90 data-open:brightness-90",
   ghost: "px-[12px] text-ink hover:bg-sunken active:bg-line",
 } as const;
 
