@@ -9,22 +9,29 @@ export function diffLines(a: string[], b: string[]): DiffLine[] {
   const n = a.length,
     m = b.length;
   const t: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i = n - 1; i >= 0; i--)
-    for (let j = m - 1; j >= 0; j--)
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
       t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+    }
+  }
   const out: DiffLine[] = [];
   let i = 0,
     j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) {
+  while (i < n || j < m) {
+    if (i >= n) {
+      out.push({ type: "add", line: b[j++] });
+    } else if (j >= m) {
+      out.push({ type: "del", line: a[i++] });
+    } else if (a[i] === b[j]) {
       out.push({ type: "same", line: a[i] });
       i++;
       j++;
-    } else if (t[i + 1][j] >= t[i][j + 1]) out.push({ type: "del", line: a[i++] });
-    else out.push({ type: "add", line: b[j++] });
+    } else if (t[i + 1][j] >= t[i][j + 1]) {
+      out.push({ type: "del", line: a[i++] });
+    } else {
+      out.push({ type: "add", line: b[j++] });
+    }
   }
-  while (i < n) out.push({ type: "del", line: a[i++] });
-  while (j < m) out.push({ type: "add", line: b[j++] });
   return out;
 }
 
