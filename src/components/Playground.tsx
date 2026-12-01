@@ -12,7 +12,7 @@ import PhotoButton from "@/components/PhotoButton";
 import ResizeHandle from "@/components/ResizeHandle";
 import Select from "@/components/Select";
 import ViewSwitch, { type View } from "@/components/ViewSwitch";
-import { AUTH_ENABLED, DEFAULT_VIEW, isViewEnabled } from "@/lib/features";
+import { DEFAULT_VIEW, isViewEnabled } from "@/lib/features";
 import AuthButton from "@/components/AuthButton";
 import { useUser } from "@/app/hooks/useUser";
 import { DEFAULT_CSV } from "@/lib/table/defaults";
@@ -406,29 +406,26 @@ export default function Playground({
           <UploadIcon />
           Upload
         </Button>
-        {AUTH_ENABLED && (
-          <Button
-            onClick={() =>
-              userId
-                ? void cloudSave(view, csv, css, themeId ?? null)
-                : setStatus(persist(view, csv, css, themeId ?? "") ? "Saved" : "Not saved")
-            }
-          >
-            <SaveIcon />
-            Save
-          </Button>
-        )}
+        <Button
+          onClick={() =>
+            userId
+              ? void cloudSave(view, csv, css, themeId ?? null)
+              : setStatus(persist(view, csv, css, themeId ?? "") ? "Saved" : "Not saved")
+          }
+        >
+          <SaveIcon />
+          Save
+        </Button>
 
         <ExportMenu view={view} html={doc} csv={csv} staticHtml={staticDoc()} />
 
-        {AUTH_ENABLED &&
-          (user ? (
-            <AuthButton user={user} onSignOut={handleSignOut} />
-          ) : (
-            <Link href="/sign-in" className={buttonClass("ghost")}>
-              Sign in
-            </Link>
-          ))}
+        {user ? (
+          <AuthButton user={user} onSignOut={handleSignOut} />
+        ) : (
+          <Link href="/sign-in" className={buttonClass("ghost")}>
+            Sign in
+          </Link>
+        )}
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden">
