@@ -1,5 +1,4 @@
 import type { ResumeStyleSettings } from "@/lib/resume/form";
-import SectionCard from "./SectionCard";
 import { fieldClass, labelClass } from "./fieldStyles";
 
 const accentColors = [
@@ -38,11 +37,10 @@ export default function StyleSection({
   const accentName = accentColors.find(({ color }) => color === style.accent)?.name ?? "Custom";
 
   return (
-    <SectionCard
-      title="Style"
-      summary={`${themes.find((theme) => theme.id === themeId)?.name ?? "Custom"} · ${accentName} · ${style.textSize} pt`}
-    >
-      <div>
+    <section className="p-4">
+      <h2 className="text-[14px] font-semibold text-ink">A little more you.</h2>
+      <p className="mt-1 text-[10px] text-ink3">A polished look, without the formatting work.</p>
+      <div className="mt-5">
         <p className={labelClass}>Choose your style</p>
         <div className="mt-2 grid grid-cols-3 gap-2">
           {orderedThemes.map((item) => (
@@ -157,6 +155,12 @@ export default function StyleSection({
         </label>
       </div>
 
+      <div className="mt-5 rounded-lg bg-[#eef2eb] p-3">
+        <p className="text-[10px] font-semibold text-ink">✓ &nbsp;Made to read beautifully</p>
+        <p className="mt-1 text-[9px] text-ink3">
+          Every style keeps your resume print-ready and ATS-friendly.
+        </p>
+      </div>
       <button
         type="button"
         className="mt-4 text-[10px] font-medium text-ink hover:underline"
@@ -164,6 +168,6 @@ export default function StyleSection({
       >
         Reset to default style
       </button>
-    </SectionCard>
+    </section>
   );
 }
