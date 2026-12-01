@@ -38,3 +38,13 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
 }
+
+.simple-resume-layout {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+@media (min-width: 1024px) {
+  .simple-resume-layout {
+    grid-template-columns: minmax(380px, 0.82fr) minmax(0, 1fr);
+  }
+}
