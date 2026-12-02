@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import Logo from "@/components/Logo";
 import { createClient } from "@/lib/supabase/client";
+import { safeNextPath } from "@/lib/safe-next-path";
 
 const FIELD =
   "h-[48px] w-full rounded-[8px] bg-sunken px-[14px] text-[15px] text-ink placeholder:text-ink3 " +
@@ -55,9 +56,8 @@ function GoogleIcon() {
 
 // Full page load (like the Google flow) instead of router.push: a client-side transition from
 // /sign-in mounts Monaco mid-transition and can crash it ("InstantiationService has been disposed").
-function goHome() {
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.assign("/");
+function goTo(destination: string) {
+  window.location.assign(destination);
 }
 
 export default function SignIn() {
@@ -71,11 +71,22 @@ export default function SignIn() {
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
 
+  function getDestination() {
+    return safeNextPath(new URLSearchParams(window.location.search).get("next"));
+  }
+
+  function getCallbackUrl(destination: string) {
+    const callback = new URL("/auth/callback", window.location.origin);
+    callback.searchParams.set("next", destination);
+    return callback.toString();
+  }
+
   async function google() {
     setError("");
+    const destination = getDestination();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${location.origin}/auth/callback` },
+      options: { redirectTo: getCallbackUrl(destination) },
     });
     if (error) setError(error.message);
   }
@@ -86,21 +97,22 @@ export default function SignIn() {
     setInfo("");
     if (password.length < 8) return setError("Password must be at least 8 characters.");
     setBusy(true);
+    const destination = getDestination();
     if (mode === "up") {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { name }, emailRedirectTo: `${location.origin}/auth/callback` },
+        options: { data: { name }, emailRedirectTo: getCallbackUrl(destination) },
       });
       if (error) setError(error.message);
       else if (data.session) {
-        goHome();
+        goTo(destination);
       } else setInfo("Check your email to confirm your account.");
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setError(error.message);
       else {
-        goHome();
+        goTo(destination);
       }
     }
     setBusy(false);

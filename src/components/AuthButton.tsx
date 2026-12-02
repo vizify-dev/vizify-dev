@@ -18,6 +18,7 @@ export default function AuthButton({
 }) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState(false);
   const [mode, setMode] = useState<"in" | "up">("in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -28,19 +29,32 @@ export default function AuthButton({
 
   if (user) {
     return (
-      <div className="flex items-center gap-[8px]">
-        <span className="hidden max-w-[160px] truncate text-[13px] text-ink3 lg:block">
-          {user.user_metadata?.name ?? user.user_metadata?.full_name ?? user.email}
-        </span>
-        <Button
-          variant="ghost"
-          onClick={async () => {
-            await supabase.auth.signOut();
-            onSignOut();
-          }}
+      <div className="relative">
+        <button
+          type="button"
+          aria-label="Account menu"
+          aria-expanded={openMenu}
+          onClick={() => setOpenMenu((value) => !value)}
+          className="grid h-[36px] w-[36px] place-items-center rounded-full bg-[#edf7fa] text-[12px] font-semibold text-accent-light"
         >
-          Sign out
-        </Button>
+          {(user.email?.slice(0, 1) ?? "U").toUpperCase()}
+        </button>
+        {openMenu && (
+          <div className="absolute right-0 top-[42px] z-50 w-[220px] rounded-[10px] border border-line bg-surface p-[8px] shadow-lg">
+            <p className="truncate px-[8px] py-[6px] text-[12px] text-ink3">{user.email}</p>
+            <button
+              type="button"
+              className="w-full rounded-[6px] px-[8px] py-[8px] text-left text-[13px] text-ink hover:bg-sunken"
+              onClick={async () => {
+                await supabase.auth.signOut();
+                setOpenMenu(false);
+                onSignOut();
+              }}
+            >
+              Sign out
+            </button>
+          </div>
+        )}
       </div>
     );
   }
