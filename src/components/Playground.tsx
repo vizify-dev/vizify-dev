@@ -29,6 +29,7 @@ import {
   type ThemeOption,
 } from "@/lib/resume/resume";
 import { DEFAULT_ID_CARD_CSV, ID_CARD_THEMES, buildIdCardDocument } from "@/lib/cards";
+import { SAMPLE_PHOTO_SRC } from "@/lib/resume/resume-samples";
 import {
   clearLocal,
   persist,
@@ -38,8 +39,7 @@ import {
   VIEWS,
   type Work,
 } from "@/lib/storage";
-import { SAMPLE_PHOTO_SRC } from "@/lib/resume/resume-samples";
-import { getProject, listProjects, saveProject, type CloudProject } from "@/lib/cloud";
+import { getProject, listProjects, saveProject, syncProject, type CloudProject } from "@/lib/cloud";
 import { withTools } from "@/lib/table/tools";
 import type { Theme } from "@/lib/table/themes";
 import { boardThemeOptions } from "@/lib/jiraboard/board-themes";
@@ -57,6 +57,8 @@ const SIDEBAR_DEFAULT = 440;
 const SIDEBAR_MIN = 280;
 const PREVIEW_MIN = 360;
 const AUTOSAVE_MS = 500;
+const CLOUD_AUTOSAVE_MS = 1500;
+const PULL_INTERVAL_MS = 30_000;
 
 type SaveStatus = "Not saved" | "Saving…" | "Saved";
 
@@ -94,6 +96,7 @@ export default function Playground({
   const [cloudReady, setCloudReady] = useState(false);
   const projectIds = useRef<Partial<Record<View, string>>>({});
   const dirty = useRef<Partial<Record<View, boolean>>>({});
+  const etags = useRef<Partial<Record<View, string | null>>>({});
 
   const { csv, css } = data[view];
   // A CSV with one row per person becomes several resumes; the user picks which to preview.
@@ -210,10 +213,9 @@ export default function Playground({
     setLoaded(true);
   }, []);
 
-  // Autosave shortly after the user stops typing, once saved values were restored.
+  // Guests: autosave to localStorage shortly after the user stops typing.
   useEffect(() => {
     if (!loaded || userId) return;
-
     const t = setTimeout(
       () => setStatus(persist(view, csv, css, themeId ?? "") ? "Saved" : "Not saved"),
       AUTOSAVE_MS,
@@ -222,7 +224,7 @@ export default function Playground({
     return () => clearTimeout(t);
   }, [view, csv, css, themeId, loaded, userId]);
 
-  // Load the user's latest project for each view after sign-in.
+  // Signed in: load the user's latest project for each view.
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
@@ -264,6 +266,34 @@ export default function Playground({
     };
   }, [userId]);
 
+  // Put S3's version into the editor without marking it as an edit (so it is not pushed back).
+  function applyRemoteCsv(viewKey: View, text: string) {
+    dirty.current[viewKey] = false;
+    setData((d) => ({ ...d, [viewKey]: { ...d[viewKey], csv: text } }));
+  }
+
+  async function runSync(
+    id: string,
+    viewKey: View,
+    csvToSave: string | undefined,
+    retry = true,
+  ): Promise<void> {
+    const res = await syncProject(id, csvToSave, etags.current[viewKey] ?? null);
+    if (res.etag) etags.current[viewKey] = res.etag;
+
+    if (res.status === "pulled" && res.csv !== undefined) {
+      applyRemoteCsv(viewKey, res.csv);
+    } else if (res.status === "conflict" && res.csv !== undefined) {
+      const useRemote = window.confirm(
+        "This file also changed in S3.\n\nOK = load the S3 version\nCancel = keep your edits and overwrite S3",
+      );
+      if (useRemote) applyRemoteCsv(viewKey, res.csv);
+      else if (retry) return runSync(id, viewKey, csvToSave, false);
+    } else {
+      dirty.current[viewKey] = false; // pushed / in-sync
+    }
+  }
+
   async function cloudSave(
     viewToSave: View,
     csvToSave: string,
@@ -272,15 +302,22 @@ export default function Playground({
   ) {
     setStatus("Saving…");
     try {
-      const project = await saveProject(
-        projectIds.current[viewToSave],
-        viewToSave,
-        csvToSave,
-        cssToSave,
-        themeIdToSave,
-      );
-      projectIds.current[viewToSave] = project.id;
-      dirty.current[viewToSave] = false;
+      let id = projectIds.current[viewToSave];
+      if (!id) {
+        const created = await saveProject(
+          undefined,
+          viewToSave,
+          csvToSave,
+          cssToSave,
+          themeIdToSave,
+        );
+        id = created.id;
+        projectIds.current[viewToSave] = id;
+      } else {
+        // css + theme only; the CSV goes through the S3 sync below
+        await saveProject(id, viewToSave, undefined, cssToSave, themeIdToSave);
+      }
+      await runSync(id, viewToSave, csvToSave);
       setStatus("Saved");
     } catch (error) {
       setStatus("Not saved");
@@ -291,14 +328,41 @@ export default function Playground({
   // Autosave cloud projects after the user edits and cloud data is loaded.
   useEffect(() => {
     if (!userId || !cloudReady || !dirty.current[view]) return;
-    const timeout = setTimeout(() => void cloudSave(view, csv, css, themeId ?? null), 1500);
+    const timeout = setTimeout(
+      () => void cloudSave(view, csv, css, themeId ?? null),
+      CLOUD_AUTOSAVE_MS,
+    );
     return () => clearTimeout(timeout);
   }, [userId, cloudReady, view, csv, css, themeId]);
+
+  // Pull S3 changes when the tab regains focus and every 30 s (skipped while there are unsaved edits).
+  useEffect(() => {
+    if (!userId || !cloudReady) return;
+    const pull = async () => {
+      const id = projectIds.current[view];
+      if (!id || dirty.current[view]) return;
+      try {
+        const res = await syncProject(id, undefined, etags.current[view] ?? null);
+        if (res.etag) etags.current[view] = res.etag;
+        if (dirty.current[view]) return; // the user started typing while we were checking
+        if (res.status === "pulled" && res.csv !== undefined) applyRemoteCsv(view, res.csv);
+      } catch {
+        // offline or S3 hiccup: try again next time
+      }
+    };
+    window.addEventListener("focus", pull);
+    const timer = setInterval(pull, PULL_INTERVAL_MS);
+    return () => {
+      window.removeEventListener("focus", pull);
+      clearInterval(timer);
+    };
+  }, [userId, cloudReady, view]);
 
   function handleSignOut() {
     clearLocal();
     projectIds.current = {};
     dirty.current = {};
+    etags.current = {};
     setCloudReady(false);
     setPhoto("");
     setData({
