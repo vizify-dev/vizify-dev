@@ -38,9 +38,7 @@ describe("tailorResume", () => {
   it("validates headers, columns and output size", () => {
     const original = parseCsv(RESUME);
     expect(validateTailored(original, parseCsv("section,key\nx,y"))).toMatch(/header/);
-    expect(validateTailored(original, parseCsv("section,key,value\na,b,c,d"))).toMatch(
-      /columns/,
-    );
+    expect(validateTailored(original, parseCsv("section,key,value\na,b,c,d"))).toMatch(/columns/);
     expect(validateTailored(original, parseCsv(TAILORED))).toBeNull();
   });
   it("returns a tailored CSV and diff for a job posting", async () => {
