@@ -7,6 +7,7 @@ import Button, { buttonClass } from "@/components/Button";
 import EditorPane from "@/components/EditorPane";
 import ExportMenu from "@/components/ExportMenu";
 import { SaveIcon, UploadIcon } from "@/components/Icons";
+import LegalFooter from "@/components/LegalFooter";
 import Logo from "@/components/Logo";
 import PhotoButton from "@/components/PhotoButton";
 import ResizeHandle from "@/components/ResizeHandle";
@@ -595,6 +596,7 @@ export default function Playground({
           />
         </section>
       </main>
+      <LegalFooter />
     </div>
   );
 }
