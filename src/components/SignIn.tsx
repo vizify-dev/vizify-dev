@@ -90,14 +90,12 @@ export default function SignIn() {
       if (error) setError(error.message);
       else if (data.session) {
         router.push("/");
-        router.refresh();
       } else setInfo("Check your email to confirm your account.");
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setError(error.message);
       else {
         router.push("/");
-        router.refresh();
       }
     }
     setBusy(false);
