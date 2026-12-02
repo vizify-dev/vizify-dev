@@ -12,9 +12,9 @@ import PhotoButton from "@/components/PhotoButton";
 import ResizeHandle from "@/components/ResizeHandle";
 import Select from "@/components/Select";
 import ViewSwitch, { type View } from "@/components/ViewSwitch";
+import { DEFAULT_VIEW, isViewEnabled } from "@/lib/features";
 import AuthButton from "@/components/AuthButton";
 import { useUser } from "@/app/hooks/useUser";
-import { AUTH_ENABLED, DEFAULT_VIEW, isViewEnabled } from "@/lib/features";
 import { DEFAULT_CSV } from "@/lib/table/defaults";
 import { fileToPhoto } from "@/lib/resume/photo";
 import { buildDocument } from "@/lib/table/preview";
@@ -215,7 +215,7 @@ export default function Playground({
 
   // Guests: autosave to localStorage shortly after the user stops typing.
   useEffect(() => {
-    if (!loaded || (AUTH_ENABLED && userId)) return;
+    if (!loaded || userId) return;
     const t = setTimeout(
       () => setStatus(persist(view, csv, css, themeId ?? "") ? "Saved" : "Not saved"),
       AUTOSAVE_MS,
@@ -226,7 +226,7 @@ export default function Playground({
 
   // Signed in: load the user's latest project for each view.
   useEffect(() => {
-    if (!AUTH_ENABLED || !userId) return;
+    if (!userId) return;
     let cancelled = false;
 
     (async () => {
@@ -327,7 +327,7 @@ export default function Playground({
 
   // Autosave cloud projects after the user edits and cloud data is loaded.
   useEffect(() => {
-    if (!AUTH_ENABLED || !userId || !cloudReady || !dirty.current[view]) return;
+    if (!userId || !cloudReady || !dirty.current[view]) return;
     const timeout = setTimeout(
       () => void cloudSave(view, csv, css, themeId ?? null),
       CLOUD_AUTOSAVE_MS,
@@ -337,7 +337,7 @@ export default function Playground({
 
   // Pull S3 changes when the tab regains focus and every 30 s (skipped while there are unsaved edits).
   useEffect(() => {
-    if (!AUTH_ENABLED || !userId || !cloudReady) return;
+    if (!userId || !cloudReady) return;
     const pull = async () => {
       const id = projectIds.current[view];
       if (!id || dirty.current[view]) return;
@@ -470,27 +470,26 @@ export default function Playground({
           <UploadIcon />
           Upload
         </Button>
-        {AUTH_ENABLED && (
-          <Button
-            onClick={() =>
-              userId
-                ? void cloudSave(view, csv, css, themeId ?? null)
-                : setStatus(persist(view, csv, css, themeId ?? "") ? "Saved" : "Not saved")
-            }
-          >
-            <SaveIcon />
-            Save
-          </Button>
-        )}
+        <Button
+          onClick={() =>
+            userId
+              ? void cloudSave(view, csv, css, themeId ?? null)
+              : setStatus(persist(view, csv, css, themeId ?? "") ? "Saved" : "Not saved")
+          }
+        >
+          <SaveIcon />
+          Save
+        </Button>
+
         <ExportMenu view={view} html={doc} csv={csv} staticHtml={staticDoc()} />
-        {AUTH_ENABLED &&
-          (user ? (
-            <AuthButton user={user} onSignOut={handleSignOut} />
-          ) : (
-            <Link href="/sign-in" className={buttonClass("ghost")}>
-              Sign in
-            </Link>
-          ))}
+
+        {user ? (
+          <AuthButton user={user} onSignOut={handleSignOut} />
+        ) : (
+          <Link href="/sign-in" className={buttonClass("ghost")}>
+            Sign in
+          </Link>
+        )}
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden">
