@@ -52,3 +52,11 @@ export const syncProject = (id: string, csv: string | undefined, baseEtag: strin
     method: "POST",
     body: JSON.stringify({ csv, baseEtag }),
   });
+
+export const renameProject = (id: string, name: string) =>
+  api<CloudProject>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify({ name }) });
+
+export const duplicateProject = (id: string) =>
+  api<CloudProject>(`/api/projects/${id}/duplicate`, { method: "POST" });
+
+export const deleteProject = (id: string) => api<void>(`/api/projects/${id}`, { method: "DELETE" });
