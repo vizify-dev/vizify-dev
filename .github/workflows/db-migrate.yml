@@ -31,4 +31,4 @@ jobs:
       - name: Apply migrations
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: supabase db push --include-all --db-url "$SUPABASE_DB_URL"
+        run: supabase db push --include-all --yes --remote "$SUPABASE_DB_URL"
