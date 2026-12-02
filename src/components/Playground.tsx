@@ -8,16 +8,17 @@ import Button, { buttonClass } from "@/components/Button";
 import EditorPane from "@/components/EditorPane";
 import ExportMenu from "@/components/ExportMenu";
 import { SaveIcon, UploadIcon } from "@/components/Icons";
+import LegalFooter from "@/components/LegalFooter";
 import Logo from "@/components/Logo";
 import PhotoButton from "@/components/PhotoButton";
 import ResizeHandle from "@/components/ResizeHandle";
 import Select from "@/components/Select";
 import ViewSwitch, { type View } from "@/components/ViewSwitch";
+import { DEFAULT_VIEW, isViewEnabled } from "@/lib/features";
 import AuthButton from "@/components/AuthButton";
 import SaveStatus, { type SaveState } from "@/components/SaveStatus";
 import Dashboard from "@/components/Dashboard";
 import { useUser } from "@/app/hooks/useUser";
-import { AUTH_ENABLED, DEFAULT_VIEW, isViewEnabled } from "@/lib/features";
 import { DEFAULT_CSV } from "@/lib/table/defaults";
 import { fileToPhoto } from "@/lib/resume/photo";
 import { buildDocument } from "@/lib/table/preview";
@@ -282,7 +283,7 @@ export default function Playground({
 
   // Guests: autosave to localStorage shortly after the user stops typing.
   useEffect(() => {
-    if (!loaded || (AUTH_ENABLED && userId) || requestedProjectId) return;
+    if (!loaded || userId || requestedProjectId) return;
     const t = setTimeout(
       () => setStatus(persist(view, csv, css, themeId ?? "") ? "saved" : "idle"),
       AUTOSAVE_MS,
@@ -293,7 +294,7 @@ export default function Playground({
 
   // Signed in: load the user's latest project for each view.
   useEffect(() => {
-    if (!AUTH_ENABLED || !userId) return;
+    if (!userId) return;
     let cancelled = false;
     let projectLoadFailed = false;
 
@@ -627,7 +628,7 @@ export default function Playground({
   useEffect(() => {
     return () => {
       const viewToSave = viewRef.current;
-      if (!AUTH_ENABLED || !userIdRef.current) return;
+      if (!userIdRef.current) return;
       if (dirty.current[viewToSave] || nameDraftRef.current.trim() !== projectNameRef.current) {
         void flushPendingSaveRef.current();
       }
@@ -636,7 +637,7 @@ export default function Playground({
 
   // Autosave cloud projects after the user edits and cloud data is loaded.
   useEffect(() => {
-    if (!AUTH_ENABLED || !userId || !cloudReady || !dirty.current[view]) return;
+    if (!userId || !cloudReady || !dirty.current[view]) return;
     const timeout = setTimeout(
       () => void cloudSave(view, csv, css, themeId ?? null, photoRef.current),
       AUTOSAVE_MS,
@@ -647,7 +648,7 @@ export default function Playground({
 
   // Pull S3 changes when the tab regains focus and every 30 s (skipped while there are unsaved edits).
   useEffect(() => {
-    if (!AUTH_ENABLED || !userId || !cloudReady || projectId) return;
+    if (!userId || !cloudReady || projectId) return;
     const pull = async () => {
       const id = projectIds.current[view];
       if (!id || dirty.current[view]) return;
@@ -893,10 +894,10 @@ export default function Playground({
     }
   }
 
-  if (projectId && AUTH_ENABLED && userLoading) {
+  if (projectId && userLoading) {
     return <main className="grid min-h-screen place-items-center text-ink3">Loading account…</main>;
   }
-  if (projectId && AUTH_ENABLED && !user) {
+  if (projectId && !user) {
     const next = `/editor/${encodeURIComponent(projectId)}`;
     return (
       <main className="grid min-h-screen place-items-center bg-sunken p-[24px]">
@@ -971,7 +972,7 @@ export default function Playground({
 
         <ViewSwitch value={view} onChange={changeView} />
 
-        {AUTH_ENABLED && (
+        {userId && (
           <Button variant="ghost" onClick={() => setProjectManagerOpen(true)}>
             Projects
           </Button>
@@ -985,7 +986,7 @@ export default function Playground({
           <UploadIcon />
           Upload
         </Button>
-        {AUTH_ENABLED && !userId && (
+        {!userId && (
           <Button
             onClick={() => {
               const saved = persist(view, csv, css, themeId ?? "");
@@ -1005,14 +1006,14 @@ export default function Playground({
           />
         )}
         <ExportMenu view={view} html={doc} csv={csv} staticHtml={staticDoc()} />
-        {AUTH_ENABLED &&
-          (user ? (
-            <AuthButton user={user} onSignOut={handleSignOut} />
-          ) : (
-            <Link href="/sign-in?next=%2F" className={buttonClass("ghost")}>
-              Sign in
-            </Link>
-          ))}
+
+        {user ? (
+          <AuthButton user={user} onSignOut={handleSignOut} />
+        ) : (
+          <Link href="/sign-in" className={buttonClass("ghost")}>
+            Sign in
+          </Link>
+        )}
       </header>
 
       <Dialog open={conflictOpen} onClose={() => setConflictOpen(false)} className="relative z-50">
@@ -1159,6 +1160,7 @@ export default function Playground({
           }}
         />
       )}
+      <LegalFooter />
     </div>
   );
 }

@@ -21,7 +21,10 @@ export async function GET(req: Request) {
   if (view) query = query.eq("view", view);
 
   const { data, error } = await query;
-  if (error) return Response.json({ error: "Failed" }, { status: 500 });
+  if (error) {
+    console.error("GET /api/projects failed", error);
+    return Response.json({ error: "Failed" }, { status: 500 });
+  }
   return Response.json(data.map(toApi));
 }
 
