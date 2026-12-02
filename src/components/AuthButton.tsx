@@ -30,7 +30,7 @@ export default function AuthButton({
     return (
       <div className="flex items-center gap-[8px]">
         <span className="hidden max-w-[160px] truncate text-[13px] text-ink3 lg:block">
-          {user.email}
+          {user.user_metadata?.name ?? user.user_metadata?.full_name ?? user.email}
         </span>
         <Button
           variant="ghost"
