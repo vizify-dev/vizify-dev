@@ -93,8 +93,12 @@ describe("POST /api/ai/chat", () => {
 
   it("does not charge for missing credits or failed job fetch and refunds AI errors", async () => {
     expect(
-      (await post(makeChatHandler(makeDeps(fakeDb(0))), { projectId: "p1", messages: [userMessage("hi")] }))
-        .status,
+      (
+        await post(makeChatHandler(makeDeps(fakeDb(0))), {
+          projectId: "p1",
+          messages: [userMessage("hi")],
+        })
+      ).status,
     ).toBe(402);
     const { JobFetchError } = await import("@/lib/ai/tailor/job-fetch");
     const noChargeDb = fakeDb(1);
@@ -129,9 +133,7 @@ describe("POST /api/ai/chat", () => {
   it("prevents concurrent turns from overspending", async () => {
     const handler = makeChatHandler(makeDeps(fakeDb(2)));
     const responses = await Promise.all(
-      [1, 2, 3, 4].map(() =>
-        post(handler, { projectId: "p1", messages: [userMessage("hi")] }),
-      ),
+      [1, 2, 3, 4].map(() => post(handler, { projectId: "p1", messages: [userMessage("hi")] })),
     );
     expect(responses.map((response) => response.status).sort()).toEqual([200, 200, 402, 402]);
   });
@@ -160,16 +162,20 @@ describe("POST /api/ai/chat/apply", () => {
         .status,
     ).toBe(400);
     expect(
-      (await post(makeApplyHandler(makeDeps(db, {}, "intruder")), {
-        projectId: "p1",
-        csv: TAILORED,
-      })).status,
+      (
+        await post(makeApplyHandler(makeDeps(db, {}, "intruder")), {
+          projectId: "p1",
+          csv: TAILORED,
+        })
+      ).status,
     ).toBe(404);
     expect(
-      (await post(makeApplyHandler(makeDeps(db, {}, null)), {
-        projectId: "p1",
-        csv: TAILORED,
-      })).status,
+      (
+        await post(makeApplyHandler(makeDeps(db, {}, null)), {
+          projectId: "p1",
+          csv: TAILORED,
+        })
+      ).status,
     ).toBe(401);
     expect(db.saved).toHaveLength(0);
   });
