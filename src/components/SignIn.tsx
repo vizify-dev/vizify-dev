@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Logo from "@/components/Logo";
 import { createClient } from "@/lib/supabase/client";
@@ -54,8 +53,14 @@ function GoogleIcon() {
   );
 }
 
+// Full page load (like the Google flow) instead of router.push: a client-side transition from
+// /sign-in mounts Monaco mid-transition and can crash it ("InstantiationService has been disposed").
+function goHome() {
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign("/");
+}
+
 export default function SignIn() {
-  const router = useRouter();
   const supabase = createClient();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [show, setShow] = useState(false);
@@ -89,13 +94,13 @@ export default function SignIn() {
       });
       if (error) setError(error.message);
       else if (data.session) {
-        router.push("/");
+        goHome();
       } else setInfo("Check your email to confirm your account.");
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setError(error.message);
       else {
-        router.push("/");
+        goHome();
       }
     }
     setBusy(false);
