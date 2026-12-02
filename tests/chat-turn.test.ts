@@ -14,7 +14,9 @@ const assistantMessage = (content: string): ChatMessage => ({ role: "assistant",
 
 describe("message validation", () => {
   it("accepts alternating history ending with user", () =>
-    expect(validateMessages([userMessage("a"), assistantMessage("b"), userMessage("c")])).toHaveLength(3));
+    expect(
+      validateMessages([userMessage("a"), assistantMessage("b"), userMessage("c")]),
+    ).toHaveLength(3));
   it.each([
     ["not array", "x"],
     ["empty", []],
@@ -24,7 +26,10 @@ describe("message validation", () => {
     ["two users", [userMessage("a"), userMessage("b")]],
     ["empty content", [userMessage("  ")]],
     ["too long", [userMessage("x".repeat(4001))]],
-    ["too many", Array.from({ length: 21 }, (_, i) => (i % 2 ? assistantMessage("a") : userMessage("a")))],
+    [
+      "too many",
+      Array.from({ length: 21 }, (_, i) => (i % 2 ? assistantMessage("a") : userMessage("a"))),
+    ],
   ])("rejects %s", (_name, messages) =>
     expect(() => validateMessages(messages)).toThrow(ChatInputError),
   );
@@ -40,18 +45,16 @@ describe("history sanitizing", () => {
     expect(history[0].content).toContain("<csv>keep</csv>");
     expect(history[1].content).toBe("(proposed a revised resume)");
   });
-  it("strips unclosed blocks", () =>
-    expect(stripBlocks("hello <csv>a,b\n1,2")).toBe("hello"));
+  it("strips unclosed blocks", () => expect(stripBlocks("hello <csv>a,b\n1,2")).toBe("hello"));
 });
 
 describe("chatTurn", () => {
-  const llmOf = (
-    replies: string[],
-    log: Array<{ system: string; messages: ChatMessage[] }> = [],
-  ): ChatLlmFn => async (prompt) => {
-    log.push(prompt);
-    return replies.shift()!;
-  };
+  const llmOf =
+    (replies: string[], log: Array<{ system: string; messages: ChatMessage[] }> = []): ChatLlmFn =>
+    async (prompt) => {
+      log.push(prompt);
+      return replies.shift()!;
+    };
 
   it("answers questions without proposing a resume", async () => {
     const result = await chatTurn(
