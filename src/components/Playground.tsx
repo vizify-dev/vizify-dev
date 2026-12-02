@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import liveDot from "@/assets/icons/live-dot.svg";
 import Button, { buttonClass } from "@/components/Button";
@@ -144,7 +145,7 @@ export default function Playground({
       savedCss: string | null,
       themeId: string | null,
     ) => list.find((item) => item.id === themeId)?.css ?? savedCss;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+     
     setData((current) => ({
       table: {
         csv: saved.work.table?.csv ?? current.table.csv,
@@ -595,6 +596,14 @@ export default function Playground({
           />
         </section>
       </main>
+      <footer className="flex shrink-0 items-center justify-end gap-[12px] border-t border-line bg-surface px-[16px] py-[6px] text-[12px] text-ink3">
+        <Link href="/privacy" className="hover:text-ink">
+          Privacy
+        </Link>
+        <Link href="/terms" className="hover:text-ink">
+          Terms
+        </Link>
+      </footer>
     </div>
   );
 }
