@@ -7,6 +7,7 @@ export type CloudProject = {
   csv?: string;
   css?: string;
   themeId: string | null;
+  updatedAt?: string;
 };
 
 export type SyncResult = {
