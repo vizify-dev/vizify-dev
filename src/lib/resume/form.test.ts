@@ -74,7 +74,10 @@ describe("resume form CSV model", () => {
   });
 
   it("rejects CSV that does not contain the required columns", () => {
-    expect(() => parseResume("section,title\nName,Jordan")).toThrow(ResumeCsvError);
+    const parseInvalidCsv = () => parseResume("section,title\nName,Jordan");
+
+    expect(parseInvalidCsv).toThrow(ResumeCsvError);
+    expect(parseInvalidCsv).toThrow("Use the Template button above to download the correct format");
   });
 
   it("normalizes legacy style sizes and applies the selected type scale", () => {

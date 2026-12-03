@@ -82,7 +82,9 @@ export function parseResume(csv: string): ResumeData {
     REQUIRED_COLUMNS.map((column) => [column, header.indexOf(column)]),
   ) as Record<Column, number>;
   if (REQUIRED_COLUMNS.some((column) => columns[column] < 0)) {
-    throw new ResumeCsvError(`The CSV must include these columns: ${REQUIRED_COLUMNS.join(", ")}.`);
+    throw new ResumeCsvError(
+      `The CSV must include these columns: ${REQUIRED_COLUMNS.join(", ")}. Use the Template button above to download the correct format, then add your content and upload it again.`,
+    );
   }
   if (sourceRows.slice(1).some((row) => row.length > header.length)) {
     throw new ResumeCsvError("A CSV row has more values than the header.");

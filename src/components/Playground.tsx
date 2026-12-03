@@ -23,6 +23,7 @@ import { AUTH_ENABLED, DEFAULT_VIEW, isViewEnabled } from "@/lib/features";
 import { DEFAULT_CSV } from "@/lib/table/defaults";
 import { fileToPhoto } from "@/lib/resume/photo";
 import { buildDocument } from "@/lib/table/preview";
+import { download } from "@/lib/export";
 import { buildResumeDocument } from "@/lib/resume";
 import {
   applyResumeStyle,
@@ -1172,6 +1173,15 @@ export default function Playground({
           <UploadIcon />
           Upload
         </Button>
+        {view === "resume" && (
+          <Button
+            onClick={() =>
+              download(DEFAULT_RESUME_CSV, "text/csv;charset=utf-8", "resume-template.csv")
+            }
+          >
+            Template
+          </Button>
+        )}
         {AUTH_ENABLED && !userId && (
           <Button
             onClick={() => {
