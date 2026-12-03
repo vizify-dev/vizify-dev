@@ -72,11 +72,17 @@ describe("resume form CSV model", () => {
     expect(parseResume(output).jobs).toEqual([]);
   });
 
-  it("rejects CSV that does not contain the required columns", () => {
-    const parseInvalidCsv = () => parseResume("section,title\nName,Jordan");
+  it("rejects CSV that does not contain a section column", () => {
+    const parseInvalidCsv = () => parseResume("Skill,Level\nReact,Advanced");
 
     expect(parseInvalidCsv).toThrow(ResumeCsvError);
-    expect(parseInvalidCsv).toThrow("Use the Template button above to download the correct format");
+    expect(parseInvalidCsv).toThrow('needs a "section" column');
+  });
+
+  it("accepts a CSV with only some of the optional columns", () => {
+    const data = parseResume("section,title\nName,Jordan Lee");
+
+    expect(data.profile.name).toBe("Jordan Lee");
   });
 
   it("normalizes legacy style sizes and applies the selected type scale", () => {
