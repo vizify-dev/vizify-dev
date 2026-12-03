@@ -1,5 +1,6 @@
 /** Cell-level access to the resume CSV: columns, rows and list values. */
 import type { ResumeColumn, ResumeData } from "./types";
+import { withResumeHeader } from "../normalize";
 
 const REQUIRED_COLUMNS: ResumeColumn[] = ["section", "title", "subtitle", "date", "details"];
 const LIST_SEPARATOR = "|";
@@ -18,12 +19,29 @@ export class ResumeCsvError extends Error {
 export function readColumns(rows: string[][]): Columns {
   if (!rows.length) throw new ResumeCsvError("The CSV is empty.");
 
+  // Add a missing header row or alias "type"/"category" to "section" (edits rows in place).
+  const fixed = withResumeHeader(rows);
+  if (fixed !== rows) rows.splice(0, rows.length, ...fixed);
+
   const header = rows[0].map((name) => name.trim().toLowerCase());
-  if (REQUIRED_COLUMNS.some((column) => !header.includes(column))) {
-    throw new ResumeCsvError(`The CSV must include these columns: ${REQUIRED_COLUMNS.join(", ")}.`);
+  if (!header.includes("section")) {
+    throw new ResumeCsvError(
+      `The CSV needs a "section" column. Expected header: ${REQUIRED_COLUMNS.join(", ")}.`,
+    );
   }
   if (rows.some((row) => row.length > header.length)) {
     throw new ResumeCsvError("A CSV row has more values than the header.");
+  }
+
+  // Add any missing optional columns (title, subtitle, date, details) as blanks.
+  const missing = REQUIRED_COLUMNS.filter((column) => !header.includes(column));
+  if (missing.length) {
+    const width = header.length;
+    rows.forEach((row, i) => {
+      while (row.length < width) row.push("");
+      row.push(...(i === 0 ? missing : missing.map(() => "")));
+    });
+    header.push(...missing);
   }
 
   return Object.fromEntries(
