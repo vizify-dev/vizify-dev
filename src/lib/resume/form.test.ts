@@ -73,11 +73,19 @@ describe("resume form CSV model", () => {
     expect(parseResume(output).jobs).toEqual([]);
   });
 
-  it("rejects CSV that does not contain the required columns", () => {
-    const parseInvalidCsv = () => parseResume("section,title\nName,Jordan");
+  it("pads missing optional columns when parsing partial headers", () => {
+    const resume = parseResume("section,title\nName,Jordan");
+
+    expect(resume.profile.name).toBe("Jordan");
+    expect(resume.columns).toEqual({ section: 0, title: 1, subtitle: 2, date: 3, details: 4 });
+    expect(toCsv(resume)).toBe("section,title,subtitle,date,details\nName,Jordan,,,\n");
+  });
+
+  it("rejects CSV that does not contain a section column", () => {
+    const parseInvalidCsv = () => parseResume("title,subtitle\nName,Jordan");
 
     expect(parseInvalidCsv).toThrow(ResumeCsvError);
-    expect(parseInvalidCsv).toThrow("Use the Template button above to download the correct format");
+    expect(parseInvalidCsv).toThrow('The CSV needs a "section" column.');
   });
 
   it("normalizes legacy style sizes and applies the selected type scale", () => {

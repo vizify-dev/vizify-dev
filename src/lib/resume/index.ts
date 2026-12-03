@@ -97,7 +97,7 @@ function readRows(csv: string): { rows: Row[]; missing: string[] } {
   const columnIndex = (column: Col) => header.indexOf(column);
   if (columnIndex("section") < 0) {
     const rows = readWideResumeRows(table);
-    return rows ? { rows, missing: [] } : { rows: [], missing: ["section"] };
+    return rows && rows.length ? { rows, missing: [] } : { rows: [], missing: ["section"] };
   }
 
   const rows = table

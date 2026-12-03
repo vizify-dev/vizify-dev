@@ -1,4 +1,5 @@
 import { parseCsv } from "../csv-parser";
+import { withResumeHeader } from "./normalize";
 
 const REQUIRED_COLUMNS = ["section", "title", "subtitle", "date", "details"] as const;
 type Column = (typeof REQUIRED_COLUMNS)[number];
@@ -74,21 +75,34 @@ const splitItems = (value: string) =>
     .filter(Boolean);
 
 export function parseResume(csv: string): ResumeData {
-  const sourceRows = parseCsv(csv);
+  let sourceRows = withResumeHeader(parseCsv(csv));
   if (!sourceRows.length) throw new ResumeCsvError("The CSV is empty.");
+
+  const rawHeader = sourceRows[0].map(normalize);
+  if (!rawHeader.includes("section")) {
+    throw new ResumeCsvError(
+      `The CSV needs a "section" column. Expected header: ${REQUIRED_COLUMNS.join(", ")}. Use the Template button above to download the correct format.`,
+    );
+  }
+  if (sourceRows.slice(1).some((row) => row.length > rawHeader.length)) {
+    throw new ResumeCsvError("A CSV row has more values than the header.");
+  }
+
+  // Add any missing optional columns (title, subtitle, date, details) as blanks.
+  const missing = REQUIRED_COLUMNS.filter((column) => !rawHeader.includes(column));
+  if (missing.length) {
+    const width = rawHeader.length;
+    sourceRows = sourceRows.map((row, i) =>
+      i === 0
+        ? [...row, ...missing]
+        : [...row, ...Array<string>(width - row.length).fill(""), ...missing.map(() => "")],
+    );
+  }
 
   const header = sourceRows[0].map(normalize);
   const columns = Object.fromEntries(
     REQUIRED_COLUMNS.map((column) => [column, header.indexOf(column)]),
   ) as Record<Column, number>;
-  if (REQUIRED_COLUMNS.some((column) => columns[column] < 0)) {
-    throw new ResumeCsvError(
-      `The CSV must include these columns: ${REQUIRED_COLUMNS.join(", ")}. Use the Template button above to download the correct format, then add your content and upload it again.`,
-    );
-  }
-  if (sourceRows.slice(1).some((row) => row.length > header.length)) {
-    throw new ResumeCsvError("A CSV row has more values than the header.");
-  }
 
   const profile: ResumeProfile = {
     name: "",
