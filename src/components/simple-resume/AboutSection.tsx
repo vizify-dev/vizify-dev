@@ -1,14 +1,39 @@
 "use client";
 
 import { useState } from "react";
-import type { ResumeData } from "@/lib/resume/form";
+import { isPhoneLike, type ResumeData } from "@/lib/resume/form";
 import SectionCard from "./SectionCard";
+import { fieldClass, labelClass, textAreaClass } from "./fieldStyles";
 
-const fieldClass =
-  "mt-1 h-8 w-full min-w-0 rounded-[7px] border border-line bg-white px-3 text-xs text-ink outline-none focus:border-[#284c3e] focus:ring-2 focus:ring-[#284c3e]/20";
-const textAreaClass =
-  "mt-1 w-full min-w-0 rounded-[7px] border border-line bg-white px-3 py-2 text-xs text-ink outline-none focus:border-[#284c3e] focus:ring-2 focus:ring-[#284c3e]/20";
-const labelClass = "block min-w-0 text-[10px] font-medium text-ink3";
+function PhoneField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const [error, setError] = useState("");
+
+  return (
+    <label className={`${labelClass} sm:col-span-2`}>
+      Phone
+      <input
+        className={fieldClass}
+        type="tel"
+        value={draft}
+        placeholder="e.g. +1 555 123 4567"
+        aria-invalid={Boolean(error)}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setError("");
+        }}
+        onBlur={() => {
+          if (!draft || isPhoneLike(draft)) {
+            onChange(draft);
+          } else {
+            setError("Enter a phone number using digits and common phone symbols.");
+          }
+        }}
+      />
+      {error && <span className="text-[10px] text-red-700">{error}</span>}
+    </label>
+  );
+}
 
 export default function AboutSection({
   data,
@@ -68,16 +93,11 @@ export default function AboutSection({
           />
         </label>
         {phoneOpen || profile.phone ? (
-          <label className={`${labelClass} sm:col-span-2`}>
-            Phone
-            <input
-              className={fieldClass}
-              type="tel"
-              value={profile.phone}
-              placeholder="e.g. +1 555 123 4567"
-              onChange={(event) => updateProfile("phone", event.target.value)}
-            />
-          </label>
+          <PhoneField
+            key={profile.phone}
+            value={profile.phone}
+            onChange={(value) => updateProfile("phone", value)}
+          />
         ) : (
           <button
             type="button"
