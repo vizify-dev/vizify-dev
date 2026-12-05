@@ -34,7 +34,7 @@ export default function SimpleResumeForm({
   onThemeChange: (themeId: string) => void;
   onResetStyle: () => void;
   customCss: boolean;
-  themes: Array<{ id: string; name: string }>;
+  themes: Array<{ id: string; name: string; hint?: string }>;
   onShowPreview: () => void;
 }) {
   const [selectedProfession, setSelectedProfession] = useState("");
@@ -60,7 +60,7 @@ export default function SimpleResumeForm({
           aria-selected={activeTab === "content"}
           aria-controls="simple-content-panel"
           onClick={() => setActiveTab("content")}
-          className={`relative min-w-0 flex-1 text-[11px] ${
+          className={`relative min-w-0 flex-1 text-[13px] ${
             activeTab === "content" ? "font-semibold text-ink" : "font-medium text-ink3"
           }`}
         >
@@ -76,7 +76,7 @@ export default function SimpleResumeForm({
           aria-selected={activeTab === "design"}
           aria-controls="simple-design-panel"
           onClick={() => setActiveTab("design")}
-          className={`relative min-w-0 flex-1 text-[11px] ${
+          className={`relative min-w-0 flex-1 text-[13px] ${
             activeTab === "design" ? "font-semibold text-ink" : "font-medium text-ink3"
           }`}
         >
@@ -95,19 +95,19 @@ export default function SimpleResumeForm({
         <section className="border-b border-line p-4">
           <div className="grid items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_142px]">
             <div className="min-w-0">
-              <h2 className="text-[11px] font-semibold text-ink">Start with a sample</h2>
-              <p className="mt-1 text-[10px] text-ink3">Optional. Make it your own.</p>
+              <h2 className="text-[13px] font-semibold text-ink">Choose your profession</h2>
+              <p className="mt-1 text-xs text-ink3">Start with a resume tailored to your role.</p>
             </div>
             <select
-              aria-label="Start with a sample"
-              className="h-8 w-full rounded-[7px] border border-line bg-white px-3 text-xs text-ink"
+              aria-label="Choose your profession"
+              className="h-9 w-full rounded-[7px] border border-line bg-white px-3 text-sm text-ink"
               value={activeProfession}
               onChange={(event) => {
                 const preset = PROFESSION_PRESETS.find((item) => item.id === event.target.value);
                 if (preset && onProfessionChange(preset.id)) setSelectedProfession(preset.id);
               }}
             >
-              <option value="">Choose a profession</option>
+              <option value="">Select a profession</option>
               {PROFESSION_PRESETS.map((preset) => (
                 <option key={preset.id} value={preset.id}>
                   {preset.label}
@@ -117,7 +117,7 @@ export default function SimpleResumeForm({
             <span className="hidden sm:block" />
             <button
               type="button"
-              className="justify-self-end whitespace-nowrap text-[10px] font-medium text-ink3 hover:text-ink"
+              className="justify-self-end whitespace-nowrap text-xs font-medium text-ink3 hover:text-ink"
               onClick={() => {
                 if (onClearSample()) setSelectedProfession("");
               }}
@@ -126,7 +126,7 @@ export default function SimpleResumeForm({
             </button>
             <button
               type="button"
-              className="justify-self-start text-[10px] font-semibold text-accent-light hover:underline sm:col-span-2 lg:hidden"
+              className="justify-self-start text-xs font-semibold text-accent-light hover:underline sm:col-span-2 lg:hidden"
               onClick={onShowPreview}
             >
               Preview

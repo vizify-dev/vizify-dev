@@ -407,5 +407,18 @@ export function applyResumeStyle(css: string, value: ResumeStyleSettings): strin
 }
 .resume .r-sec h2 {
   color: var(--accent) !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-text,
+html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-sub,
+html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-bullets li,
+html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-list li,
+html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-skills li {
+  font-size: var(--resume-text-size) !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-title {
+  font-size: calc(var(--resume-text-size) * 1.04) !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-date {
+  font-size: calc(var(--resume-text-size) * 0.9) !important;
 }`;
 }

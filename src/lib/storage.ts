@@ -62,7 +62,9 @@ export function persistResumeStyle(scope: string, style: ResumeStyleSettings): b
 
 export function restoreResumeStyle(scope: string): ResumeStyleSettings {
   try {
-    const saved = localStorage.getItem(`${RESUME_STYLE_PREFIX}${scope}`);
+    const saved =
+      localStorage.getItem(`${RESUME_STYLE_PREFIX}${scope}`) ??
+      (scope === "draft" ? null : localStorage.getItem(`${RESUME_STYLE_PREFIX}draft`));
     return saved ? normalizeResumeStyle(JSON.parse(saved)) : DEFAULT_RESUME_STYLE;
   } catch {
     return DEFAULT_RESUME_STYLE;

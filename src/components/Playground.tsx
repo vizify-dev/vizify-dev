@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import liveDot from "@/assets/icons/live-dot.svg";
 import Button, { buttonClass } from "@/components/Button";
@@ -44,6 +44,7 @@ import {
   DEFAULT_RESUME_CSV,
   DEFAULT_RESUME_THEME_ID,
   isResumeSample,
+  resolveResumeThemeCss,
   type ThemeOption,
 } from "@/lib/resume/resume";
 import { DEFAULT_ID_CARD_CSV, ID_CARD_THEMES, buildIdCardDocument } from "@/lib/cards";
@@ -353,7 +354,14 @@ export default function Playground({
               ...previous,
               [project.view]: {
                 csv: project.csv ?? previous[project.view].csv,
-                css: project.css ?? previous[project.view].css,
+                css:
+                  project.view === "resume"
+                    ? resolveResumeThemeCss(
+                        resumeThemes,
+                        project.themeId,
+                        project.css ?? previous[project.view].css,
+                      )
+                    : (project.css ?? previous[project.view].css),
               },
             };
             dataRef.current = next;
@@ -396,7 +404,14 @@ export default function Playground({
             for (const project of full) {
               next[project.view] = {
                 csv: project.csv ?? previous[project.view].csv,
-                css: project.css ?? previous[project.view].css,
+                css:
+                  project.view === "resume"
+                    ? resolveResumeThemeCss(
+                        resumeThemes,
+                        project.themeId,
+                        project.css ?? previous[project.view].css,
+                      )
+                    : (project.css ?? previous[project.view].css),
               };
             }
             dataRef.current = next;
@@ -428,30 +443,40 @@ export default function Playground({
     return () => {
       cancelled = true;
     };
-  }, [userId, requestedProjectId]);
+  }, [userId, requestedProjectId, resumeThemes]);
 
-  function applyRemoteProject(project: CloudProject) {
-    const viewKey = project.view;
-    dirty.current[viewKey] = false;
-    if (project.updatedAt) updatedAts.current[viewKey] = project.updatedAt;
-    etags.current[viewKey] = project.etag ?? null;
-    setData((d) => {
-      const next = {
-        ...d,
-        [viewKey]: {
-          csv: project.csv ?? d[viewKey].csv,
-          css: project.css ?? d[viewKey].css,
-        },
-      };
-      dataRef.current = next;
-      return next;
-    });
-    if (viewKey === "resume") {
-      photoDirty.current = false;
-      photoRef.current = project.photo ?? "";
-      setPhoto(project.photo ?? "");
-    }
-  }
+  const applyRemoteProject = useCallback(
+    (project: CloudProject) => {
+      const viewKey = project.view;
+      dirty.current[viewKey] = false;
+      if (project.updatedAt) updatedAts.current[viewKey] = project.updatedAt;
+      etags.current[viewKey] = project.etag ?? null;
+      setData((d) => {
+        const next = {
+          ...d,
+          [viewKey]: {
+            csv: project.csv ?? d[viewKey].csv,
+            css:
+              viewKey === "resume"
+                ? resolveResumeThemeCss(
+                    resumeThemes,
+                    project.themeId,
+                    project.css ?? d[viewKey].css,
+                  )
+                : (project.css ?? d[viewKey].css),
+          },
+        };
+        dataRef.current = next;
+        return next;
+      });
+      if (viewKey === "resume") {
+        photoDirty.current = false;
+        photoRef.current = project.photo ?? "";
+        setPhoto(project.photo ?? "");
+      }
+    },
+    [resumeThemes],
+  );
 
   function scheduleSaveRetry() {
     if (!navigator.onLine) return;
@@ -720,7 +745,7 @@ export default function Playground({
       window.removeEventListener("focus", pull);
       clearInterval(timer);
     };
-  }, [userId, cloudReady, view, projectId]);
+  }, [userId, cloudReady, view, projectId, applyRemoteProject]);
 
   function handleSignOut() {
     clearLocal();
@@ -789,8 +814,6 @@ export default function Playground({
       return false;
     }
 
-    const presetTheme = resumeThemes.find((item) => item.id === preset.themeId);
-    if (theme && presetTheme) setCss(presetTheme.css);
     setCandidateIndex(0);
     setCsv(preset.csv);
     return true;
@@ -830,7 +853,7 @@ export default function Playground({
   }
 
   function resetResumeStyle() {
-    const defaultTheme = resumeThemes.find((item) => item.id === "resume-editorial");
+    const defaultTheme = resumeThemes.find((item) => item.id === DEFAULT_RESUME_THEME_ID);
     if (defaultTheme) chooseResumeTheme(defaultTheme.id);
     updateResumeStyle(DEFAULT_RESUME_STYLE);
   }
@@ -1028,6 +1051,11 @@ export default function Playground({
     }
   }
 
+  if (!loaded) {
+    return (
+      <main className="grid min-h-screen place-items-center text-ink3">Loading workspace…</main>
+    );
+  }
   if (projectId && userLoading) {
     return <main className="grid min-h-screen place-items-center text-ink3">Loading account…</main>;
   }
@@ -1064,6 +1092,18 @@ export default function Playground({
   }
   if (projectId && !cloudReady) {
     return <main className="grid min-h-screen place-items-center text-ink3">Loading resume…</main>;
+  }
+  if (!requestedProjectId && userLoading) {
+    return (
+      <main className="grid min-h-screen place-items-center text-ink3">Loading workspace…</main>
+    );
+  }
+  if (!requestedProjectId && userId && !cloudReady) {
+    return (
+      <main className="grid min-h-screen place-items-center text-ink3">
+        Loading your latest resume…
+      </main>
+    );
   }
 
   return (
@@ -1227,11 +1267,11 @@ export default function Playground({
               <h1 className="font-serif text-[24px] leading-tight text-[#284c3e]">
                 Make room for your next chapter.
               </h1>
-              <p className="mt-1 text-[10px] text-ink3">
+              <p className="mt-1 text-xs text-ink3">
                 Tell your story. We&apos;ll take care of the layout.
               </p>
             </div>
-            <span className="hidden shrink-0 rounded-full bg-[#e8eee4] px-4 py-[6px] text-[8px] font-semibold tracking-wide text-[#284c3e] sm:block">
+            <span className="hidden shrink-0 rounded-full bg-[#e8eee4] px-4 py-[6px] text-[10px] font-semibold tracking-wide text-[#284c3e] sm:block">
               SIMPLE MODE
             </span>
           </div>
@@ -1264,11 +1304,7 @@ export default function Playground({
                   onThemeChange={chooseResumeTheme}
                   onResetStyle={resetResumeStyle}
                   customCss={!theme}
-                  themes={resumeThemes
-                    .filter((item) =>
-                      ["resume-editorial", "resume-classic", "resume-studio"].includes(item.id),
-                    )
-                    .map(({ id, name }) => ({ id, name }))}
+                  themes={resumeThemes.map(({ id, name, hint }) => ({ id, name, hint }))}
                   onShowPreview={() => setSimpleMobilePreview(true)}
                 />
               ) : (

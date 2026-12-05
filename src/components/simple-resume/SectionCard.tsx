@@ -19,9 +19,9 @@ export default function SectionCard({
     >
       <summary className="flex min-h-[54px] min-w-0 cursor-pointer list-none items-center gap-3 px-4 py-[10px] [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">
-          <span className="block text-[13px] font-semibold text-ink">{title}</span>
+          <span className="block text-[15px] font-semibold text-ink">{title}</span>
           <span
-            className={`group-open:hidden mt-[2px] block truncate text-[10px] ${summary ? "text-ink3" : "text-ink3/60"}`}
+            className={`group-open:hidden mt-[2px] block truncate text-xs ${summary ? "text-ink3" : "text-ink3/60"}`}
           >
             {summary || "Not added yet"}
           </span>
