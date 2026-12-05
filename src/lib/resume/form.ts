@@ -67,6 +67,8 @@ export class ResumeCsvError extends Error {
 }
 
 const normalize = (value: string) => value.trim().toLowerCase();
+const PHONE_PATTERN = /^[+\d(][\d\s().+-]*$/;
+export const isPhoneLike = (value: string) => PHONE_PATTERN.test(value);
 const splitItems = (value: string) =>
   value
     .split("|")
@@ -131,7 +133,7 @@ export function parseResume(csv: string): ResumeData {
       const contact = value("details");
       const field: ProfileField | null = contact.includes("@")
         ? "email"
-        : /^[+\d(][\d\s().+-]{5,}$/.test(contact)
+        : isPhoneLike(contact)
           ? "phone"
           : /^(https?:\/\/|www\.)/i.test(contact)
             ? null
