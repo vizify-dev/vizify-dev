@@ -67,24 +67,39 @@ export class ResumeCsvError extends Error {
 }
 
 const normalize = (value: string) => value.trim().toLowerCase();
-const splitItems = (value: string) => value.split("|").map((item) => item.trim()).filter(Boolean);
+const splitItems = (value: string) =>
+  value
+    .split("|")
+    .map((item) => item.trim())
+    .filter(Boolean);
 
 export function parseResume(csv: string): ResumeData {
-  const sourceRows = parseCsv(csv);
+  let sourceRows = parseCsv(csv);
   if (!sourceRows.length) throw new ResumeCsvError("The CSV is empty.");
 
   const header = sourceRows[0].map(normalize);
-  const columns = Object.fromEntries(
-    REQUIRED_COLUMNS.map((column) => [column, header.indexOf(column)]),
-  ) as Record<Column, number>;
-  if (REQUIRED_COLUMNS.some((column) => columns[column] < 0)) {
+  if (!header.includes("section")) {
     throw new ResumeCsvError(
-      `The CSV must include these columns: ${REQUIRED_COLUMNS.join(", ")}.`,
+      `The CSV needs a "section" column. Expected header: ${REQUIRED_COLUMNS.join(", ")}.`,
     );
   }
   if (sourceRows.slice(1).some((row) => row.length > header.length)) {
     throw new ResumeCsvError("A CSV row has more values than the header.");
   }
+
+  const missing = REQUIRED_COLUMNS.filter((column) => !header.includes(column));
+  if (missing.length) {
+    const width = header.length;
+    sourceRows = sourceRows.map((row, index) => {
+      while (row.length < width) row.push("");
+      return [...row, ...(index === 0 ? missing : missing.map(() => ""))];
+    });
+    header.push(...missing);
+  }
+
+  const columns = Object.fromEntries(
+    REQUIRED_COLUMNS.map((column) => [column, header.indexOf(column)]),
+  ) as Record<Column, number>;
 
   const profile: ResumeProfile = {
     name: "",
@@ -125,7 +140,10 @@ export function parseResume(csv: string): ResumeData {
         profile[field] = contact;
         profileRows[field] = sourceIndex;
       }
-    } else if (/about|summary|profile|objective/i.test(section) && profileRows.summary === undefined) {
+    } else if (
+      /about|summary|profile|objective/i.test(section) &&
+      profileRows.summary === undefined
+    ) {
       profile.summary = value("details");
       profileRows.summary = sourceIndex;
     } else if (/experience|employment|work/i.test(section)) {
@@ -166,8 +184,18 @@ export function parseResume(csv: string): ResumeData {
   });
 
   return {
-    profile, jobs, skills, projects, education, sourceRows, columns, profileRows,
-    jobRows, skillRows, projectRows, educationRows,
+    profile,
+    jobs,
+    skills,
+    projects,
+    education,
+    sourceRows,
+    columns,
+    profileRows,
+    jobRows,
+    skillRows,
+    projectRows,
+    educationRows,
   };
 }
 
@@ -248,9 +276,10 @@ export function toCsv(data: ResumeData): string {
   }
 
   for (const project of data.projects) {
-    const row = project.sourceIndex === null
-      ? Array.from({ length: data.sourceRows[0].length }, () => "")
-      : [...(rows[project.sourceIndex] ?? [])];
+    const row =
+      project.sourceIndex === null
+        ? Array.from({ length: data.sourceRows[0].length }, () => "")
+        : [...(rows[project.sourceIndex] ?? [])];
     set(row, "section", project.section || "Projects");
     set(row, "title", project.name);
     set(row, "details", project.description);
@@ -262,9 +291,10 @@ export function toCsv(data: ResumeData): string {
   }
 
   for (const education of data.education) {
-    const row = education.sourceIndex === null
-      ? Array.from({ length: data.sourceRows[0].length }, () => "")
-      : [...(rows[education.sourceIndex] ?? [])];
+    const row =
+      education.sourceIndex === null
+        ? Array.from({ length: data.sourceRows[0].length }, () => "")
+        : [...(rows[education.sourceIndex] ?? [])];
     set(row, "section", education.section || "Education");
     set(row, "title", education.degree);
     set(row, "subtitle", education.institution);
@@ -277,10 +307,12 @@ export function toCsv(data: ResumeData): string {
     }
   }
 
-  return rows
-    .filter((_, index) => index === 0 || !removed.has(index))
-    .map((row) => row.map(quoteCsv).join(","))
-    .join("\n") + "\n";
+  return (
+    rows
+      .filter((_, index) => index === 0 || !removed.has(index))
+      .map((row) => row.map(quoteCsv).join(","))
+      .join("\n") + "\n"
+  );
 }
 
 export const DEFAULT_RESUME_STYLE: ResumeStyleSettings = {
@@ -310,10 +342,9 @@ export function normalizeResumeStyle(value: unknown): ResumeStyleSettings {
         : Math.round(style.textSize * 0.75)
       : DEFAULT_RESUME_STYLE.textSize;
   return {
-    accent:
-      ACCENT_PATTERN.test(accent)
-        ? LEGACY_ACCENT_COLORS[accent] ?? accent
-        : DEFAULT_RESUME_STYLE.accent,
+    accent: ACCENT_PATTERN.test(accent)
+      ? (LEGACY_ACCENT_COLORS[accent] ?? accent)
+      : DEFAULT_RESUME_STYLE.accent,
     typography:
       style.typography === "classic" || style.typography === "editorial"
         ? style.typography
