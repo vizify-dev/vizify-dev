@@ -26,7 +26,16 @@ import { buildDocument } from "@/lib/table/preview";
 import { buildResumeDocument } from "@/lib/resume";
 import { parseCsv } from "@/lib/csv-parser";
 import { importCandidateResumes } from "@/lib/resume/import-csv";
-import { parseResume, ResumeCsvError, toCsv, type ResumeEditorMode } from "@/lib/resume/form";
+import {
+  parseResume,
+  ResumeCsvError,
+  toCsv,
+  applyResumeStyle,
+  DEFAULT_RESUME_STYLE,
+  normalizeResumeStyle,
+  type ResumeEditorMode,
+  type ResumeStyleSettings,
+} from "@/lib/resume/form";
 import { PROFESSION_PRESETS } from "@/lib/resume/presets";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -122,6 +131,7 @@ export default function Playground({
   const [dataCollapsed, setDataCollapsed] = useState(false);
   const [cssCollapsed, setCssCollapsed] = useState(false);
   const [resumeMode, setResumeMode] = useState<ResumeEditorMode>("simple");
+  const [resumeStyle, setResumeStyle] = useState<ResumeStyleSettings>(DEFAULT_RESUME_STYLE);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
   const router = useRouter();
@@ -201,6 +211,7 @@ export default function Playground({
               : certificatesThemeOptions;
   const theme = themeList.find((t) => t.css === css);
   const themeId = theme?.id;
+  const resumePreviewCss = view === "resume" ? applyResumeStyle(css, resumeStyle) : css;
   useLayoutEffect(() => {
     themeIdRef.current = themeId ?? null;
   }, [themeId]);
@@ -776,6 +787,21 @@ export default function Playground({
     return true;
   }
 
+  function chooseResumeTheme(themeId: string) {
+    const selected = resumeThemes.find((item) => item.id === themeId);
+    if (selected) setCss(selected.css);
+  }
+
+  function updateResumeStyle(style: ResumeStyleSettings) {
+    setResumeStyle(normalizeResumeStyle(style));
+  }
+
+  function resetResumeStyle() {
+    const defaultTheme = resumeThemes.find((item) => item.id === "resume-editorial");
+    if (defaultTheme) chooseResumeTheme(defaultTheme.id);
+    setResumeStyle(DEFAULT_RESUME_STYLE);
+  }
+
   function changeView(nextView: View) {
     const previousView = viewRef.current;
     if (previousView !== nextView && dirty.current[previousView] && userId) {
@@ -798,9 +824,25 @@ export default function Playground({
               ? buildCardsDocument(csv, css, true, themeId)
               : view === "certificates"
                 ? buildCertificatesDocument(csv, css, themeId)
-                : buildResumeDocument(resumeCsv, css, photo, resumeLayout, resumeFallbackPhoto);
+                : buildResumeDocument(
+                    resumeCsv,
+                    resumePreviewCss,
+                    photo,
+                    resumeLayout,
+                    resumeFallbackPhoto,
+                  );
     return document.replace(/\r\n?/g, "\n");
-  }, [view, csv, resumeCsv, css, photo, resumeLayout, resumeFallbackPhoto, themeId]);
+  }, [
+    view,
+    csv,
+    resumeCsv,
+    css,
+    resumePreviewCss,
+    photo,
+    resumeLayout,
+    resumeFallbackPhoto,
+    themeId,
+  ]);
 
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -852,7 +894,13 @@ export default function Playground({
             ? buildCardsDocument(csv, css, false, themeId)
             : view === "certificates"
               ? buildCertificatesDocument(csv, css, themeId, false)
-              : buildResumeDocument(resumeCsv, css, photo, resumeLayout, resumeFallbackPhoto);
+              : buildResumeDocument(
+                  resumeCsv,
+                  resumePreviewCss,
+                  photo,
+                  resumeLayout,
+                  resumeFallbackPhoto,
+                );
 
   async function retrySave() {
     if (status === "conflict") {
@@ -1121,6 +1169,17 @@ export default function Playground({
                 onChange={(next) => setCsv(toCsv(next))}
                 onProfessionChange={applyProfession}
                 onClearSample={clearResumeSample}
+                style={resumeStyle}
+                onStyleChange={updateResumeStyle}
+                themeId={theme?.id}
+                onThemeChange={chooseResumeTheme}
+                onResetStyle={resetResumeStyle}
+                customCss={!theme}
+                themes={resumeThemes
+                  .filter((item) =>
+                    ["resume-editorial", "resume-classic", "resume-studio"].includes(item.id),
+                  )
+                  .map(({ id, name }) => ({ id, name }))}
               />
             ) : (
               <section className="rounded-[12px] border border-line bg-white p-[20px]">
