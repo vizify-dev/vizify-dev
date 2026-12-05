@@ -7,7 +7,7 @@ import liveDot from "@/assets/icons/live-dot.svg";
 import Button, { buttonClass } from "@/components/Button";
 import EditorPane from "@/components/EditorPane";
 import ExportMenu from "@/components/ExportMenu";
-import { printHtml } from "@/lib/export";
+import { download, printHtml } from "@/lib/export";
 import { SaveIcon, UploadIcon } from "@/components/Icons";
 import LegalFooter from "@/components/LegalFooter";
 import Logo from "@/components/Logo";
@@ -1147,6 +1147,15 @@ export default function Playground({
           <UploadIcon />
           Upload
         </Button>
+        {view === "resume" && (
+          <Button
+            onClick={() =>
+              download(DEFAULT_RESUME_CSV, "text/csv;charset=utf-8", "resume-template.csv")
+            }
+          >
+            Template
+          </Button>
+        )}
         {!userId && (
           <Button
             onClick={() => {

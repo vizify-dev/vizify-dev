@@ -1,9 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseCsv } from "../csv-parser";
 import { RESUME_THEME_DEFS } from "./resume";
 import { SAMPLE_PHOTO_SRC, SAMPLE_SIDEBAR, SAMPLE_UIUX } from "./resume-samples";
 import { loadResumeThemes } from "./themes/load";
 import { readWideResumeRows } from "./wide-format";
+
+vi.mock("./templates.html", () => ({
+  default: `
+    <template data-template="name"><!-- VALUE --></template>
+    <template data-template="role"><!-- VALUE --></template>
+    <template data-template="header"><!-- PHOTO --><!-- IDENTITY --><!-- CONTACTS --><!-- DECORATIONS --></template>
+    <template data-template="identity"><!-- NAME --><!-- ROLE --></template>
+    <template data-template="article-default"><!-- HEADER --><!-- CONTACT_SECTION --><!-- BODY --></template>
+    <template data-template="section"><!-- KIND --><!-- NAME --><!-- BODY --></template>
+    <template data-template="paragraph"><!-- VALUE --></template>
+  `,
+}));
+
+import { resumeToHtml } from "./index";
 
 describe("resume themes", () => {
   it("loads styles for every resume theme", () => {
@@ -22,6 +36,42 @@ describe("resume sample photos", () => {
         SAMPLE_PHOTO_SRC,
       ]);
     }
+  });
+});
+
+describe("resume CSV headers", () => {
+  it("renders a CSV with the standard header", () => {
+    const html = resumeToHtml("section,title,subtitle,date,details\nName,Ada Lovelace,Engineer,,");
+
+    expect(html).toContain("Ada Lovelace");
+  });
+
+  it("adds a header to a section-based CSV with no header row", () => {
+    const csv = `Name,Grace Hopper,Computer Scientist,,
+About Me,,,,Pioneer of computer programming`;
+
+    const html = resumeToHtml(csv);
+
+    expect(html).toContain("Grace Hopper");
+    expect(html).toContain("Pioneer of computer programming");
+  });
+
+  it("accepts Type as an alias for the section header", () => {
+    const csv = `Type,Title,Subtitle,Date,Details
+Name,Ada Lovelace,Engineer,,
+About,,,,Mathematician and writer`;
+
+    const html = resumeToHtml(csv);
+
+    expect(html).toContain("Ada Lovelace");
+    expect(html).toContain("Mathematician and writer");
+  });
+
+  it("keeps wide-format CSVs with a Full Name header working", () => {
+    const html = resumeToHtml("Full Name,Professional Title\nAnanya Das,UX Designer");
+
+    expect(html).toContain("Ananya Das");
+    expect(html).toContain("UX Designer");
   });
 });
 
