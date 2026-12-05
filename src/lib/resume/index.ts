@@ -2,6 +2,7 @@ import { parseCsv } from "@/lib/csv-parser";
 import RESUME_TEMPLATES_HTML from "./templates.html";
 import { readWideResumeRows, type ResumeRow } from "./wide-format";
 import { safePhotoSrc } from "./photo";
+import { withResumeHeader } from "./normalize";
 const COLS = ["section", "title", "subtitle", "date", "details"] as const;
 type Col = (typeof COLS)[number];
 type Row = ResumeRow;
@@ -90,7 +91,7 @@ function languageLevel(value: string): { name: string; score: number | null } {
 }
 
 function readRows(csv: string): { rows: Row[]; missing: string[] } {
-  const table = parseCsv(csv);
+  const table = withResumeHeader(parseCsv(csv));
   if (table.length === 0) return { rows: [], missing: [] };
   const header = table[0].map((value) => value.trim().toLowerCase());
   const columnIndex = (column: Col) => header.indexOf(column);
@@ -181,7 +182,7 @@ export function resumeToHtml(
   const { rows, missing } = readRows(csv);
   if (missing.length) {
     return render("error", {
-      MESSAGE: `Resume view needs columns: ${COLS.join(", ")}. Missing: ${missing.join(", ")}.`,
+      MESSAGE: `Resume view needs columns: ${COLS.join(", ")}. Missing: ${missing.join(", ")}. Use the Template button for the right format.`,
     });
   }
   if (rows.length === 0) return "";

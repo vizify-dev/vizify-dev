@@ -23,6 +23,7 @@ import { useUser } from "@/app/hooks/useUser";
 import { DEFAULT_CSV } from "@/lib/table/defaults";
 import { fileToPhoto } from "@/lib/resume/photo";
 import { buildDocument } from "@/lib/table/preview";
+import { download } from "@/lib/export";
 import { buildResumeDocument } from "@/lib/resume";
 import { parseCsv } from "@/lib/csv-parser";
 import { importCandidateResumes } from "@/lib/resume/import-csv";
@@ -1059,6 +1060,15 @@ export default function Playground({
           <UploadIcon />
           Upload
         </Button>
+        {view === "resume" && (
+          <Button
+            onClick={() =>
+              download(DEFAULT_RESUME_CSV, "text/csv;charset=utf-8", "resume-template.csv")
+            }
+          >
+            Template
+          </Button>
+        )}
         {!userId && (
           <Button
             onClick={() => {
