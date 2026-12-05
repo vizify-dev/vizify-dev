@@ -38,6 +38,14 @@ describe("resume form CSV model", () => {
     expect(resume.education[0].institution).toBe("State University");
   });
 
+  it("keeps a partially typed phone number in the phone field", () => {
+    const resume = parseResume(`section,title,subtitle,date,details
+Contact,,,,+1 55`);
+
+    expect(resume.profile.phone).toBe("+1 55");
+    expect(resume.profile.location).toBe("");
+  });
+
   it("round-trips edits and new entries while preserving unrelated CSV rows", () => {
     const resume = parseResume(CSV);
     const output = toCsv({
