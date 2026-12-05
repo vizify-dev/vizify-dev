@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { ResumeData } from "@/lib/resume/form";
 import { PROFESSION_PRESETS, type ProfessionPresetId } from "@/lib/resume/presets";
 import AboutSection from "./simple-resume/AboutSection";
+import ExperienceSection from "./simple-resume/ExperienceSection";
 
 export default function SimpleResumeForm({
   data,
@@ -61,6 +62,7 @@ export default function SimpleResumeForm({
         </div>
       </section>
       <AboutSection data={data} onChange={onChange} />
+      <ExperienceSection jobs={data.jobs} onChange={(jobs) => onChange({ ...data, jobs })} />
     </div>
   );
 }

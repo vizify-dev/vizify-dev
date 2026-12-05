@@ -3,12 +3,7 @@
 import { useState } from "react";
 import type { ResumeData } from "@/lib/resume/form";
 import SectionCard from "./SectionCard";
-
-const fieldClass =
-  "mt-1 h-8 w-full min-w-0 rounded-[7px] border border-line bg-white px-3 text-xs text-ink outline-none focus:border-[#284c3e] focus:ring-2 focus:ring-[#284c3e]/20";
-const textAreaClass =
-  "mt-1 w-full min-w-0 rounded-[7px] border border-line bg-white px-3 py-2 text-xs text-ink outline-none focus:border-[#284c3e] focus:ring-2 focus:ring-[#284c3e]/20";
-const labelClass = "block min-w-0 text-[10px] font-medium text-ink3";
+import { fieldClass, labelClass, textAreaClass } from "./fieldStyles";
 
 export default function AboutSection({
   data,
