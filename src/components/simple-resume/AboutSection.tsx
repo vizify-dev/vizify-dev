@@ -30,7 +30,7 @@ function PhoneField({ value, onChange }: { value: string; onChange: (value: stri
           }
         }}
       />
-      {error && <span className="text-[10px] text-red-700">{error}</span>}
+      {error && <span className="text-xs text-red-700">{error}</span>}
     </label>
   );
 }
@@ -101,7 +101,7 @@ export default function AboutSection({
         ) : (
           <button
             type="button"
-            className="justify-self-start text-[10px] font-medium text-accent-light hover:underline sm:col-span-2"
+            className="justify-self-start text-xs font-medium text-accent-light hover:underline sm:col-span-2"
             onClick={() => setPhoneOpen(true)}
           >
             + Add phone number

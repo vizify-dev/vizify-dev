@@ -155,28 +155,28 @@ export default function ExperienceSection({
                   </label>
                   <button
                     type="button"
-                    className="mt-1 text-[10px] font-medium text-ink3 hover:text-red-700"
+                    className="mt-1 text-xs font-medium text-ink3 hover:text-red-700"
                     onClick={() => removeAchievement(index, achievementIndex)}
                   >
                     Remove achievement
                   </button>
                 </div>
               ))}
-              <p className="mt-[5px] text-[10px] text-ink3">
+              <p className="mt-[5px] text-xs text-ink3">
                 Tip: a number makes your impact easier to see.
               </p>
               <div className="mt-[8px] flex flex-wrap items-center justify-between gap-[8px]">
                 <button
                   type="button"
                   disabled={achievementDrafts[job.id] !== undefined}
-                  className="rounded-[7px] border border-line px-[10px] py-[6px] text-[11px] font-semibold text-ink hover:bg-sunken"
+                  className="rounded-[7px] border border-line px-[10px] py-[6px] text-[13px] font-semibold text-ink hover:bg-sunken"
                   onClick={() => addAchievement(index)}
                 >
                   + Add achievement
                 </button>
                 <button
                   type="button"
-                  className="text-[10px] font-medium text-ink3 hover:text-red-700"
+                  className="text-xs font-medium text-ink3 hover:text-red-700"
                   onClick={() => onChange(jobs.filter((_, current) => current !== index))}
                 >
                   Remove position
@@ -188,7 +188,7 @@ export default function ExperienceSection({
       </div>
       <button
         type="button"
-        className="mt-[12px] text-[11px] font-bold text-ink hover:underline"
+        className="mt-[12px] text-[13px] font-bold text-ink hover:underline"
         onClick={addJob}
       >
         + Add another position

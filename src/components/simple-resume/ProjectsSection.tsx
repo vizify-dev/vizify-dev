@@ -58,7 +58,7 @@ export default function ProjectsSection({
             </label>
             <button
               type="button"
-              className="mt-[8px] text-[12px] font-semibold text-red-700 hover:underline"
+              className="mt-[8px] text-sm font-semibold text-red-700 hover:underline"
               onClick={() => onChange(projects.filter((_, current) => current !== index))}
             >
               Remove project
@@ -68,7 +68,7 @@ export default function ProjectsSection({
       </div>
       <button
         type="button"
-        className="mt-[12px] rounded-[7px] border border-line px-[11px] py-[7px] text-[12px] font-semibold text-ink hover:bg-sunken"
+        className="mt-[12px] rounded-[7px] border border-line px-[11px] py-[7px] text-sm font-semibold text-ink hover:bg-sunken"
         onClick={() =>
           onChange([
             ...projects,

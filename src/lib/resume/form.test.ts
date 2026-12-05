@@ -107,6 +107,20 @@ Contact,,,,+1 55`);
     );
   });
 
+  it("overrides high-specificity theme font sizes with the selected text size", () => {
+    const themeRule =
+      "html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-text";
+    const css = applyResumeStyle(`${themeRule} { font-size: 14px !important; }`, {
+      accent: "#284c3e",
+      typography: "editorial",
+      textSize: 14,
+      textSizeUnit: "pt",
+    });
+
+    expect(css.lastIndexOf(themeRule)).toBeGreaterThan(css.indexOf(themeRule));
+    expect(css).toContain("font-size: var(--resume-text-size) !important;");
+  });
+
   it("provides complete editable starters for each profession", () => {
     expect(PROFESSION_PRESETS).toHaveLength(5);
     for (const preset of PROFESSION_PRESETS) {
@@ -115,5 +129,15 @@ Contact,,,,+1 55`);
       expect(resume.jobs).toHaveLength(1);
       expect(resume.skills.length).toBeGreaterThan(0);
     }
+  });
+
+  it("offers the requested profession choices", () => {
+    expect(PROFESSION_PRESETS.map(({ label }) => label)).toEqual([
+      "Software Engineer",
+      "Data Analyst",
+      "Business Analyst",
+      "Product Manager",
+      "UI/UX Designer",
+    ]);
   });
 });

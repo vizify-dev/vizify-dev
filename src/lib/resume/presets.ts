@@ -1,6 +1,7 @@
 import { parseResume, toCsv, type ResumeData } from "./form";
 
-export type ProfessionPresetId = "engineer" | "analyst" | "product" | "marketer" | "fresher";
+export type ProfessionPresetId =
+  "software-engineer" | "data-analyst" | "business-analyst" | "product-manager" | "ui-ux-designer";
 
 export type ProfessionPreset = {
   id: ProfessionPresetId;
@@ -10,61 +11,61 @@ export type ProfessionPreset = {
   experience: string;
   skills: string[];
   project: string;
-  themeId: string;
 };
 
 const presets: ProfessionPreset[] = [
   {
-    id: "engineer",
-    label: "Engineer",
+    id: "software-engineer",
+    label: "Software Engineer",
     title: "Software Engineer",
     summary: "Builds reliable, user-focused applications and enjoys solving complex problems.",
     experience: "Built and maintained production software with a focus on quality and performance.",
     skills: ["TypeScript", "React", "APIs", "Testing", "Problem Solving"],
     project: "Portfolio Project",
-    themeId: "resume-classic",
   },
   {
-    id: "analyst",
-    label: "Analyst",
+    id: "data-analyst",
     title: "Data Analyst",
+    label: "Data Analyst",
     summary: "Turns complex information into clear findings that support better decisions.",
     experience: "Created reports and dashboards to help teams understand business trends.",
     skills: ["SQL", "Python", "Data Visualization", "Excel", "Communication"],
     project: "Analytics Project",
-    themeId: "resume-editorial",
   },
   {
-    id: "product",
-    label: "Product",
+    id: "business-analyst",
+    label: "Business Analyst",
+    title: "Business Analyst",
+    summary: "Connects business needs with practical, data-informed process improvements.",
+    experience:
+      "Gathered stakeholder requirements and translated them into actionable process changes.",
+    skills: [
+      "Requirements Analysis",
+      "Process Mapping",
+      "SQL",
+      "Data Analysis",
+      "Stakeholder Management",
+    ],
+    project: "Process Improvement Initiative",
+  },
+  {
+    id: "product-manager",
+    label: "Product Manager",
     title: "Product Manager",
     summary: "Understands customer needs and delivers useful, measurable improvements.",
     experience: "Worked with design and engineering teams to ship customer-focused improvements.",
     skills: ["Product Strategy", "User Research", "Roadmapping", "Analytics", "Collaboration"],
     project: "Product Initiative",
-    themeId: "resume-studio",
   },
   {
-    id: "marketer",
-    label: "Marketer",
-    title: "Marketing Specialist",
-    summary:
-      "Creates clear campaigns, learns from performance data, and builds audience connections.",
+    id: "ui-ux-designer",
+    label: "UI/UX Designer",
+    title: "UI/UX Designer",
+    summary: "Designs intuitive digital experiences through research, prototyping, and iteration.",
     experience:
-      "Planned campaigns across digital channels, tracking results and improving performance.",
-    skills: ["Content Strategy", "Campaigns", "Analytics", "Social Media", "Copywriting"],
-    project: "Campaign",
-    themeId: "resume-editorial",
-  },
-  {
-    id: "fresher",
-    label: "Fresher",
-    title: "Recent Graduate",
-    summary: "Eager to contribute, learn quickly, and apply academic and project experience.",
-    experience: "Describe a responsibility, contribution, or result from your first role.",
-    skills: ["Communication", "Research", "Teamwork", "Problem Solving"],
-    project: "Capstone Project",
-    themeId: "resume-studio",
+      "Created user flows and responsive prototypes, refining designs with usability feedback.",
+    skills: ["User Research", "Figma", "Wireframing", "Prototyping", "Usability Testing"],
+    project: "Mobile App Redesign",
   },
 ];
 
