@@ -51,7 +51,11 @@ import { SAMPLE_PHOTO_SRC } from "@/lib/resume/resume-samples";
 import {
   clearLocal,
   persist,
+  persistResumeMode,
+  persistResumeStyle,
   restore,
+  restoreResumeMode,
+  restoreResumeStyle,
   savePhoto,
   saveSidebar,
   VIEWS,
@@ -131,10 +135,13 @@ export default function Playground({
   const [conflictOpen, setConflictOpen] = useState(false);
   const [dataCollapsed, setDataCollapsed] = useState(false);
   const [cssCollapsed, setCssCollapsed] = useState(false);
-  const [resumeMode, setResumeMode] = useState<ResumeEditorMode>("simple");
-  const [resumeStyle, setResumeStyle] = useState<ResumeStyleSettings>(DEFAULT_RESUME_STYLE);
+  const [resumeMode, setResumeMode] = useState<ResumeEditorMode>(() => restoreResumeMode("draft"));
+  const [resumeModeError, setResumeModeError] = useState("");
+  const [resumeStyle, setResumeStyle] = useState<ResumeStyleSettings>(() =>
+    restoreResumeStyle("draft"),
+  );
   const [simpleMobilePreview, setSimpleMobilePreview] = useState(false);
-  const [simplePreviewZoom, setSimplePreviewZoom] = useState(65);
+  const [simplePreviewZoom, setSimplePreviewZoom] = useState(90);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
   const router = useRouter();
@@ -360,6 +367,10 @@ export default function Playground({
           setCandidateIndex(0);
           viewRef.current = project.view;
           setView(project.view);
+          if (project.view === "resume") {
+            setResumeMode(restoreResumeMode(project.id));
+            setResumeStyle(restoreResumeStyle(project.id));
+          }
           setStatus("saved");
         } else {
           const list = await listProjects();
@@ -392,6 +403,10 @@ export default function Playground({
             return next;
           });
           const resumeProject = full.find((project) => project.view === "resume");
+          if (resumeProject) {
+            setResumeMode(restoreResumeMode(resumeProject.id));
+            setResumeStyle(restoreResumeStyle(resumeProject.id));
+          }
           photoDirty.current = false;
           photoRef.current = resumeProject?.photo ?? "";
           setPhoto(resumeProject?.photo ?? "");
@@ -795,14 +810,29 @@ export default function Playground({
     if (selected) setCss(selected.css);
   }
 
+  function chooseResumeMode(mode: ResumeEditorMode) {
+    setResumeMode(mode);
+    const scope = requestedProjectId ?? projectIds.current.resume ?? "draft";
+    setResumeModeError(
+      persistResumeMode(scope, mode) ? "" : "Your browser could not save this editor preference.",
+    );
+  }
+
   function updateResumeStyle(style: ResumeStyleSettings) {
-    setResumeStyle(normalizeResumeStyle(style));
+    const normalized = normalizeResumeStyle(style);
+    setResumeStyle(normalized);
+    const scope = requestedProjectId ?? projectIds.current.resume ?? "draft";
+    setResumeModeError(
+      persistResumeStyle(scope, normalized)
+        ? ""
+        : "Your browser could not save this editor preference.",
+    );
   }
 
   function resetResumeStyle() {
     const defaultTheme = resumeThemes.find((item) => item.id === "resume-editorial");
     if (defaultTheme) chooseResumeTheme(defaultTheme.id);
-    setResumeStyle(DEFAULT_RESUME_STYLE);
+    updateResumeStyle(DEFAULT_RESUME_STYLE);
   }
 
   function changeView(nextView: View) {
@@ -1087,7 +1117,7 @@ export default function Playground({
                 key={mode}
                 type="button"
                 aria-pressed={resumeMode === mode}
-                onClick={() => setResumeMode(mode)}
+                onClick={() => chooseResumeMode(mode)}
                 className={`rounded-[6px] px-[10px] py-[6px] text-[12px] font-semibold capitalize ${
                   resumeMode === mode ? "bg-white text-ink shadow-sm" : "text-ink3"
                 }`}
@@ -1096,6 +1126,11 @@ export default function Playground({
               </button>
             ))}
           </div>
+        )}
+        {view === "resume" && resumeModeError && (
+          <span role="alert" className="text-[12px] text-red-700">
+            {resumeModeError}
+          </span>
         )}
 
         {userId && (
@@ -1187,7 +1222,7 @@ export default function Playground({
                 Tell your story. We&apos;ll take care of the layout.
               </p>
             </div>
-            <span className="shrink-0 rounded-full bg-[#e8eee4] px-4 py-[6px] text-[8px] font-semibold tracking-wide text-[#284c3e]">
+            <span className="hidden shrink-0 rounded-full bg-[#e8eee4] px-4 py-[6px] text-[8px] font-semibold tracking-wide text-[#284c3e] sm:block">
               SIMPLE MODE
             </span>
           </div>
@@ -1236,7 +1271,7 @@ export default function Playground({
                   <button
                     type="button"
                     className="mt-[12px] text-[13px] font-semibold text-accent-light hover:underline"
-                    onClick={() => setResumeMode("advanced")}
+                    onClick={() => chooseResumeMode("advanced")}
                   >
                     Open Advanced mode
                   </button>
@@ -1339,7 +1374,9 @@ export default function Playground({
                 <span className="font-medium tracking-[0.72px]">
                   {simpleResumeMode ? "LIVE PREVIEW" : "PREVIEW"}
                 </span>
-                {simpleResumeMode && <span className="text-[9px]">A4 · 1 page</span>}
+                {simpleResumeMode && (
+                  <span className="hidden text-[9px] sm:inline">A4 · 1 page</span>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {simpleResumeMode && (
@@ -1366,7 +1403,7 @@ export default function Playground({
                     <button
                       type="button"
                       className="hidden rounded border border-line bg-white px-2 py-1 font-sans text-[9px] font-semibold text-ink sm:block"
-                      onClick={() => setSimplePreviewZoom(65)}
+                      onClick={() => setSimplePreviewZoom(90)}
                     >
                       Fit page
                     </button>
