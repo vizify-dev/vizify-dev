@@ -44,7 +44,6 @@ export const RESUME_THEME_DEFS: ThemeDefinition[] = [
     hint: "ATS-friendly",
   },
   { id: "resume-plain", name: "Plain", directory: "plain", sample: D, hint: "ATS-friendly" },
-  { id: "resume-studio", name: "Studio", directory: "studio", sample: D },
 ];
 
 export const DEFAULT_RESUME_THEME_ID = "resume-plain";
@@ -54,6 +53,9 @@ export function resolveResumeThemeCss(
   themeId: string | null,
   fallbackCss: string,
 ): string {
+  if (themeId === "resume-studio") {
+    return themes.find((theme) => theme.id === DEFAULT_RESUME_THEME_ID)?.css ?? fallbackCss;
+  }
   return themes.find((theme) => theme.id === themeId)?.css ?? fallbackCss;
 }
 
