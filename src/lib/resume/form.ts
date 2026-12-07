@@ -1,4 +1,12 @@
 import { parseCsv } from "../csv-parser";
+import {
+  isResumeFontName,
+  LEGACY_RESUME_TYPOGRAPHIES,
+  RESUME_TYPOGRAPHY_PRESETS,
+  resumeFontStack,
+  type ResumeFontName,
+  type ResumeTypography,
+} from "./typography";
 
 const REQUIRED_COLUMNS = ["section", "title", "subtitle", "date", "details"] as const;
 type Column = (typeof REQUIRED_COLUMNS)[number];
@@ -7,7 +15,9 @@ type ProfileField = "email" | "phone" | "location" | "summary";
 export type ResumeEditorMode = "simple" | "advanced";
 export type ResumeStyleSettings = {
   accent: string;
-  typography: "modern" | "classic" | "editorial";
+  typography: ResumeTypography;
+  headingFont?: ResumeFontName;
+  bodyFont?: ResumeFontName;
   textSize: number;
   textSizeUnit?: "pt";
 };
@@ -389,7 +399,9 @@ export function toCsv(data: ResumeData): string {
 
 export const DEFAULT_RESUME_STYLE: ResumeStyleSettings = {
   accent: "#284c3e",
-  typography: "editorial",
+  typography: "modern-sans",
+  headingFont: "Inter",
+  bodyFont: "Inter",
   textSize: 11,
   textSizeUnit: "pt",
 };
@@ -406,6 +418,18 @@ const LEGACY_ACCENT_COLORS: Record<string, string> = {
 export function normalizeResumeStyle(value: unknown): ResumeStyleSettings {
   if (!value || typeof value !== "object") return DEFAULT_RESUME_STYLE;
   const style = value as Partial<ResumeStyleSettings>;
+  const preset = RESUME_TYPOGRAPHY_PRESETS.find(({ id }) => id === style.typography);
+  const legacy = LEGACY_RESUME_TYPOGRAPHIES.find(({ id }) => id === style.typography);
+  const customFonts =
+    isResumeFontName(style.headingFont ?? "") && isResumeFontName(style.bodyFont ?? "");
+  const typography: ResumeTypography = preset
+    ? preset.id
+    : legacy
+      ? legacy.id
+      : style.typography === "custom" || customFonts
+        ? "custom"
+        : DEFAULT_RESUME_STYLE.typography;
+  const fallbackFonts = preset ?? legacy ?? RESUME_TYPOGRAPHY_PRESETS[0];
   const accent = typeof style.accent === "string" ? style.accent.toLowerCase() : "";
   const textSize =
     typeof style.textSize === "number" && Number.isFinite(style.textSize)
@@ -417,10 +441,11 @@ export function normalizeResumeStyle(value: unknown): ResumeStyleSettings {
     accent: ACCENT_PATTERN.test(accent)
       ? (LEGACY_ACCENT_COLORS[accent] ?? accent)
       : DEFAULT_RESUME_STYLE.accent,
-    typography:
-      style.typography === "classic" || style.typography === "editorial"
-        ? style.typography
-        : "modern",
+    typography,
+    headingFont: isResumeFontName(style.headingFont ?? "")
+      ? style.headingFont
+      : fallbackFonts.headingFont,
+    bodyFont: isResumeFontName(style.bodyFont ?? "") ? style.bodyFont : fallbackFonts.bodyFont,
     textSize: Math.min(14, Math.max(10, textSize)),
     textSizeUnit: "pt",
   };
@@ -428,26 +453,14 @@ export function normalizeResumeStyle(value: unknown): ResumeStyleSettings {
 
 export function applyResumeStyle(css: string, value: ResumeStyleSettings): string {
   const style = normalizeResumeStyle(value);
-  const fonts = {
-    modern: {
-      body: '"Arial", "Helvetica Neue", sans-serif',
-      heading: '"Arial", "Helvetica Neue", sans-serif',
-    },
-    classic: {
-      body: '"Georgia", "Times New Roman", serif',
-      heading: '"Georgia", "Times New Roman", serif',
-    },
-    editorial: {
-      body: '"Helvetica Neue", Arial, sans-serif',
-      heading: '"Georgia", "Times New Roman", serif',
-    },
-  }[style.typography];
+  const bodyFont = resumeFontStack(style.bodyFont ?? "Inter");
+  const headingFont = resumeFontStack(style.headingFont ?? "Inter");
 
   return `${css}
 :root {
   --accent: ${style.accent};
-  --body-font: ${fonts.body};
-  --heading-font: ${fonts.heading};
+  --body-font: ${bodyFont};
+  --heading-font: ${headingFont};
   --resume-text-size: ${style.textSize}pt;
 }
 .resume {
@@ -477,6 +490,30 @@ export function applyResumeStyle(css: string, value: ResumeStyleSettings): strin
 }
 .resume .r-sec h2 {
   color: var(--accent) !important;
+}
+.resume .r-head h1,
+.resume .r-id h1,
+.resume .r-title,
+.resume a,
+.resume a:visited {
+  color: var(--accent) !important;
+}
+.resume .r-role {
+  color: var(--accent) !important;
+}
+.resume--uiux .r-role {
+  background-color: var(--accent) !important;
+  color: #fff !important;
+}
+.resume .r-head .r-contact,
+.resume .r-sec h2 {
+  border-color: var(--accent) !important;
+}
+.resume .r-head::after {
+  background-color: var(--accent) !important;
+}
+.resume a:focus-visible {
+  outline-color: var(--accent) !important;
 }
 html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-text,
 html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-sub,
