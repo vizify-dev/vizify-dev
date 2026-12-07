@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import SectionCard from "./SectionCard";
+import { inputBoxClass } from "./fieldStyles";
 
 export default function SkillsSection({
   skills,
@@ -58,7 +59,7 @@ export default function SkillsSection({
           }}
         >
           <input
-            className="h-9 min-w-0 flex-1 rounded-[7px] border border-line bg-white px-3 text-sm text-ink placeholder:text-ink3/60"
+            className={`h-9 min-w-0 flex-1 ${inputBoxClass}`}
             autoFocus
             aria-label="Add a skill"
             placeholder="Type a skill and press Enter"

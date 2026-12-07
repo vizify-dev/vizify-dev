@@ -12,14 +12,38 @@ vi.mock("./templates.html", () => ({
     <template data-template="header"><!-- PHOTO --><!-- IDENTITY --><!-- CONTACTS --><!-- DECORATIONS --></template>
     <template data-template="identity"><!-- NAME --><!-- ROLE --></template>
     <template data-template="article-default"><!-- HEADER --><!-- CONTACT_SECTION --><!-- BODY --></template>
+    <template data-template="contact-list"><!-- ITEMS --></template>
+    <template data-template="contact-item"><!-- ICON --><!-- VALUE --></template>
+    <template data-template="contact-section"><!-- NAME --><!-- ITEMS --></template>
+    <template data-template="icon-mail">mail:</template>
+    <template data-template="icon-phone">phone:</template>
+    <template data-template="icon-pin">pin:</template>
+    <template data-template="icon-web">web:</template>
+    <template data-template="document"><!doctype html><html><head><style><!-- RESUME_CSS --></style></head><body data-layout="<!-- LAYOUT -->"><div id="resume-content"><!-- RESUME --></div><!-- PREVIEW_SCRIPT --></body></html></template>
     <template data-template="section"><!-- KIND --><!-- NAME --><!-- BODY --></template>
     <template data-template="paragraph"><!-- VALUE --></template>
   `,
 }));
 
-import { resumeToHtml } from "./index";
+import { buildResumeDocument, buildResumePreviewDocument, resumeToHtml } from "./index";
 
 describe("resume themes", () => {
+  it("creates a stable preview document that accepts parent updates", () => {
+    const document = buildResumePreviewDocument(".resume { color: red; }", "uiux");
+
+    expect(document).toContain('id="resume-content"');
+    expect(document).toContain('data-layout="uiux"');
+    expect(document).toContain("<script>\nwindow.addEventListener");
+    expect(document).toContain('event.data.type !== "vizify:resume-preview"');
+    expect(document).toContain(".resume { color: red; }");
+  });
+
+  it("keeps the normal resume document free of preview scripts", () => {
+    const document = buildResumeDocument("section,title,subtitle,date,details\n", ".resume {}");
+
+    expect(document).not.toContain("<script>");
+  });
+
   it("loads styles for every resume theme", () => {
     expect(loadResumeThemes()).toHaveLength(RESUME_THEME_DEFS.length);
   });
@@ -65,6 +89,15 @@ About,,,,Mathematician and writer`;
 
     expect(html).toContain("Ada Lovelace");
     expect(html).toContain("Mathematician and writer");
+  });
+
+  it("renders a partial email draft as a contact", () => {
+    const html = resumeToHtml(`section,title,subtitle,date,details
+Email,,,,jordan@
+Contact,,,,"Portland, OR"`);
+
+    expect(html).toContain("mail:jordan@");
+    expect(html).toContain("pin:Portland, OR");
   });
 
   it("keeps wide-format CSVs with a Full Name header working", () => {
