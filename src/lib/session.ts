@@ -10,11 +10,7 @@ export async function currentUser(): Promise<CurrentUser> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data } = await supabase
-    .from("profiles")
-    .select("plan")
-    .eq("id", user.id)
-    .maybeSingle();
+  const { data } = await supabase.from("profiles").select("plan").eq("id", user.id).maybeSingle();
 
   if (!data) return { id: user.id, plan: "free" };
 
