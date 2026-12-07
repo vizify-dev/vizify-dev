@@ -65,6 +65,13 @@ export default function SkillsSection({
             placeholder="Type a skill and press Enter"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setDraft("");
+                setFormOpen(false);
+              }
+            }}
           />
           <button
             type="submit"

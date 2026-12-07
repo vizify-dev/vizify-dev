@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import type { ResumeData, ResumeStyleSettings } from "@/lib/resume/form";
+import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
+import { useEffect, useRef, useState } from "react";
+import { replaceResumeText, type ResumeData, type ResumeStyleSettings } from "@/lib/resume/form";
 import { PROFESSION_PRESETS, type ProfessionPresetId } from "@/lib/resume/presets";
 import AboutSection from "./simple-resume/AboutSection";
 import ExperienceSection from "./simple-resume/ExperienceSection";
@@ -39,6 +40,16 @@ export default function SimpleResumeForm({
 }) {
   const [selectedProfession, setSelectedProfession] = useState("");
   const [activeTab, setActiveTab] = useState<"content" | "design">("content");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [replaceOpen, setReplaceOpen] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  const [replaceText, setReplaceText] = useState("");
+  const [searchMessage, setSearchMessage] = useState("");
+  const formRef = useRef<HTMLDivElement>(null);
+  const searchCursorRef = useRef<{
+    field: HTMLInputElement | HTMLTextAreaElement;
+    offset: number;
+  } | null>(null);
   const activeProfession =
     selectedProfession ||
     PROFESSION_PRESETS.find(
@@ -46,8 +57,97 @@ export default function SimpleResumeForm({
     )?.id ||
     "";
 
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.altKey ||
+        event.shiftKey
+      ) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (key !== "f" && key !== "h") return;
+
+      event.preventDefault();
+      const target = event.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        searchCursorRef.current = {
+          field: target,
+          offset: target.selectionEnd ?? target.value.length,
+        };
+      }
+      setReplaceOpen(key === "h");
+      setSearchMessage("");
+      setSearchOpen(true);
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  function findNext() {
+    if (!searchText) {
+      setSearchMessage("Enter text to find.");
+      return;
+    }
+
+    const fields = Array.from(
+      formRef.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+        'input:not([type="color"]), textarea',
+      ) ?? [],
+    ).filter(
+      (field) =>
+        field instanceof HTMLTextAreaElement ||
+        ["text", "email", "tel", "search", "url", "password"].includes(field.type),
+    );
+    const cursor = searchCursorRef.current;
+    const startIndex = cursor ? fields.indexOf(cursor.field) : -1;
+    const startOffset = startIndex >= 0 ? (cursor?.offset ?? 0) : 0;
+    const term = searchText.toLocaleLowerCase();
+    const ordered =
+      startIndex < 0 ? fields : [...fields.slice(startIndex), ...fields.slice(0, startIndex)];
+
+    for (const field of ordered) {
+      const fieldIndex = fields.indexOf(field);
+      const from = fieldIndex === startIndex ? startOffset : 0;
+      const value = field.value.toLocaleLowerCase();
+      let match = value.indexOf(term, from);
+      if (match < 0 && fieldIndex === startIndex && from > 0) match = value.indexOf(term);
+      if (match < 0) continue;
+
+      searchCursorRef.current = { field, offset: match + searchText.length };
+      setSearchOpen(false);
+      requestAnimationFrame(() => {
+        field.focus();
+        field.setSelectionRange(match, match + searchText.length);
+      });
+      return;
+    }
+
+    setSearchMessage("No matches found.");
+  }
+
+  function replaceAll() {
+    const result = replaceResumeText(data, searchText, replaceText);
+    setSearchMessage(
+      result.count === 0
+        ? "No matches found."
+        : `Replaced ${result.count} ${result.count === 1 ? "match" : "matches"}.`,
+    );
+    if (result.count > 0) {
+      onChange(result.data);
+      searchCursorRef.current = null;
+    }
+  }
+
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-white">
+    <div
+      ref={formRef}
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-white"
+    >
       <div
         role="tablist"
         aria-label="Resume details"
@@ -161,6 +261,70 @@ export default function SimpleResumeForm({
           themes={themes}
         />
       </div>
+      <Dialog open={searchOpen} onClose={() => setSearchOpen(false)} className="relative z-50">
+        <div className="fixed inset-0 bg-black/35" aria-hidden="true" />
+        <div className="fixed inset-0 flex items-center justify-center p-4">
+          <DialogPanel className="w-full max-w-[420px] rounded-xl bg-white p-5 shadow-xl">
+            <DialogTitle className="text-base font-semibold text-ink">
+              {replaceOpen ? "Find and replace" : "Find in resume"}
+            </DialogTitle>
+            <label className="mt-4 block text-xs font-medium text-ink3">
+              Find
+              <input
+                autoFocus
+                aria-label="Find text"
+                className="mt-1 h-9 w-full rounded-[7px] border border-line px-3 text-sm text-ink outline-none focus:border-[#284c3e] focus:ring-2 focus:ring-[#284c3e]/20"
+                value={searchText}
+                onChange={(event) => {
+                  setSearchText(event.target.value);
+                  setSearchMessage("");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    findNext();
+                  }
+                }}
+              />
+            </label>
+            {replaceOpen && (
+              <label className="mt-3 block text-xs font-medium text-ink3">
+                Replace with
+                <input
+                  aria-label="Replace with"
+                  className="mt-1 h-9 w-full rounded-[7px] border border-line px-3 text-sm text-ink outline-none focus:border-[#284c3e] focus:ring-2 focus:ring-[#284c3e]/20"
+                  value={replaceText}
+                  onChange={(event) => setReplaceText(event.target.value)}
+                />
+              </label>
+            )}
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <p role="status" className="text-xs text-ink3">
+                {searchMessage}
+              </p>
+              <div className="flex gap-2">
+                {replaceOpen && (
+                  <button
+                    type="button"
+                    className="rounded-[7px] border border-line px-3 py-2 text-sm font-medium text-ink"
+                    onClick={replaceAll}
+                  >
+                    Replace all
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="rounded-[7px] bg-[#284c3e] px-3 py-2 text-sm font-semibold text-white"
+                  onClick={findNext}
+                >
+                  Find next
+                </button>
+              </div>
+            </div>
+            <p className="mt-3 text-[11px] text-ink3">Press Esc to close.</p>
+          </DialogPanel>
+        </div>
+      </Dialog>
     </div>
   );
 }
