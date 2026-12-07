@@ -254,10 +254,10 @@ export default function Playground({
         resume: {
           csv: saved.work.resume?.csv ?? current.resume.csv,
           css:
-            cssForTheme(
+            resolveResumeThemeCss(
               resumeThemes,
-              saved.work.resume?.css ?? null,
               saved.work.resume?.themeId ?? null,
+              saved.work.resume?.css ?? current.resume.css,
             ) ?? current.resume.css,
         },
         idcard: {

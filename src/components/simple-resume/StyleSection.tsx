@@ -13,7 +13,6 @@ const themeDescriptions: Record<string, string> = {
   "resume-margin": "A spacious layout with generous margins and clear hierarchy.",
   "resume-boardroom": "A polished executive layout for leadership experience.",
   "resume-plain": "A minimal, straightforward layout designed for readability.",
-  "resume-studio": "Warm paper tones and a creative, modern feel.",
 };
 
 export default function StyleSection({
@@ -66,9 +65,7 @@ export default function StyleSection({
             >
               <span
                 aria-hidden="true"
-                className={`mx-auto flex h-[68px] w-full flex-col rounded-[3px] border border-line/80 p-[7px] shadow-sm ${
-                  item.id === "resume-studio" ? "bg-[#fbf8f1]" : "bg-white"
-                }`}
+                className="mx-auto flex h-[68px] w-full flex-col rounded-[3px] border border-line/80 bg-white p-[7px] shadow-sm"
               >
                 <span
                   className={`h-[4px] w-3/4 ${item.id === "resume-classic" ? "mx-auto" : ""}`}

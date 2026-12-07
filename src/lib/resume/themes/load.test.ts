@@ -10,17 +10,19 @@ describe("resume theme registry", () => {
       ["resume-margin", "Margin", undefined],
       ["resume-boardroom", "Boardroom", "ATS-friendly"],
       ["resume-plain", "Plain", "ATS-friendly"],
-      ["resume-studio", "Studio", undefined],
     ]);
   });
 
-  it("restores the registered CSS for a saved theme ID", () => {
+  it("restores registered CSS and replaces the retired Studio theme with Plain", () => {
     const themes = [
       { id: "resume-pop", css: ".resume--pop {}" },
       { id: "resume-plain", css: ".resume--plain {}" },
     ];
 
     expect(resolveResumeThemeCss(themes, "resume-plain", ".custom {}")).toBe(".resume--plain {}");
+    expect(resolveResumeThemeCss(themes, "resume-studio", ".legacy-studio {}")).toBe(
+      ".resume--plain {}",
+    );
     expect(resolveResumeThemeCss(themes, null, ".custom {}")).toBe(".custom {}");
   });
 });
