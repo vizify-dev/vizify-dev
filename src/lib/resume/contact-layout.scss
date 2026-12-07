@@ -1,0 +1,26 @@
+.resume .r-head .r-contact {
+  justify-content: space-evenly !important;
+  flex-wrap: wrap !important;
+  gap: 8px 16px !important;
+}
+
+.resume .r-head .r-contact li {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+
+.resume .r-head .r-contact li > span {
+  min-width: 0 !important;
+  overflow-wrap: anywhere !important;
+}
+
+.resume .r-head .r-contact li + li::before {
+  margin: 0 !important;
+  content: none !important;
+}
+
+.resume--executive .r-head .r-contact {
+  justify-content: space-between !important;
+}

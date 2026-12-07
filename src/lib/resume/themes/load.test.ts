@@ -25,4 +25,26 @@ describe("resume theme registry", () => {
     );
     expect(resolveResumeThemeCss(themes, null, ".custom {}")).toBe(".custom {}");
   });
+
+  it("wraps long contact details in every resume theme", () => {
+    for (const theme of loadResumeThemes()) {
+      const contactLayout = theme.css.slice(theme.css.indexOf(".resume .r-head .r-contact {"));
+
+      expect(contactLayout).toContain("justify-content: space-evenly !important");
+      expect(contactLayout).toContain("flex-wrap: wrap !important");
+      expect(contactLayout).toContain("gap: 8px 16px !important");
+      expect(contactLayout).toContain("overflow-wrap: anywhere !important");
+      expect(contactLayout).toContain("content: none !important");
+    }
+  });
+
+  it("keeps separators in Ledger and distributes Boardroom contacts across the row", () => {
+    const themes = loadResumeThemes();
+    const ledger = themes.find(({ id }) => id === "resume-ledger");
+    const boardroom = themes.find(({ id }) => id === "resume-boardroom");
+
+    expect(ledger?.css).toContain("justify-content: space-between !important");
+    expect(ledger?.css).toContain("gap: 8px 16px !important");
+    expect(boardroom?.css).toContain("justify-content: space-between !important");
+  });
 });
