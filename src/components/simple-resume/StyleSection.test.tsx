@@ -26,6 +26,7 @@ describe("Simple resume style section", () => {
     for (const { name } of themes) {
       expect(screen.getByRole("button", { name: new RegExp(`^${name}`) })).toBeInTheDocument();
     }
+    expect(screen.queryByRole("button", { name: /^Studio/ })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /^Boardroom/ }));
     expect(onThemeChange).toHaveBeenCalledWith("resume-boardroom");
