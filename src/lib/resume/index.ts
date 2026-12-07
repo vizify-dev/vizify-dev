@@ -38,6 +38,53 @@ const TEMPLATES = new Map(
   ),
 );
 
+const RESUME_PREVIEW_SCRIPT = `<script>
+window.addEventListener("message", function(event) {
+  if (event.source !== window.parent || !event.data || event.data.type !== "vizify:resume-preview" || typeof event.data.html !== "string") return;
+  var content = document.getElementById("resume-content");
+  if (!content) return;
+  var template = document.createElement("template");
+  template.innerHTML = event.data.html;
+  function patch(parent, current, next) {
+    if (!current) {
+      parent.appendChild(next);
+      return;
+    }
+    if (current.nodeType !== next.nodeType || (current.nodeType === 1 && current.tagName !== next.tagName)) {
+      parent.replaceChild(next, current);
+      return;
+    }
+    if (current.nodeType === 3) {
+      if (current.nodeValue !== next.nodeValue) current.nodeValue = next.nodeValue;
+      return;
+    }
+    if (current.nodeType !== 1) return;
+    Array.from(current.attributes).forEach(function(attribute) {
+      if (!next.hasAttribute(attribute.name)) current.removeAttribute(attribute.name);
+    });
+    Array.from(next.attributes).forEach(function(attribute) {
+      if (current.getAttribute(attribute.name) !== attribute.value) current.setAttribute(attribute.name, attribute.value);
+    });
+    var currentChildren = Array.from(current.childNodes);
+    var nextChildren = Array.from(next.childNodes);
+    nextChildren.forEach(function(child, index) {
+      patch(current, currentChildren[index], child);
+    });
+    currentChildren.slice(nextChildren.length).forEach(function(child) {
+      if (child.parentNode === current) current.removeChild(child);
+    });
+  }
+  var currentChildren = Array.from(content.childNodes);
+  var nextChildren = Array.from(template.content.childNodes);
+  nextChildren.forEach(function(child, index) {
+    patch(content, currentChildren[index], child);
+  });
+  currentChildren.slice(nextChildren.length).forEach(function(child) {
+    if (child.parentNode === content) content.removeChild(child);
+  });
+});
+</script>`;
+
 function render(name: string, values: Record<string, string> = {}): string {
   const template = TEMPLATES.get(name);
   if (template === undefined) throw new Error(`Missing resume HTML template: ${name}`);
@@ -191,7 +238,7 @@ export function resumeToHtml(
   let role = "";
   let photo = "";
   let contactName = "Contact";
-  const contacts: string[] = [];
+  const contacts: { value: string; kind: "phone" | "mail" | "pin" | "web" }[] = [];
   const sections = new Map<string, Row[]>();
 
   for (const row of rows) {
@@ -202,9 +249,14 @@ export function resumeToHtml(
       role = row.subtitle || role;
     } else if (key === "photo") {
       photo = safePhotoSrc(row.details) || photo;
-    } else if (key === "contact") {
-      contactName = row.section;
-      contacts.push(...split(row.details));
+    } else if (key === "contact" || key === "email") {
+      contactName = key === "email" ? "Contact" : row.section;
+      contacts.push(
+        ...split(row.details).map((value) => ({
+          value,
+          kind: key === "email" ? "mail" : contactKind(value),
+        })),
+      );
     } else {
       sections.set(row.section, [...(sections.get(row.section) ?? []), row]);
     }
@@ -212,10 +264,10 @@ export function resumeToHtml(
 
   const shownPhoto = safePhotoSrc(photoOverride) || photo || safePhotoSrc(fallbackPhoto);
   const contactItems = contacts
-    .map((contact) =>
+    .map(({ value, kind }) =>
       render("contact-item", {
-        ICON: icon(contactKind(contact)),
-        VALUE: esc(contact),
+        ICON: icon(kind),
+        VALUE: esc(value),
       }),
     )
     .join("");
@@ -315,5 +367,16 @@ export function buildResumeDocument(
     RESUME_CSS: safeCss,
     LAYOUT: layout ?? "",
     RESUME: resumeToHtml(csv, photo, layout, fallbackPhoto),
+    PREVIEW_SCRIPT: "",
+  });
+}
+
+export function buildResumePreviewDocument(css: string, layout?: ResumeLayout): string {
+  const safeCss = css.replace(/<\/style/gi, "<\\/style");
+  return render("document", {
+    RESUME_CSS: safeCss,
+    LAYOUT: layout ?? "",
+    RESUME: "",
+    PREVIEW_SCRIPT: RESUME_PREVIEW_SCRIPT,
   });
 }
