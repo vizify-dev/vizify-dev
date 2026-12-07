@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_RESUME_STYLE } from "@/lib/resume/form";
@@ -30,5 +30,97 @@ describe("Simple resume style section", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /^Boardroom/ }));
     expect(onThemeChange).toHaveBeenCalledWith("resume-boardroom");
+  });
+
+  it("shows the selected accent name and supports palette and custom HEX colors", async () => {
+    const onStyleChange = vi.fn();
+
+    render(
+      <StyleSection
+        style={DEFAULT_RESUME_STYLE}
+        onStyleChange={onStyleChange}
+        themeId="resume-plain"
+        onThemeChange={vi.fn()}
+        onResetStyle={vi.fn()}
+        customCss={false}
+        themes={[]}
+      />,
+    );
+
+    expect(screen.getByText("Forest")).toBeInTheDocument();
+    for (const name of [
+      "Navy Blue",
+      "Royal Blue",
+      "Teal",
+      "Sage Green",
+      "Forest Green",
+      "Burgundy",
+      "Dusty Rose",
+      "Terracotta",
+      "Warm Brown",
+      "Plum",
+      "Charcoal",
+      "Midnight",
+      "Slate Blue",
+      "Copper",
+      "Olive",
+    ]) {
+      expect(screen.getByRole("button", { name: `Set accent color ${name}` })).toBeInTheDocument();
+    }
+
+    await userEvent.click(screen.getByRole("button", { name: "Set accent color Teal" }));
+    expect(onStyleChange).toHaveBeenCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      accent: "#237c78",
+    });
+
+    const colorPicker = screen.getByLabelText("Choose custom accent color");
+    fireEvent.change(colorPicker, { target: { value: "#123456" } });
+    expect(onStyleChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      accent: "#123456",
+    });
+  });
+
+  it("supports font pairings and individual font choices", () => {
+    const onStyleChange = vi.fn();
+
+    render(
+      <StyleSection
+        style={DEFAULT_RESUME_STYLE}
+        onStyleChange={onStyleChange}
+        themeId="resume-plain"
+        onThemeChange={vi.fn()}
+        onResetStyle={vi.fn()}
+        customCss={false}
+        themes={[]}
+      />,
+    );
+
+    expect(
+      screen.getByRole("option", { name: /Modern Sans — Inter \+ Inter/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: /Academic — Source Serif 4 \+ Source Sans 3/ }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Font pairing" }), {
+      target: { value: "academic" },
+    });
+    expect(onStyleChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      typography: "academic",
+      headingFont: "Source Serif 4",
+      bodyFont: "Source Sans 3",
+    });
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Body font" }), {
+      target: { value: "IBM Plex Sans" },
+    });
+    expect(onStyleChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      typography: "custom",
+      bodyFont: "IBM Plex Sans",
+    });
   });
 });

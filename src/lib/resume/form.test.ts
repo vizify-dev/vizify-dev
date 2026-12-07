@@ -193,6 +193,33 @@ Contact,,,,"Portland, OR"`);
     expect(css).toContain("font-size: var(--resume-text-size) !important;");
   });
 
+  it("applies the selected accent to headings, links, and emphasized text", () => {
+    const css = applyResumeStyle(".resume {}", {
+      accent: "#123456",
+      typography: "editorial",
+      textSize: 11,
+      textSizeUnit: "pt",
+    });
+
+    expect(css).toContain("--accent: #123456;");
+    expect(css).toContain(".resume .r-sec h2");
+    expect(css).toContain(".resume .r-title");
+    expect(css).toContain(".resume a:visited");
+    expect(css).toContain("border-color: var(--accent) !important;");
+  });
+
+  it("applies selected heading and body fonts while preserving legacy styles", () => {
+    const academic = normalizeResumeStyle({ typography: "academic" });
+    const academicCss = applyResumeStyle(".resume {}", academic);
+    const legacy = normalizeResumeStyle({ typography: "editorial" });
+    const legacyCss = applyResumeStyle(".resume {}", legacy);
+
+    expect(academicCss).toContain('--heading-font: "Source Serif 4", serif;');
+    expect(academicCss).toContain('--body-font: "Source Sans 3", sans-serif;');
+    expect(legacyCss).toContain('--heading-font: "Georgia", "Times New Roman", serif;');
+    expect(legacyCss).toContain('--body-font: "Helvetica Neue", Arial, sans-serif;');
+  });
+
   it("provides complete editable starters for each profession", () => {
     expect(PROFESSION_PRESETS).toHaveLength(5);
     for (const preset of PROFESSION_PRESETS) {

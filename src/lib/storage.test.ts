@@ -18,7 +18,11 @@ describe("resume style persistence", () => {
   it("restores the draft appearance if the signed-in project has no saved style yet", () => {
     persistResumeStyle("draft", customStyle);
 
-    expect(restoreResumeStyle("project-1")).toEqual(customStyle);
+    expect(restoreResumeStyle("project-1")).toEqual({
+      ...customStyle,
+      headingFont: "Georgia",
+      bodyFont: "Georgia",
+    });
   });
 
   it("prefers the project's saved appearance over the draft appearance", () => {
@@ -26,5 +30,13 @@ describe("resume style persistence", () => {
     persistResumeStyle("project-1", DEFAULT_RESUME_STYLE);
 
     expect(restoreResumeStyle("project-1")).toEqual(DEFAULT_RESUME_STYLE);
+  });
+
+  it("keeps custom accent colors separate for each resume project", () => {
+    persistResumeStyle("project-1", { ...DEFAULT_RESUME_STYLE, accent: "#123456" });
+    persistResumeStyle("project-2", { ...DEFAULT_RESUME_STYLE, accent: "#abcdef" });
+
+    expect(restoreResumeStyle("project-1").accent).toBe("#123456");
+    expect(restoreResumeStyle("project-2").accent).toBe("#abcdef");
   });
 });

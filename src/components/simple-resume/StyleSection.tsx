@@ -1,4 +1,10 @@
 import type { ResumeStyleSettings } from "@/lib/resume/form";
+import {
+  isResumeFontName,
+  LEGACY_RESUME_TYPOGRAPHIES,
+  RESUME_FONT_CATEGORIES,
+  RESUME_TYPOGRAPHY_PRESETS,
+} from "@/lib/resume/typography";
 import { fieldClass, labelClass } from "./fieldStyles";
 
 const accentColors = [
@@ -6,6 +12,21 @@ const accentColors = [
   { color: "#6d87a8", name: "Blue" },
   { color: "#a77990", name: "Mauve" },
   { color: "#b5814a", name: "Ochre" },
+  { color: "#243b64", name: "Navy Blue" },
+  { color: "#4169a1", name: "Royal Blue" },
+  { color: "#237c78", name: "Teal" },
+  { color: "#829b83", name: "Sage Green" },
+  { color: "#285943", name: "Forest Green" },
+  { color: "#803b50", name: "Burgundy" },
+  { color: "#bd8292", name: "Dusty Rose" },
+  { color: "#c16d50", name: "Terracotta" },
+  { color: "#98704f", name: "Warm Brown" },
+  { color: "#70517f", name: "Plum" },
+  { color: "#42464d", name: "Charcoal" },
+  { color: "#252b3b", name: "Midnight" },
+  { color: "#647c96", name: "Slate Blue" },
+  { color: "#b8734f", name: "Copper" },
+  { color: "#777b43", name: "Olive" },
 ];
 const themeDescriptions: Record<string, string> = {
   "resume-pop": "A bold, graphic layout with vivid visual accents.",
@@ -32,7 +53,10 @@ export default function StyleSection({
   customCss: boolean;
   themes: Array<{ id: string; name: string; hint?: string }>;
 }) {
-  const accentName = accentColors.find(({ color }) => color === style.accent)?.name ?? "Custom";
+  const accentName =
+    accentColors.find(({ color }) => color === style.accent)?.name ??
+    `Custom ${style.accent.toUpperCase()}`;
+  const selectedPreset = RESUME_TYPOGRAPHY_PRESETS.find(({ id }) => id === style.typography);
 
   return (
     <section className="p-4">
@@ -94,7 +118,7 @@ export default function StyleSection({
           <span className={labelClass}>Accent color</span>
           <span className="text-xs text-ink3">{accentName}</span>
         </div>
-        <div className="mt-2 flex items-center gap-3">
+        <div className="mt-2 flex flex-wrap items-center gap-3">
           {accentColors.map(({ color, name }) => (
             <button
               key={color}
@@ -110,27 +134,105 @@ export default function StyleSection({
               style={{ backgroundColor: color }}
             />
           ))}
+          <label className="relative grid size-6 shrink-0 cursor-pointer place-items-center rounded-full border border-line text-ink3 transition-colors hover:border-ink3 hover:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent-light">
+            <span aria-hidden="true" className="text-[18px] leading-none">
+              +
+            </span>
+            <input
+              aria-label="Choose custom accent color"
+              type="color"
+              value={style.accent}
+              onChange={(event) => onStyleChange({ ...style, accent: event.target.value })}
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+            />
+          </label>
         </div>
       </div>
 
       <div className="mt-5 border-t border-line pt-4">
         <label className={labelClass}>
-          Typography
+          Font pairing
           <select
+            aria-label="Font pairing"
             className={`${fieldClass} mt-2`}
             value={style.typography}
-            onChange={(event) =>
-              onStyleChange({
-                ...style,
-                typography: event.target.value as ResumeStyleSettings["typography"],
-              })
-            }
+            onChange={(event) => {
+              const preset = RESUME_TYPOGRAPHY_PRESETS.find(({ id }) => id === event.target.value);
+              if (preset) {
+                onStyleChange({
+                  ...style,
+                  typography: preset.id,
+                  headingFont: preset.headingFont,
+                  bodyFont: preset.bodyFont,
+                });
+                return;
+              }
+
+              const legacy = LEGACY_RESUME_TYPOGRAPHIES.find(({ id }) => id === event.target.value);
+              if (legacy) {
+                onStyleChange({
+                  ...style,
+                  typography: legacy.id,
+                  headingFont: legacy.headingFont,
+                  bodyFont: legacy.bodyFont,
+                });
+              }
+            }}
           >
-            <option value="editorial">Serif + Sans</option>
-            <option value="classic">Serif</option>
-            <option value="modern">Sans serif</option>
+            {style.typography === "custom" && <option value="custom">Custom pairing</option>}
+            <optgroup label="Font pairings">
+              {RESUME_TYPOGRAPHY_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.name} — {preset.headingFont} + {preset.bodyFont}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Previous styles">
+              {LEGACY_RESUME_TYPOGRAPHIES.map((legacy) => (
+                <option key={legacy.id} value={legacy.id}>
+                  {legacy.id[0].toUpperCase() + legacy.id.slice(1)} — {legacy.headingFont} +{" "}
+                  {legacy.bodyFont}
+                </option>
+              ))}
+            </optgroup>
           </select>
+          {selectedPreset && (
+            <span className="mt-2 block text-xs text-ink3">
+              <strong>{selectedPreset.category}.</strong> {selectedPreset.description}
+            </span>
+          )}
         </label>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {(["headingFont", "bodyFont"] as const).map((field) => (
+            <label key={field} className={labelClass}>
+              {field === "headingFont" ? "Heading font" : "Body font"}
+              <select
+                aria-label={field === "headingFont" ? "Heading font" : "Body font"}
+                className={`${fieldClass} mt-2`}
+                value={style[field] ?? "Inter"}
+                onChange={(event) => {
+                  if (isResumeFontName(event.target.value)) {
+                    onStyleChange({
+                      ...style,
+                      typography: "custom",
+                      [field]: event.target.value,
+                    });
+                  }
+                }}
+              >
+                {RESUME_FONT_CATEGORIES.map(({ name, fonts }) => (
+                  <optgroup key={name} label={name}>
+                    {fonts.map((font) => (
+                      <option key={font} value={font}>
+                        {font}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
         <label className={`${labelClass} mt-5`}>
           <span className="flex justify-between">
             <span>Text size</span>
