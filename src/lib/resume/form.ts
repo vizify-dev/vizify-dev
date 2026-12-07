@@ -129,15 +129,19 @@ export function parseResume(csv: string): ResumeData {
       profile.name = value("title");
       profile.title = value("subtitle");
       profileRows.name = sourceIndex;
-    } else if (section === "contact") {
+    } else if (section === "contact" || section === "email") {
       const contact = value("details");
-      const field: ProfileField | null = contact.includes("@")
-        ? "email"
-        : isPhoneLike(contact)
-          ? "phone"
-          : /^(https?:\/\/|www\.)/i.test(contact)
-            ? null
-            : "location";
+      if (!contact && section === "contact") return;
+      const field: ProfileField | null =
+        section === "email"
+          ? "email"
+          : contact.includes("@")
+            ? "email"
+            : isPhoneLike(contact)
+              ? "phone"
+              : /^(https?:\/\/|www\.)/i.test(contact)
+                ? null
+                : "location";
       if (field && profileRows[field] === undefined) {
         profile[field] = contact;
         profileRows[field] = sourceIndex;
@@ -237,8 +241,16 @@ export function toCsv(data: ResumeData): string {
   for (const field of ["email", "phone", "location"] as const) {
     const sourceIndex = data.profileRows[field];
     if (sourceIndex === undefined) {
-      if (data.profile[field]) append({ section: "Contact", details: data.profile[field] });
+      if (data.profile[field]) {
+        append({
+          section: field === "email" && !data.profile.email.includes("@") ? "Email" : "Contact",
+          details: data.profile[field],
+        });
+      }
     } else {
+      if (field === "email") {
+        set(rows[sourceIndex], "section", data.profile.email.includes("@") ? "Contact" : "Email");
+      }
       set(rows[sourceIndex], "details", data.profile[field]);
     }
   }

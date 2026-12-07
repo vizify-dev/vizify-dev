@@ -5,8 +5,16 @@ import { isPhoneLike, type ResumeData } from "@/lib/resume/form";
 import SectionCard from "./SectionCard";
 import { fieldClass, labelClass, textAreaClass } from "./fieldStyles";
 
+function useFieldDraft(value: string) {
+  const [draft, setDraft] = useState({ source: value, value });
+  return [
+    draft.source === value ? draft.value : value,
+    (next: string) => setDraft({ source: value, value: next }),
+  ] as const;
+}
+
 function PhoneField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const [draft, setDraft] = useState(value);
+  const [draft, setDraft] = useFieldDraft(value);
   const [error, setError] = useState("");
 
   return (
@@ -19,14 +27,48 @@ function PhoneField({ value, onChange }: { value: string; onChange: (value: stri
         placeholder="e.g. +1 555 123 4567"
         aria-invalid={Boolean(error)}
         onChange={(event) => {
-          setDraft(event.target.value);
+          const next = event.target.value;
+          setDraft(next);
           setError("");
+          if (!next || isPhoneLike(next)) onChange(next);
         }}
         onBlur={() => {
           if (!draft || isPhoneLike(draft)) {
             onChange(draft);
           } else {
             setError("Enter a phone number using digits and common phone symbols.");
+          }
+        }}
+      />
+      {error && <span className="text-xs text-red-700">{error}</span>}
+    </label>
+  );
+}
+
+function EmailField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [draft, setDraft] = useFieldDraft(value);
+  const [error, setError] = useState("");
+
+  return (
+    <label className={labelClass}>
+      Email
+      <input
+        className={fieldClass}
+        type="email"
+        value={draft}
+        placeholder="you@example.com"
+        aria-invalid={Boolean(error)}
+        onChange={(event) => {
+          const next = event.target.value;
+          setDraft(next);
+          setError("");
+          onChange(next);
+        }}
+        onBlur={(event) => {
+          if (!draft || event.currentTarget.validity.valid) {
+            onChange(draft);
+          } else {
+            setError("Enter a valid email address.");
           }
         }}
       />
@@ -73,16 +115,7 @@ export default function AboutSection({
             onChange={(event) => updateProfile("title", event.target.value)}
           />
         </label>
-        <label className={labelClass}>
-          Email
-          <input
-            className={fieldClass}
-            type="email"
-            value={profile.email}
-            placeholder="you@example.com"
-            onChange={(event) => updateProfile("email", event.target.value)}
-          />
-        </label>
+        <EmailField value={profile.email} onChange={(value) => updateProfile("email", value)} />
         <label className={labelClass}>
           Location
           <input
@@ -93,11 +126,7 @@ export default function AboutSection({
           />
         </label>
         {phoneOpen || profile.phone ? (
-          <PhoneField
-            key={profile.phone}
-            value={profile.phone}
-            onChange={(value) => updateProfile("phone", value)}
-          />
+          <PhoneField value={profile.phone} onChange={(value) => updateProfile("phone", value)} />
         ) : (
           <button
             type="button"

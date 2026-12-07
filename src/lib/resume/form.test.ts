@@ -46,6 +46,25 @@ Contact,,,,+1 55`);
     expect(resume.profile.location).toBe("");
   });
 
+  it("does not mistake an empty contact row for a location", () => {
+    const resume = parseResume(`section,title,subtitle,date,details
+Contact,,,,
+Contact,,,,"Portland, OR"`);
+
+    expect(resume.profile.location).toBe("Portland, OR");
+  });
+
+  it("keeps an email draft associated with email before the at sign is typed", () => {
+    const resume = parseResume(CSV);
+    const draft = { ...resume, profile: { ...resume.profile, email: "jordan" } };
+    const output = toCsv(draft);
+    const updated = parseResume(output);
+
+    expect(updated.profile.email).toBe("jordan");
+    expect(updated.profile.location).toBe("Portland, OR");
+    expect(updated.sourceRows.some((row) => row[0] === "Email" && row[4] === "jordan")).toBe(true);
+  });
+
   it("round-trips edits and new entries while preserving unrelated CSV rows", () => {
     const resume = parseResume(CSV);
     const output = toCsv({

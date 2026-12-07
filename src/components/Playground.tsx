@@ -24,7 +24,7 @@ import { useUser } from "@/app/hooks/useUser";
 import { DEFAULT_CSV } from "@/lib/table/defaults";
 import { fileToPhoto } from "@/lib/resume/photo";
 import { buildDocument } from "@/lib/table/preview";
-import { buildResumeDocument } from "@/lib/resume";
+import { buildResumeDocument, buildResumePreviewDocument, resumeToHtml } from "@/lib/resume";
 import { parseCsv } from "@/lib/csv-parser";
 import { importCandidateResumes } from "@/lib/resume/import-csv";
 import {
@@ -145,6 +145,7 @@ export default function Playground({
   const [simplePreviewZoom, setSimplePreviewZoom] = useState(90);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
+  const previewFrameRef = useRef<HTMLIFrameElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedProjectId = projectId ?? searchParams.get("p");
@@ -959,6 +960,23 @@ export default function Playground({
                 );
 
   const simpleResumeMode = view === "resume" && resumeMode === "simple";
+  const simplePreviewDocument = useMemo(
+    () => buildResumePreviewDocument(resumePreviewCss, resumeLayout),
+    [resumePreviewCss, resumeLayout],
+  );
+  const simplePreviewHtml = useMemo(
+    () => resumeToHtml(resumeCsv, photo, resumeLayout, resumeFallbackPhoto),
+    [resumeCsv, photo, resumeLayout, resumeFallbackPhoto],
+  );
+
+  useLayoutEffect(() => {
+    if (simpleResumeMode) {
+      previewFrameRef.current?.contentWindow?.postMessage(
+        { type: "vizify:resume-preview", html: simplePreviewHtml },
+        "*",
+      );
+    }
+  }, [simplePreviewHtml, simpleResumeMode]);
 
   async function retrySave() {
     if (status === "conflict") {
@@ -1476,12 +1494,21 @@ export default function Playground({
               }
             >
               <iframe
+                ref={previewFrameRef}
                 title="Preview"
                 sandbox="allow-scripts"
-                srcDoc={loaded ? doc : ""}
+                srcDoc={loaded ? (simpleResumeMode ? simplePreviewDocument : doc) : ""}
+                onLoad={() => {
+                  if (simpleResumeMode) {
+                    previewFrameRef.current?.contentWindow?.postMessage(
+                      { type: "vizify:resume-preview", html: simplePreviewHtml },
+                      "*",
+                    );
+                  }
+                }}
                 className={
                   simpleResumeMode
-                    ? "mx-auto block h-auto w-full max-w-[794px] shrink-0 self-start aspect-[210/297] bg-white shadow-lg"
+                    ? "mx-auto block h-auto w-full min-w-0 max-w-[794px] self-start aspect-[210/297] bg-white shadow-lg"
                     : "min-h-0 flex-1 bg-white"
                 }
                 style={
