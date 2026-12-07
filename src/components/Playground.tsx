@@ -193,7 +193,7 @@ export default function Playground({
   const parsedResume = useMemo(() => {
     if (view !== "resume") return null;
     try {
-      return { data: parseResume(csv), error: "" };
+      return { data: parseResume(csv, { preserveWhitespace: true }), error: "" };
     } catch (error) {
       return {
         data: null,
@@ -696,6 +696,39 @@ export default function Playground({
   useEffect(() => {
     viewRef.current = view;
   }, [view]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.altKey ||
+        event.key.toLowerCase() !== "s"
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      const currentView = viewRef.current;
+      const current = dataRef.current[currentView];
+      const saved =
+        persist(currentView, current.csv, current.css, themeIdRef.current ?? "") &&
+        (currentView !== "resume" || savePhoto(photoRef.current));
+      if (!saved) {
+        setRetryableFailure(false);
+        setStatus("failed");
+        return;
+      }
+      if (userIdRef.current && cloudReady) {
+        void flushPendingSaveRef.current();
+      } else {
+        setStatus("saved");
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [cloudReady]);
 
   useEffect(() => {
     return () => {

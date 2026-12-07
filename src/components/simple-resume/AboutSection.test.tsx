@@ -13,17 +13,31 @@ Contact,,,,"Portland, OR"
 `;
 
 function ResumeAboutHarness() {
-  const [data, setData] = useState(() => parseResume(INITIAL_CSV));
+  const [data, setData] = useState(() => parseResume(INITIAL_CSV, { preserveWhitespace: true }));
   const csv = toCsv(data);
   return (
     <>
-      <AboutSection data={data} onChange={(next) => setData(parseResume(toCsv(next)))} />
+      <AboutSection
+        data={data}
+        onChange={(next) => setData(parseResume(toCsv(next), { preserveWhitespace: true }))}
+      />
       <output aria-label="Resume CSV">{csv}</output>
     </>
   );
 }
 
 describe("Simple resume email field", () => {
+  it("keeps spaces while typing a full name", async () => {
+    render(<ResumeAboutHarness />);
+    const name = screen.getByRole("textbox", { name: "Full name" });
+
+    await userEvent.clear(name);
+    await userEvent.type(name, "Jordan Smith");
+
+    expect(name).toHaveValue("Jordan Smith");
+    expect(screen.getByLabelText("Resume CSV")).toHaveTextContent("Name,Jordan Smith");
+  });
+
   it("updates drafts immediately and preserves the location", async () => {
     render(<ResumeAboutHarness />);
     const email = screen.getByRole("textbox", { name: "Email" });

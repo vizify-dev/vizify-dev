@@ -59,6 +59,57 @@ export type ResumeData = {
   educationRows: number[];
 };
 
+export function replaceResumeText(
+  data: ResumeData,
+  search: string,
+  replacement: string,
+): { data: ResumeData; count: number } {
+  if (!search) return { data, count: 0 };
+
+  const pattern = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  let count = 0;
+  const replace = (value: string) =>
+    value.replace(pattern, () => {
+      count += 1;
+      return replacement;
+    });
+
+  return {
+    data: {
+      ...data,
+      profile: {
+        name: replace(data.profile.name),
+        title: replace(data.profile.title),
+        email: replace(data.profile.email),
+        phone: replace(data.profile.phone),
+        location: replace(data.profile.location),
+        summary: replace(data.profile.summary),
+      },
+      jobs: data.jobs.map((job) => ({
+        ...job,
+        role: replace(job.role),
+        company: replace(job.company),
+        dates: replace(job.dates),
+        achievements: job.achievements.map(replace),
+      })),
+      skills: data.skills.map(replace),
+      projects: data.projects.map((project) => ({
+        ...project,
+        name: replace(project.name),
+        description: replace(project.description),
+      })),
+      education: data.education.map((item) => ({
+        ...item,
+        degree: replace(item.degree),
+        institution: replace(item.institution),
+        dates: replace(item.dates),
+        details: replace(item.details),
+      })),
+    },
+    count,
+  };
+}
+
 export class ResumeCsvError extends Error {
   constructor(message: string) {
     super(message);
@@ -69,13 +120,16 @@ export class ResumeCsvError extends Error {
 const normalize = (value: string) => value.trim().toLowerCase();
 const PHONE_PATTERN = /^[+\d(][\d\s().+-]*$/;
 export const isPhoneLike = (value: string) => PHONE_PATTERN.test(value);
-const splitItems = (value: string) =>
+const splitItems = (value: string, preserveWhitespace = false) =>
   value
     .split("|")
-    .map((item) => item.trim())
-    .filter(Boolean);
+    .map((item) => (preserveWhitespace ? item : item.trim()))
+    .filter((item) => (preserveWhitespace ? item.length > 0 : Boolean(item)));
 
-export function parseResume(csv: string): ResumeData {
+export function parseResume(
+  csv: string,
+  { preserveWhitespace = false }: { preserveWhitespace?: boolean } = {},
+): ResumeData {
   let sourceRows = parseCsv(csv);
   if (!sourceRows.length) throw new ResumeCsvError("The CSV is empty.");
 
@@ -123,7 +177,10 @@ export function parseResume(csv: string): ResumeData {
 
   sourceRows.slice(1).forEach((row, offset) => {
     const sourceIndex = offset + 1;
-    const value = (column: Column) => row[columns[column]]?.trim() ?? "";
+    const value = (column: Column) => {
+      const cell = row[columns[column]] ?? "";
+      return preserveWhitespace && column !== "section" ? cell : cell.trim();
+    };
     const section = normalize(value("section"));
     if (section === "name" && profileRows.name === undefined) {
       profile.name = value("title");
@@ -131,15 +188,16 @@ export function parseResume(csv: string): ResumeData {
       profileRows.name = sourceIndex;
     } else if (section === "contact" || section === "email") {
       const contact = value("details");
-      if (!contact && section === "contact") return;
+      const normalizedContact = contact.trim();
+      if (!normalizedContact && section === "contact") return;
       const field: ProfileField | null =
         section === "email"
           ? "email"
-          : contact.includes("@")
+          : normalizedContact.includes("@")
             ? "email"
-            : isPhoneLike(contact)
+            : isPhoneLike(normalizedContact)
               ? "phone"
-              : /^(https?:\/\/|www\.)/i.test(contact)
+              : /^(https?:\/\/|www\.)/i.test(normalizedContact)
                 ? null
                 : "location";
       if (field && profileRows[field] === undefined) {
@@ -161,10 +219,10 @@ export function parseResume(csv: string): ResumeData {
         role: value("title"),
         company: value("subtitle"),
         dates: value("date"),
-        achievements: splitItems(value("details")),
+        achievements: splitItems(value("details"), preserveWhitespace),
       });
     } else if (/skill/i.test(section)) {
-      skills.push(...splitItems(value("details")));
+      skills.push(...splitItems(value("details"), preserveWhitespace));
       skillRows.push(sourceIndex);
     } else if (/project/i.test(section)) {
       projectRows.push(sourceIndex);

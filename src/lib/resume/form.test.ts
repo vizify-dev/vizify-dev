@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { applyResumeStyle, normalizeResumeStyle, parseResume, ResumeCsvError, toCsv } from "./form";
+import {
+  applyResumeStyle,
+  normalizeResumeStyle,
+  parseResume,
+  replaceResumeText,
+  ResumeCsvError,
+  toCsv,
+} from "./form";
 import { PROFESSION_PRESETS } from "./presets";
 
 const CSV = `section,title,subtitle,date,details
@@ -44,6 +51,40 @@ Contact,,,,+1 55`);
 
     expect(resume.profile.phone).toBe("+1 55");
     expect(resume.profile.location).toBe("");
+  });
+
+  it("preserves spaces in editable fields when requested", () => {
+    const csv = `section,title,subtitle,date,details
+Name,"Jordan ","Product Designer ",,
+Contact,,,,"Portland, OR "
+About Me,,,,"Summary "
+Work Experience,"Manager ","Acme ","2020 ","Improved results | More "
+Technical Skills,,,,"Data analysis |Writing "
+Projects,"Project ",,,"Built it "
+Education,"BSc ","University ","2022 ","Honors "`;
+    const editable = parseResume(csv, { preserveWhitespace: true });
+
+    expect(editable.profile).toMatchObject({
+      name: "Jordan ",
+      title: "Product Designer ",
+      location: "Portland, OR ",
+      summary: "Summary ",
+    });
+    expect(editable.jobs[0]).toMatchObject({
+      role: "Manager ",
+      company: "Acme ",
+      dates: "2020 ",
+      achievements: ["Improved results ", " More "],
+    });
+    expect(editable.skills).toEqual(["Data analysis ", "Writing "]);
+    expect(editable.projects[0]).toMatchObject({ name: "Project ", description: "Built it " });
+    expect(editable.education[0]).toMatchObject({
+      degree: "BSc ",
+      institution: "University ",
+      dates: "2022 ",
+      details: "Honors ",
+    });
+    expect(parseResume(csv).profile.name).toBe("Jordan");
   });
 
   it("does not mistake an empty contact row for a location", () => {
@@ -91,6 +132,18 @@ Contact,,,,"Portland, OR"`);
     expect(roundTrip.jobs[1].achievements).toEqual(['Designed a "fast" prototype']);
     expect(roundTrip.skills).toEqual(["Research", "Prototyping", "Accessibility"]);
     expect(output).toContain("Awards,Design Award,Community,,Regional finalist");
+  });
+
+  it("finds and replaces text across editable resume fields without changing metadata", () => {
+    const resume = parseResume(CSV);
+    const { data: replaced, count } = replaceResumeText(resume, "designer", "strategist");
+
+    expect(count).toBe(2);
+    expect(replaced.profile.title).toBe("Product strategist");
+    expect(replaced.jobs[0].role).toBe("Senior strategist");
+    expect(replaced.jobs[0].id).toBe(resume.jobs[0].id);
+    expect(replaced.sourceRows).toEqual(resume.sourceRows);
+    expect(replaceResumeText(resume, "", "anything")).toEqual({ data: resume, count: 0 });
   });
 
   it("removes deleted entries from the serialized resume", () => {
