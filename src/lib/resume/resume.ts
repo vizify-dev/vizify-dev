@@ -49,6 +49,14 @@ export const RESUME_THEME_DEFS: ThemeDefinition[] = [
 
 export const DEFAULT_RESUME_THEME_ID = "resume-plain";
 
+export function resolveResumeThemeCss(
+  themes: Pick<ThemeOption, "id" | "css">[],
+  themeId: string | null,
+  fallbackCss: string,
+): string {
+  return themes.find((theme) => theme.id === themeId)?.css ?? fallbackCss;
+}
+
 /** True while the editor still holds one of our demo datasets (so swapping in another one is safe). */
 export const isResumeSample = (csv: string) =>
   csv === LEGACY_SAMPLE_UIUX || RESUME_THEME_DEFS.some((theme) => theme.sample === csv);

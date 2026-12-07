@@ -75,7 +75,7 @@ export default function EducationSection({
             </div>
             <button
               type="button"
-              className="mt-[8px] text-[12px] font-semibold text-red-700 hover:underline"
+              className="mt-[8px] text-sm font-semibold text-red-700 hover:underline"
               onClick={() => onChange(education.filter((_, current) => current !== index))}
             >
               Remove education
@@ -85,7 +85,7 @@ export default function EducationSection({
       </div>
       <button
         type="button"
-        className="mt-[12px] rounded-[7px] border border-line px-[11px] py-[7px] text-[12px] font-semibold text-ink hover:bg-sunken"
+        className="mt-[12px] rounded-[7px] border border-line px-[11px] py-[7px] text-sm font-semibold text-ink hover:bg-sunken"
         onClick={() =>
           onChange([
             ...education,

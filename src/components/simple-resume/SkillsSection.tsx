@@ -28,7 +28,7 @@ export default function SkillsSection({
         {skills.map((skill, index) => (
           <span
             key={`${skill}:${index}`}
-            className="inline-flex items-center gap-[7px] rounded-[5px] bg-sunken px-[9px] py-[5px] text-xs font-medium text-ink"
+            className="inline-flex items-center gap-[7px] rounded-[5px] bg-sunken px-[9px] py-[5px] text-sm font-medium text-ink"
           >
             {skill}
             <button
@@ -43,7 +43,7 @@ export default function SkillsSection({
         ))}
         <button
           type="button"
-          className="px-[2px] py-[5px] text-[10px] font-bold text-[#24483b] hover:underline"
+          className="px-[2px] py-[5px] text-xs font-bold text-[#24483b] hover:underline"
           onClick={() => setFormOpen((open) => !open)}
         >
           + Add skill
@@ -58,7 +58,7 @@ export default function SkillsSection({
           }}
         >
           <input
-            className="h-8 min-w-0 flex-1 rounded-[7px] border border-line bg-white px-3 text-xs text-ink placeholder:text-ink3/60"
+            className="h-9 min-w-0 flex-1 rounded-[7px] border border-line bg-white px-3 text-sm text-ink placeholder:text-ink3/60"
             autoFocus
             aria-label="Add a skill"
             placeholder="Type a skill and press Enter"
@@ -67,7 +67,7 @@ export default function SkillsSection({
           />
           <button
             type="submit"
-            className="h-8 shrink-0 rounded-[7px] bg-[#284c3e] px-3 text-xs font-semibold text-white"
+            className="h-9 shrink-0 rounded-[7px] bg-[#284c3e] px-3 text-sm font-semibold text-white"
           >
             Add
           </button>
