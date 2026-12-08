@@ -143,6 +143,7 @@ export default function Playground({
   );
   const [simpleMobilePreview, setSimpleMobilePreview] = useState(false);
   const [simplePreviewZoom, setSimplePreviewZoom] = useState(90);
+  const [simplePreviewHeight, setSimplePreviewHeight] = useState(1123);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
@@ -1002,6 +1003,32 @@ export default function Playground({
     [resumeCsv, photo, resumeLayout, resumeFallbackPhoto],
   );
 
+  useEffect(() => {
+    if (!simpleResumeMode) return;
+
+    function onPreviewMessage(event: MessageEvent) {
+      const frame = previewFrameRef.current;
+      const message = event.data as { type?: unknown; height?: unknown } | null;
+      if (
+        !frame ||
+        event.source !== frame.contentWindow ||
+        !message ||
+        message.type !== "vizify:resume-preview-height" ||
+        typeof message.height !== "number" ||
+        !Number.isFinite(message.height) ||
+        message.height <= 0 ||
+        message.height > 10000
+      ) {
+        return;
+      }
+
+      setSimplePreviewHeight(Math.ceil(message.height));
+    }
+
+    window.addEventListener("message", onPreviewMessage);
+    return () => window.removeEventListener("message", onPreviewMessage);
+  }, [simpleResumeMode]);
+
   useLayoutEffect(() => {
     if (simpleResumeMode) {
       previewFrameRef.current?.contentWindow?.postMessage(
@@ -1334,6 +1361,34 @@ export default function Playground({
               : "flex min-h-0 min-w-0 flex-1 flex-col gap-[8px] overflow-y-auto lg:flex-row lg:gap-0 lg:overflow-hidden"
           }
         >
+          {simpleResumeMode && (
+            <div
+              role="group"
+              aria-label="Resume editor view"
+              className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1 lg:hidden"
+            >
+              <button
+                type="button"
+                aria-pressed={!simpleMobilePreview}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold ${
+                  simpleMobilePreview ? "text-ink3" : "bg-[#284c3e] text-white"
+                }`}
+                onClick={() => setSimpleMobilePreview(false)}
+              >
+                Edit details
+              </button>
+              <button
+                type="button"
+                aria-pressed={simpleMobilePreview}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold ${
+                  simpleMobilePreview ? "bg-[#284c3e] text-white" : "text-ink3"
+                }`}
+                onClick={() => setSimpleMobilePreview(true)}
+              >
+                Live preview
+              </button>
+            </div>
+          )}
           <div
             style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties}
             className={
@@ -1356,7 +1411,6 @@ export default function Playground({
                   onResetStyle={resetResumeStyle}
                   customCss={!theme}
                   themes={resumeThemes.map(({ id, name, hint }) => ({ id, name, hint }))}
-                  onShowPreview={() => setSimpleMobilePreview(true)}
                 />
               ) : (
                 <section className="rounded-[12px] border border-line bg-white p-[20px]">
@@ -1503,13 +1557,6 @@ export default function Playground({
                     >
                       Fit page
                     </button>
-                    <button
-                      type="button"
-                      className="whitespace-nowrap font-sans text-[10px] font-semibold text-accent-light hover:underline lg:hidden"
-                      onClick={() => setSimpleMobilePreview(false)}
-                    >
-                      Edit details
-                    </button>
                   </>
                 )}
                 <span className="flex items-center gap-[6px]">
@@ -1530,6 +1577,7 @@ export default function Playground({
                 ref={previewFrameRef}
                 title="Preview"
                 sandbox="allow-scripts"
+                scrolling={simpleResumeMode ? "no" : undefined}
                 srcDoc={loaded ? (simpleResumeMode ? simplePreviewDocument : doc) : ""}
                 onLoad={() => {
                   if (simpleResumeMode) {
@@ -1541,11 +1589,17 @@ export default function Playground({
                 }}
                 className={
                   simpleResumeMode
-                    ? "mx-auto block h-auto w-full min-w-0 max-w-[794px] self-start aspect-[210/297] bg-white shadow-lg"
+                    ? "mx-auto block w-full min-w-0 max-w-[794px] self-start bg-white shadow-lg"
                     : "min-h-0 flex-1 bg-white"
                 }
                 style={
-                  simpleResumeMode ? { width: "100%", zoom: simplePreviewZoom / 100 } : undefined
+                  simpleResumeMode
+                    ? {
+                        width: "100%",
+                        height: `${simplePreviewHeight}px`,
+                        zoom: simplePreviewZoom / 100,
+                      }
+                    : undefined
                 }
               />
             </div>

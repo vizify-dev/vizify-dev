@@ -12,4 +12,12 @@ describe("Margin and Plain resume themes", () => {
     expect(plain?.name).toBe("Plain");
     expect(plain?.css).toContain(".resume .r-head");
   });
+
+  it("stacks reference details in a single column on mobile", () => {
+    const margin = loadResumeThemes().find((item) => item.id === "resume-margin");
+
+    expect(margin?.css).toContain(".r-sec[data-s=references] .r-entry");
+    expect(margin?.css).toContain(".r-sec[data-s=references] .r-bullets");
+    expect(margin?.css).toContain("grid-template-columns: minmax(0, 1fr)");
+  });
 });
