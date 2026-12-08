@@ -179,52 +179,33 @@ export function printHtml(
   frame.onload = async () => {
     const win = frame.contentWindow;
     if (!win) return;
+    if (fitResumeToPage) win.document.documentElement.classList.add("is-printing");
     await win.document.fonts.ready;
+    await Promise.all(
+      Array.from(win.document.images).map((image) => image.decode().catch(() => {})),
+    );
     if (fitResumeToPage) {
       const resume = win.document.querySelector<HTMLElement>(".resume");
       if (resume) {
-        resume.style.setProperty("height", "auto", "important");
-        resume.style.setProperty("min-height", "0", "important");
-        resume.style.setProperty("overflow", "visible", "important");
-        const pageHeight = (297 * 96) / 25.4;
         if (resume.classList.contains("resume--uiux")) {
           resume.classList.add("is-printing");
-          const targetHeight = pageHeight * 0.88;
-          let minScale = 0.15;
-          let maxScale = 1;
-          let bestScale = minScale;
-
-          for (let attempt = 0; attempt < 12; attempt += 1) {
-            const scale = (minScale + maxScale) / 2;
-            resume.style.setProperty("--pop-print-font-scale", String(scale));
-            const documentHeight = Math.max(
-              win.document.documentElement.scrollHeight,
-              win.document.body.scrollHeight,
-            );
-            const contentHeight = Math.max(
-              resume.offsetHeight,
-              resume.scrollHeight,
-              documentHeight > win.innerHeight ? documentHeight : 0,
-            );
-            if (contentHeight <= targetHeight) {
-              bestScale = scale;
-              minScale = scale;
-            } else {
-              maxScale = scale;
-            }
-          }
-
-          resume.style.setProperty("--pop-print-font-scale", String(bestScale));
-        } else {
-          const contentHeight = Math.max(resume.offsetHeight, resume.scrollHeight);
-          resume.style.zoom = String(Math.min(1, (pageHeight * 0.92) / contentHeight));
         }
+        const pageHeight = (297 * 96) / 25.4;
+        const contentHeight = resume.offsetHeight;
+        const zoom = Math.min(1, (pageHeight * 0.985) / contentHeight);
+        resume.style.zoom = String(zoom);
+        resume.style.width = `${210 / zoom}mm`;
       }
     }
     if (fitTableWidth) splitWideTable(win.document);
+    const previousTitle = document.title;
+    if (fitResumeToPage) document.title = "resume";
     win.focus();
     win.print();
-    setTimeout(() => frame.remove(), 1000);
+    setTimeout(() => {
+      if (fitResumeToPage) document.title = previousTitle;
+      frame.remove();
+    }, 1000);
   };
   document.body.appendChild(frame);
 }

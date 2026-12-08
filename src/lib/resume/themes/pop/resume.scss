@@ -571,6 +571,7 @@ body[data-layout="uiux"] {
   .r-id h1 {
     margin-bottom: 10px;
     font-size: calc(48px * var(--pop-print-font-scale, 1));
+    text-shadow: none;
   }
 
   .r-role {
