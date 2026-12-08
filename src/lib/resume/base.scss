@@ -12,6 +12,30 @@ body[data-layout="uiux"] {
   padding: 0;
   background: #fff;
 }
+html.is-printing,
+html.is-printing body {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  background: #fafafa;
+}
+html.is-printing * {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+html.is-printing .resume {
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 0;
+  height: auto;
+  max-width: none;
+  margin: 0;
+  padding: 12mm;
+  overflow: visible;
+  border: 0.3mm solid #1f2837;
+  border-radius: 0;
+  box-shadow: none;
+}
 .resume {
   box-sizing: border-box;
   width: 100%;
@@ -195,17 +219,6 @@ html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executiv
   html body {
     padding: 0;
     background: #fff;
-  }
-  html body .resume {
-    width: 100%;
-    max-width: none;
-    margin: 0;
-    height: auto !important;
-    min-height: 0 !important;
-    overflow: visible !important;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
   }
   html body .r-entry,
   html body .r-sec h2 {

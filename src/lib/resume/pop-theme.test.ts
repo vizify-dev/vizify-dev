@@ -33,6 +33,13 @@ describe("Pop resume theme", () => {
     ).toHaveLength(4);
     expect(templates).toContain("family=Roboto+Slab");
   });
+
+  it("removes the oversized heading shadow from the PDF layout", () => {
+    const theme = loadResumeThemes().find((item) => item.id === "resume-pop");
+
+    expect(theme?.css).toContain(".resume--uiux.is-printing .r-id h1");
+    expect(theme?.css).toContain("text-shadow: none");
+  });
 });
 
 describe("Additional resume themes", () => {
