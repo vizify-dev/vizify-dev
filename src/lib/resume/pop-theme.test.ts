@@ -28,6 +28,9 @@ describe("Pop resume theme", () => {
     );
     expect(templates).toContain('<span class="r-uiux-photo-label">UI/UX Designer</span>');
     expect(templates).toContain('<span class="r-uiux-paperclip"></span>');
+    expect(
+      templates.match(/<template data-template="icon-[^"]+"><svg width="16" height="16"/g),
+    ).toHaveLength(4);
     expect(templates).toContain("family=Roboto+Slab");
   });
 });

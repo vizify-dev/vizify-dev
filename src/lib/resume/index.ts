@@ -39,9 +39,36 @@ const TEMPLATES = new Map(
 );
 
 const RESUME_PREVIEW_SCRIPT = `<script>
+var content = document.getElementById("resume-content");
+function reportHeight() {
+  requestAnimationFrame(function() {
+    var bottom = content ? content.getBoundingClientRect().bottom + window.scrollY : 0;
+    var paddingBottom = parseFloat(window.getComputedStyle(document.body).paddingBottom) || 0;
+    var documentOverflow =
+      document.documentElement.scrollHeight > document.documentElement.clientHeight
+        ? document.documentElement.scrollHeight
+        : 0;
+    var bodyOverflow =
+      document.body.scrollHeight > document.body.clientHeight ? document.body.scrollHeight : 0;
+    var height = Math.ceil(Math.max(
+      1123,
+      bottom + paddingBottom,
+      content ? content.scrollHeight : 0,
+      documentOverflow,
+      bodyOverflow
+    ));
+    window.parent.postMessage({ type: "vizify:resume-preview-height", height: height }, "*");
+  });
+}
+if (content && window.ResizeObserver) {
+  var resizeObserver = new ResizeObserver(reportHeight);
+  resizeObserver.observe(content);
+  resizeObserver.observe(document.documentElement);
+}
+window.addEventListener("load", reportHeight);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(reportHeight);
 window.addEventListener("message", function(event) {
   if (event.source !== window.parent || !event.data || event.data.type !== "vizify:resume-preview" || typeof event.data.html !== "string") return;
-  var content = document.getElementById("resume-content");
   if (!content) return;
   var template = document.createElement("template");
   template.innerHTML = event.data.html;
@@ -82,6 +109,7 @@ window.addEventListener("message", function(event) {
   currentChildren.slice(nextChildren.length).forEach(function(child) {
     if (child.parentNode === content) content.removeChild(child);
   });
+  reportHeight();
 });
 </script>`;
 

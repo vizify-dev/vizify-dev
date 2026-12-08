@@ -249,6 +249,15 @@ html body .resume .r-date {
   max-width: 100%;
 }
 
+.resume .r-contact svg,
+.resume .r-clist svg {
+  width: 16px !important;
+  height: 16px !important;
+  max-width: 16px;
+  max-height: 16px;
+  flex: 0 0 16px !important;
+}
+
 .resume .r-sec[data-s="awards"] .r-title {
   font-weight: 400 !important;
   white-space: nowrap;

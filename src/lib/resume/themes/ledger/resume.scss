@@ -234,6 +234,26 @@
   .resume .r-entry {
     margin-bottom: 6px;
   }
+
+  .resume .r-head .r-contact {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 10px;
+  }
+
+  .resume .r-contact li {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .resume .r-sec {
+    display: block;
+  }
+
+  .resume .r-sec h2 {
+    margin-bottom: 6px;
+  }
 }
 
 @media print {

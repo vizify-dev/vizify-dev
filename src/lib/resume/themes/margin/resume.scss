@@ -198,6 +198,18 @@
   .r-sec[data-s="references"] {
     grid-template-columns: 1fr;
   }
+
+  .r-sec[data-s="references"] .r-entry {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+
+  .r-sec[data-s="references"] .r-title,
+  .r-sec[data-s="references"] .r-sub,
+  .r-sec[data-s="references"] .r-bullets {
+    grid-column: 1;
+    grid-row: auto;
+  }
 }
 @media print {
   .resume {

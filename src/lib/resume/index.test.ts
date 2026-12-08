@@ -33,8 +33,12 @@ describe("resume themes", () => {
 
     expect(document).toContain('id="resume-content"');
     expect(document).toContain('data-layout="uiux"');
-    expect(document).toContain("<script>\nwindow.addEventListener");
+    expect(document).toContain('window.addEventListener("message"');
     expect(document).toContain('event.data.type !== "vizify:resume-preview"');
+    expect(document).toContain('type: "vizify:resume-preview-height"');
+    expect(document).toContain("ResizeObserver(reportHeight)");
+    expect(document).toContain("document.documentElement.scrollHeight");
+    expect(document).toContain("document.documentElement.clientHeight");
     expect(document).toContain(".resume { color: red; }");
   });
 

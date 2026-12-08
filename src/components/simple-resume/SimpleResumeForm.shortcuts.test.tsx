@@ -23,7 +23,6 @@ function renderForm() {
       onResetStyle={vi.fn()}
       customCss={false}
       themes={[]}
-      onShowPreview={vi.fn()}
     />,
   );
   return onChange;

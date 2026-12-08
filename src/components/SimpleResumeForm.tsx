@@ -23,7 +23,6 @@ export default function SimpleResumeForm({
   onResetStyle,
   customCss,
   themes,
-  onShowPreview,
 }: {
   data: ResumeData;
   onChange: (data: ResumeData) => void;
@@ -36,7 +35,6 @@ export default function SimpleResumeForm({
   onResetStyle: () => void;
   customCss: boolean;
   themes: Array<{ id: string; name: string; hint?: string }>;
-  onShowPreview: () => void;
 }) {
   const [selectedProfession, setSelectedProfession] = useState("");
   const [activeTab, setActiveTab] = useState<"content" | "design">("content");
@@ -223,13 +221,6 @@ export default function SimpleResumeForm({
               }}
             >
               Clear sample
-            </button>
-            <button
-              type="button"
-              className="justify-self-start text-xs font-semibold text-accent-light hover:underline sm:col-span-2 lg:hidden"
-              onClick={onShowPreview}
-            >
-              Preview
             </button>
           </div>
         </section>
