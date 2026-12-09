@@ -39,7 +39,7 @@ Inspired by [CSSV (Comma-Separated Styled Values)](https://github.com/rhpaiva/cs
 | **ID Cards** | Coming soon |
 | **Certificates** | Coming soon |
 
-![Resume sample](public/images/resume-sample.jpeg)
+
 
 ## Features
 
