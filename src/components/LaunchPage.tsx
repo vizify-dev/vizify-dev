@@ -3,18 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import type { ProfessionPresetId } from "@/lib/resume/presets";
-
-function LandingBrand() {
-  return (
-    <span className="flex items-center gap-[8px]">
-      <span className="grid size-[28px] place-items-center rounded-[7px] bg-[#111] text-[16px] font-bold text-white">
-        V
-      </span>
-      <span className="text-[16px] font-bold text-[#171717]">Vizify</span>
-    </span>
-  );
-}
 
 function MenuIcon() {
   return (
@@ -1492,7 +1482,7 @@ export default function LaunchPage() {
     <div id="top" className="relative min-h-screen overflow-x-clip bg-paper text-ink">
       <header className="sticky top-0 z-30 flex h-[64px] items-center justify-between border-b border-[#edf0f5] bg-white/90 px-[16px] font-[family-name:var(--font-plus-jakarta)] backdrop-blur-md sm:px-[40px]">
         <Link href="/" aria-label="Vizify home" className="relative z-10">
-          <LandingBrand />
+          <Logo />
         </Link>
 
         <nav
@@ -2611,7 +2601,7 @@ export default function LaunchPage() {
         <div className="mx-auto grid max-w-[1180px] gap-[32px] md:grid-cols-[2fr_repeat(4,1fr)]">
           <div>
             <Link href="#top" className="inline-flex font-[family-name:var(--font-geist)]">
-              <LandingBrand />
+              <Logo />
             </Link>
             <p className="mt-[12px] max-w-[260px] text-[13px] leading-6 text-[#697386]">
               Career &amp; resume workspace built on structured, portable CSV data.
