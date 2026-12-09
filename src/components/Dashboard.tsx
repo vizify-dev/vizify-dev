@@ -220,7 +220,7 @@ export default function Dashboard({
             Your saved projects are linked to your account.
           </p>
           <Link
-            href={mode === "panel" ? "/sign-in?next=%2F" : "/sign-in?next=%2Fdashboard"}
+            href={mode === "panel" ? "/sign-in?next=%2Feditor" : "/sign-in?next=%2Fdashboard"}
             className={`${buttonClass("primary")} mt-[24px]`}
           >
             Sign in
@@ -241,7 +241,7 @@ export default function Dashboard({
             </Button>
           ) : (
             <>
-              <Link href="/" className={buttonClass("ghost")}>
+              <Link href="/editor" className={buttonClass("ghost")}>
                 Editor
               </Link>
               <AuthButton user={user} onSignOut={() => router.refresh()} />

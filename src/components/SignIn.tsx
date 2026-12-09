@@ -130,7 +130,7 @@ export default function SignIn() {
         </div>
         <div className="flex items-center gap-[24px] text-[14px]">
           <span className="hidden text-ink3 md:inline">No account? No problem.</span>
-          <Link href="/" className="font-semibold text-ink hover:text-accent-light">
+          <Link href="/editor" className="font-semibold text-ink hover:text-accent-light">
             Open the editor ↗
           </Link>
         </div>
@@ -307,7 +307,7 @@ export default function SignIn() {
             </p>
           </form>
           <p className="mt-[20px] text-center text-[13px] text-ink3">
-            <Link href="/" className="hover:text-ink">
+            <Link href="/editor" className="hover:text-ink">
               Just exploring? Continue without an account →
             </Link>
           </p>
