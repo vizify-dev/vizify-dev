@@ -1,9 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import Logo from "@/components/Logo";
 import type { ProfessionPresetId } from "@/lib/resume/presets";
+
+function LandingBrand() {
+  return (
+    <span className="flex items-center gap-[8px]">
+      <span className="grid size-[28px] place-items-center rounded-[7px] bg-[#111] text-[16px] font-bold text-white">
+        V
+      </span>
+      <span className="text-[16px] font-bold text-[#171717]">Vizify</span>
+    </span>
+  );
+}
 
 function MenuIcon() {
   return (
@@ -111,213 +122,751 @@ function SectionHeading({
   );
 }
 
-function WorkspaceDemo() {
-  const [tab, setTab] = useState<"Form" | "CSV">("Form");
-  const [accent, setAccent] = useState("#2563eb");
+const DEMO_ACCENTS = [
+  ["Linear Blue", "#2563eb"],
+  ["Studio Indigo", "#4f46e5"],
+  ["Forest Emerald", "#059669"],
+  ["Obsidian Slate", "#334155"],
+] as const;
+const ORIGINAL_DEMO_BULLET =
+  "Built reusable UI components and fixed frontend bugs for the analytics app.";
+const SUGGESTED_DEMO_BULLET =
+  "Architected a 34-component React + TypeScript UI library adopted across 4 product squads, cutting duplicate CSS and front-end defects.";
+
+function WorkspaceShortcutIcon({
+  name,
+}: {
+  name: "csv" | "projects" | "jd" | "ai" | "ats" | "pdf";
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-[22px]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {name === "csv" && (
+        <>
+          <path d="M5 3.5h9l5 5V20H5zM14 3.5V9h5M8 12h8M8 15h8M11 12v5M15 12v5" />
+        </>
+      )}
+      {name === "projects" && (
+        <>
+          <path d="M6 3v12M18 9a9 9 0 0 1-9 9" />
+          <circle cx="6" cy="6" r="3" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="6" r="3" />
+        </>
+      )}
+      {name === "jd" && (
+        <>
+          <rect x="4" y="7" width="16" height="13" rx="2" />
+          <path d="M9 7V5h6v2M4 12h16M10 12v2h4v-2" />
+        </>
+      )}
+      {name === "ai" && (
+        <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 15l1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1L19 15Z" />
+      )}
+      {name === "ats" && (
+        <>
+          <path d="m12 3 7 3v5c0 4.5-2.8 7.5-7 10-4.2-2.5-7-5.5-7-10V6z" />
+          <path d="m9 11 2 2 4-4" />
+        </>
+      )}
+      {name === "pdf" && (
+        <>
+          <path d="M6 8V3h12v5M6 17H4V9h16v8h-2M6 14h12v7H6zM17 11h.01" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function WorkspaceDemo({
+  accent,
+  setAccent,
+}: {
+  accent: string;
+  setAccent: (accent: string) => void;
+}) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<"Master Resume" | "CSV Source" | "ATS Match">("Master Resume");
   const [applied, setApplied] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
   const [profile, setProfile] = useState({
     name: "Ananya Sharma",
     role: "Frontend Software Engineer",
     company: "Kestrel Analytics",
-    experience: "Built reusable UI components and fixed frontend bugs for the analytics app.",
-    skills: "TypeScript, React, Tailwind CSS, PostgreSQL, Node.js, Figma",
+    experience: ORIGINAL_DEMO_BULLET,
+    skills: "React, TypeScript, Tailwind CSS, GraphQL, Playwright",
   });
+  const csvCell = (value: string) => `"${value.replaceAll('"', '""')}"`;
   const csv = [
-    "section,role,organization,highlight",
-    `experience,${profile.role},${profile.company},"${profile.experience.replaceAll('"', '""')}"`,
-    `skills,Core,,"${profile.skills.replaceAll('"', '""')}"`,
+    "type,org,role,period",
+    `header,${csvCell(profile.name)},${csvCell(profile.role)},2026`,
+    `exp,${csvCell(profile.company)},Frontend Engineer,2024-Present`,
+    "proj,CampusPulse,Fullstack Lead,2025",
+    `skills,Core Stack,${csvCell(profile.skills)},2026`,
   ].join("\n");
+  const atsScore = applied ? 94 : 74;
+  const updateProfile = (key: keyof typeof profile, value: string) => {
+    setProfile((current) => ({ ...current, [key]: value }));
+    if (key === "experience") setApplied(false);
+  };
+  const toggleRewrite = () => {
+    const nextApplied = !applied;
+    updateProfile("experience", nextApplied ? SUGGESTED_DEMO_BULLET : ORIGINAL_DEMO_BULLET);
+    setApplied(nextApplied);
+    setView("Master Resume");
+  };
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    let frame = 0;
+    const updateParallax = () => {
+      frame = 0;
+      const bounds = stage.getBoundingClientRect();
+      const progress = Math.min(
+        1,
+        Math.max(0, (window.innerHeight - bounds.top) / (window.innerHeight + bounds.height)),
+      );
+      stage.style.setProperty("--vizify-orbit-up", `${(16 - 40 * progress).toFixed(1)}px`);
+      stage.style.setProperty("--vizify-orbit-down", `${(-14 + 36 * progress).toFixed(1)}px`);
+    };
+    const scheduleParallaxUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateParallax);
+    };
+
+    scheduleParallaxUpdate();
+    window.addEventListener("scroll", scheduleParallaxUpdate, { passive: true });
+    window.addEventListener("resize", scheduleParallaxUpdate);
+    return () => {
+      window.removeEventListener("scroll", scheduleParallaxUpdate);
+      window.removeEventListener("resize", scheduleParallaxUpdate);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+  const orbitActions = [
+    {
+      label: "CSV",
+      accessibleName: "Switch centerpiece to CSV Data view",
+      icon: "csv",
+      position: "left-0 top-[12%]",
+      rotation: "rotate-[-6deg]",
+      hoverRotation: "hover:rotate-[-2deg]",
+      shape: "rounded-2xl",
+      appearance: "border-white/80 bg-white/95 text-[#14966d]",
+      drift: "up",
+      enterDelay: 240,
+      active: view === "CSV Source",
+      activeAppearance: "border-blue-500 ring-4 ring-blue-500/10",
+      onClick: () => setView("CSV Source"),
+    },
+    {
+      label: "",
+      accessibleName: "Show selected projects",
+      icon: "projects",
+      position: "left-[10px] top-[43%]",
+      rotation: "rotate-[7deg]",
+      hoverRotation: "hover:rotate-[4deg]",
+      shape: "rounded-full",
+      appearance: "border-[#111827] bg-[#111827] text-white",
+      drift: "down",
+      enterDelay: 300,
+      active: view === "Master Resume",
+      activeAppearance: "",
+      onClick: () => setView("Master Resume"),
+    },
+    {
+      label: "JD",
+      accessibleName: "Switch centerpiece to ATS Match view",
+      icon: "jd",
+      position: "left-0 top-[74%]",
+      rotation: "rotate-[-9deg]",
+      hoverRotation: "hover:rotate-[-4deg]",
+      shape: "rounded-2xl",
+      appearance: "border-[#2563eb] bg-[#2563eb] text-white",
+      drift: "up",
+      enterDelay: 360,
+      active: view === "ATS Match",
+      activeAppearance: "ring-4 ring-blue-500/25",
+      onClick: () => setView("ATS Match"),
+    },
+    {
+      label: "AI",
+      accessibleName: "Toggle AI bullet rewrite",
+      icon: "ai",
+      position: "right-0 top-[12%]",
+      rotation: "rotate-[6deg]",
+      hoverRotation: "hover:rotate-[3deg]",
+      shape: "rounded-2xl",
+      appearance: "border-white/80 bg-white/95 text-[#6941f5]",
+      drift: "down",
+      enterDelay: 260,
+      active: applied,
+      activeAppearance: "border-indigo-500 ring-4 ring-indigo-500/15",
+      onClick: toggleRewrite,
+    },
+    {
+      label: `${atsScore}%`,
+      accessibleName: "View ATS structural match score",
+      icon: "ats",
+      position: "right-[10px] top-[43%]",
+      rotation: "rotate-[-7deg]",
+      hoverRotation: "hover:rotate-[-3deg]",
+      shape: "rounded-2xl",
+      appearance: "border-[#079267] bg-[#079267] text-white",
+      drift: "up",
+      enterDelay: 320,
+      active: false,
+      activeAppearance: "",
+      onClick: () => setView("ATS Match"),
+    },
+  ] as const;
 
   return (
-    <div className="mx-auto mt-[34px] max-w-[1180px] overflow-hidden rounded-[18px] border border-[#dde4ef] bg-white text-left shadow-[0_24px_70px_rgba(31,40,55,0.11)]">
-      <div className="flex h-[48px] items-center justify-between border-b border-[#e7ebf2] px-[18px]">
-        <span className="text-[11px] font-semibold text-[#697386]">
-          vizify.dev / workspace / ananya_swe.csv
+    <div
+      ref={stageRef}
+      className="vizify-hero-stage relative mx-auto mt-[52px] w-full max-w-[900px] pb-[70px]"
+    >
+      <div
+        aria-label="Career workspace shortcuts"
+        className="pointer-events-none absolute inset-x-0 top-[18px] z-20 hidden h-[calc(100%-70px)] md:block"
+      >
+        {orbitActions.map((action) => (
+          <button
+            key={action.label}
+            type="button"
+            aria-label={action.accessibleName}
+            aria-pressed={action.active}
+            onClick={action.onClick}
+            style={{ animationDelay: `${action.enterDelay}ms` }}
+            className={`vizify-orbit-tile vizify-orbit-enter vizify-orbit-${action.drift} pointer-events-auto absolute ${action.position} ${action.rotation} ${action.hoverRotation} ${action.shape} ${action.appearance} ${action.active ? action.activeAppearance : ""} grid size-[66px] -translate-y-1/2 place-items-center border shadow-[0_12px_30px_rgba(31,40,55,0.12)] backdrop-blur-md transition duration-300 hover:scale-110 hover:shadow-[0_18px_38px_rgba(31,40,55,0.18)]`}
+          >
+            <span className="flex flex-col items-center gap-[2px] leading-none">
+              <WorkspaceShortcutIcon name={action.icon} />
+              {action.label && (
+                <span className="text-[8px] font-bold tracking-[0.04em] opacity-80">
+                  {action.label}
+                </span>
+              )}
+            </span>
+          </button>
+        ))}
+        <Link
+          href="/editor"
+          aria-label="Open PDF export"
+          style={{ animationDelay: "380ms" }}
+          className="vizify-orbit-tile vizify-orbit-enter vizify-orbit-down pointer-events-auto absolute right-0 top-[74%] grid size-[66px] -translate-y-1/2 rotate-[5deg] hover:rotate-[8deg] place-items-center rounded-2xl border border-white/80 bg-white/95 text-[#606b79] shadow-[0_12px_30px_rgba(31,40,55,0.12)] backdrop-blur-md transition duration-300 hover:scale-110 hover:shadow-[0_18px_38px_rgba(31,40,55,0.18)]"
+        >
+          <span className="flex flex-col items-center gap-[2px] leading-none">
+            <WorkspaceShortcutIcon name="pdf" />
+            <span className="text-[8px] font-bold tracking-[0.04em] text-[#697386]">Export</span>
+          </span>
+        </Link>
+      </div>
+
+      <div
+        className="vizify-workspace relative mx-auto mt-0 w-full max-w-[700px] overflow-hidden rounded-[26px] border border-[#dde4ef] bg-white text-left shadow-[0_38px_96px_-32px_rgba(9,9,11,0.22)] ring-1 ring-black/[0.04]"
+        onPointerMove={(event) => {
+          const bounds = event.currentTarget.getBoundingClientRect();
+          if (!bounds.width || !bounds.height) return;
+          const x = (event.clientX - bounds.left) / bounds.width;
+          const y = (event.clientY - bounds.top) / bounds.height;
+          event.currentTarget.style.setProperty("--tilt-x", `${((0.5 - y) * 2.4).toFixed(2)}deg`);
+          event.currentTarget.style.setProperty("--tilt-y", `${((x - 0.5) * 2.4).toFixed(2)}deg`);
+        }}
+        onPointerLeave={(event) => {
+          event.currentTarget.style.setProperty("--tilt-x", "0deg");
+          event.currentTarget.style.setProperty("--tilt-y", "0deg");
+        }}
+      >
+        <div
+          className="relative flex min-h-[48px] flex-wrap items-center justify-between gap-2 border-b border-[#e7ebf2] px-[18px] py-[7px]"
+          style={{
+            background: `linear-gradient(105deg, ${accent}12 0%, #fafafa 52%, #fff 100%)`,
+          }}
+        >
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-[2px]"
+            style={{ backgroundColor: accent }}
+          />
+          <span className="text-[11px] font-semibold text-[#697386]">
+            <span className="mr-2" style={{ color: accent }}>
+              ▧
+            </span>
+            <span className="text-[#273244]">ananya_swe.csv</span>
+            <span className="mx-2 text-[#a1a1aa]">·</span>
+            <span className="font-mono">US Letter</span>
+          </span>
+          <div className="flex items-center gap-[8px]">
+            <div
+              role="group"
+              aria-label="Resume accent theme"
+              className="flex items-center gap-[6px]"
+            >
+              {DEMO_ACCENTS.map(([name, color]) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-label={`${name} theme`}
+                  aria-pressed={accent === color}
+                  onClick={() => setAccent(color)}
+                  className={`size-[17px] rounded-full border-[3px] transition-transform hover:scale-110 ${accent === color ? "border-[#111827]" : "border-white"}`}
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </div>
+            <Link
+              href="/editor"
+              aria-label="Open Studio Workspace for PDF export"
+              className="rounded-[7px] bg-[#111827] px-[11px] py-[7px] text-[10px] font-semibold text-white"
+            >
+              Full Editor ↗
+            </Link>
+          </div>
+        </div>
+
+        <div className="vizify-workspace-grid">
+          <div className="vizify-preview-column min-w-0 p-[24px] sm:px-[36px] sm:pb-[86px] sm:pt-[36px]">
+            <div className="mb-[18px] flex items-center gap-[12px] pt-[12px]">
+              <span
+                className="grid size-[34px] shrink-0 place-items-center rounded-[10px] text-[14px] font-bold text-white"
+                style={{ backgroundColor: accent }}
+              >
+                {profile.name.trim().charAt(0).toUpperCase() || "A"}
+              </span>
+              <div className="min-w-0">
+                <input
+                  aria-label="Candidate name"
+                  value={profile.name}
+                  onChange={(event) => updateProfile("name", event.target.value)}
+                  className="w-full min-w-0 border-0 bg-transparent text-[27px] font-bold leading-[1.05] tracking-[-0.04em] outline-none focus:ring-1 focus:ring-[#b8c7fb] sm:text-[30px]"
+                />
+                <input
+                  aria-label="Target role"
+                  value={profile.role}
+                  onChange={(event) => updateProfile("role", event.target.value)}
+                  className="mt-[4px] w-full min-w-0 border-0 bg-transparent text-[12px] font-medium text-[#697386] outline-none focus:ring-1 focus:ring-[#b8c7fb] sm:text-[13px]"
+                />
+              </div>
+            </div>
+            <div
+              role="tablist"
+              aria-label="Hero workspace view"
+              className="mb-[12px] flex flex-wrap items-center gap-[5px] border-b border-[#e7ebf2]"
+            >
+              {(["Master Resume", "CSV Source", "ATS Match"] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === item}
+                  onClick={() => setView(item)}
+                  className={`flex items-center gap-[5px] rounded-[8px] px-[10px] py-[9px] text-[10px] font-semibold transition-colors ${view === item ? "bg-[#f1f2f4] text-[#202733]" : "text-[#7b8493] hover:bg-[#f8fafc] hover:text-[#202733]"}`}
+                >
+                  <span aria-hidden="true">
+                    {item === "Master Resume" ? "▧" : item === "CSV Source" ? "▤" : "♢"}
+                  </span>
+                  {item}
+                </button>
+              ))}
+              <span className="ml-auto hidden text-[9px] text-[#a1a1aa] sm:inline">
+                {view === "CSV Source"
+                  ? "4 structured records"
+                  : view === "ATS Match"
+                    ? `Match ${atsScore}% · Truth Locked`
+                    : "Click title or prompt to edit"}
+              </span>
+            </div>
+            {view === "CSV Source" && (
+              <div className="vizify-tab-panel space-y-[10px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[10px] text-[#697386]">
+                    Live two-way structured rows synced with your resume above.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(csv);
+                        setCopyStatus("CSV copied");
+                      } catch {
+                        setCopyStatus(
+                          "Could not copy CSV. Check clipboard permissions and try again.",
+                        );
+                      }
+                    }}
+                    className="rounded-[7px] border border-[#dde4ef] px-[10px] py-[6px] text-[10px] font-semibold"
+                  >
+                    {copyStatus === "CSV copied" ? "Copied!" : "Copy CSV"}
+                  </button>
+                </div>
+                <div className="overflow-hidden rounded-[8px] border border-[#e1e5eb] bg-white text-left">
+                  <div className="grid grid-cols-[48px_1.15fr_1.35fr_0.7fr] border-b border-[#e8ebf0] bg-[#f7f8fa] px-[10px] py-[8px] text-[9px] font-mono font-semibold text-[#697386]">
+                    <span>type</span>
+                    <span>org</span>
+                    <span>role</span>
+                    <span>period</span>
+                  </div>
+                  <div className="grid grid-cols-[48px_1.15fr_1.35fr_0.7fr] items-center border-b border-[#edf0f4] px-[10px] py-[9px] text-[9px] font-mono">
+                    <span className="text-[#2563eb]">header</span>
+                    <input
+                      aria-label="Edit CSV name"
+                      value={profile.name}
+                      onChange={(event) => updateProfile("name", event.target.value)}
+                      className="min-w-0 bg-transparent outline-none focus:ring-1 focus:ring-[#b8c7fb]"
+                    />
+                    <input
+                      aria-label="Edit CSV role"
+                      value={profile.role}
+                      onChange={(event) => updateProfile("role", event.target.value)}
+                      className="min-w-0 bg-transparent outline-none focus:ring-1 focus:ring-[#b8c7fb]"
+                    />
+                    <span>2026</span>
+                  </div>
+                  <div className="grid grid-cols-[48px_1.15fr_1.35fr_0.7fr] items-center border-b border-[#edf0f4] px-[10px] py-[9px] text-[9px] font-mono">
+                    <span className="text-[#2563eb]">exp</span>
+                    <input
+                      aria-label="Edit CSV company"
+                      value={profile.company}
+                      onChange={(event) => updateProfile("company", event.target.value)}
+                      className="min-w-0 bg-transparent outline-none focus:ring-1 focus:ring-[#b8c7fb]"
+                    />
+                    <span>Frontend Engineer</span>
+                    <span>2024–Pres</span>
+                  </div>
+                  <div className="grid grid-cols-[48px_1.15fr_1.35fr_0.7fr] border-b border-[#edf0f4] bg-[#f8fafc] px-[10px] py-[9px] text-[9px] font-mono">
+                    <span className="text-[#2563eb]">proj</span>
+                    <span>CampusPulse</span>
+                    <span>Fullstack Lead</span>
+                    <span>2025</span>
+                  </div>
+                  <div className="grid grid-cols-[48px_1.15fr_1.35fr_0.7fr] px-[10px] py-[9px] text-[9px] font-mono">
+                    <span className="text-[#2563eb]">skills</span>
+                    <span>Core Stack</span>
+                    <span>{profile.skills.replaceAll(", ", " · ")}</span>
+                    <span>2026</span>
+                  </div>
+                </div>
+                {copyStatus && copyStatus !== "CSV copied" && (
+                  <p role="alert" className="text-[10px] text-red-700">
+                    {copyStatus}
+                  </p>
+                )}
+              </div>
+            )}
+            {view === "ATS Match" && (
+              <div className="vizify-tab-panel space-y-[14px] rounded-[10px] border border-[#e5e7eb] bg-white p-[14px]">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[9px] font-semibold text-[#697386]">ATS STRUCTURAL MATCH</p>
+                    <p className="mt-[4px] text-[12px] font-bold">
+                      Senior Frontend Engineer · Structural Alignment
+                    </p>
+                    <p className="text-[10px] text-[#697386]">
+                      Single-column ATS parse verified · zero tables or text-box traps
+                    </p>
+                  </div>
+                  <strong
+                    className="text-[26px] font-bold"
+                    style={{ color: applied ? "#059669" : accent }}
+                  >
+                    {atsScore}%
+                  </strong>
+                </div>
+                <div className="mt-[10px] h-[6px] overflow-hidden rounded-full bg-[#eef0f4]">
+                  <div
+                    className="h-full rounded-full transition-[width,background-color] duration-500"
+                    style={{
+                      width: `${atsScore}%`,
+                      backgroundColor: applied ? "#059669" : accent,
+                    }}
+                  />
+                </div>
+                <div className="divide-y divide-[#edf0f4] text-[10px]">
+                  <div className="flex items-center justify-between py-[8px]">
+                    <span>React &amp; TypeScript Architecture</span>
+                    <span className="font-mono text-[#158764]">Matched</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-[8px]">
+                    <span>Quantified Performance Impact</span>
+                    <span
+                      className={`font-mono text-right ${applied ? "text-[#158764]" : "text-[#9a7b32]"}`}
+                    >
+                      {applied ? "Verified (34% latency drop)" : "Suggested via AI Prompt"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-[8px]">
+                    <span>Portable CSV Backup Ready</span>
+                    <span className="font-mono text-[#158764]">Synced</span>
+                  </div>
+                </div>
+              </div>
+            )}
+            {view === "Master Resume" && (
+              <div className="vizify-preview-stage vizify-tab-panel">
+                <article
+                  className="vizify-resume-sheet mx-auto w-full max-w-[640px] bg-[#fff] px-0 py-[12px]"
+                  style={{ "--resume-accent": accent } as React.CSSProperties}
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-[10px] gap-y-[4px]">
+                    <p className="text-[14px] font-bold text-[#202733]">
+                      {profile.company}{" "}
+                      <span className="ml-[4px] font-medium text-[#697386]">Frontend Engineer</span>
+                    </p>
+                    <span className="shrink-0 text-[10px] font-medium text-[#697386]">
+                      2024 – Present
+                    </span>
+                  </div>
+                  <textarea
+                    aria-label="Primary experience bullet"
+                    rows={2}
+                    value={profile.experience}
+                    onChange={(event) => updateProfile("experience", event.target.value)}
+                    className="mt-[12px] w-full resize-none rounded-[9px] border border-[#e5e7eb] bg-[#fafafa] px-[13px] py-[12px] text-[11px] leading-[1.55] text-[#4c5668] outline-none focus:border-[#94aaf7] sm:text-[12px]"
+                  />
+                  <div className="mt-[18px] flex flex-wrap items-baseline justify-between gap-x-[10px] gap-y-[4px] border-t border-[#edf0f4] pt-[14px]">
+                    <p className="min-w-0 text-[12px] font-bold text-[#202733]">
+                      CampusPulse{" "}
+                      <span className="font-medium text-[#697386]">
+                        Fullstack Event Platform · 1,200+ weekly active students
+                      </span>
+                    </p>
+                    <span className="shrink-0 text-[10px] font-medium text-[#697386]">2025</span>
+                  </div>
+                  <div className="mt-[17px] flex flex-wrap items-baseline justify-between gap-[8px] border-t border-[#edf0f4] pt-[14px]">
+                    <p className="text-[11px] font-semibold text-[#697386]">Core Skills</p>
+                    <p className="min-w-0 text-[11px] text-[#4c5668]">
+                      {profile.skills.replaceAll(", ", " · ")}
+                    </p>
+                  </div>
+                </article>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+      <div
+        role="group"
+        aria-label="AI rewrite prompt"
+        className="absolute bottom-[42px] left-1/2 z-30 flex w-[min(560px,calc(100%-24px))] -translate-x-1/2 items-center gap-[11px] rounded-[13px] border border-[#e5e7ee] bg-white/95 p-[14px] shadow-[0_12px_34px_rgba(31,40,55,0.16)] backdrop-blur-md"
+      >
+        <span className="grid size-[31px] shrink-0 place-items-center rounded-full bg-[#111827] text-[11px] font-bold text-white">
+          V
         </span>
-        <div className="flex gap-[6px]">
-          {(["Form", "CSV"] as const).map((item) => (
+        <p className="min-w-0 flex-1 text-[10px] leading-[1.45] text-[#4c5668] sm:text-[11px]">
+          {applied
+            ? `Tightened ${profile.company} bullet with verified metrics — no new claims invented.`
+            : `Tighten my ${profile.company} bullet for a Senior Frontend role using my resume facts.`}
+        </p>
+        <button
+          type="button"
+          onClick={toggleRewrite}
+          aria-label={applied ? "Revert Rewrite" : "Apply Rewrite"}
+          className="shrink-0 rounded-[8px] bg-[#111827] px-[12px] py-[9px] text-[10px] font-semibold text-white transition-colors hover:bg-[#303744]"
+        >
+          {applied ? "Revert" : "Apply Rewrite"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ExperienceCardIcon({ title }: { title: string }) {
+  const iconPath =
+    title === "Create"
+      ? "M6 3.5h8l4 4V20H6zM14 3.5V8h4M9 12h6M9 15h6"
+      : title === "Manage"
+        ? "M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10M8 5l8 4"
+        : title === "Improve"
+          ? "M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8m-7.2 7.2-2.8 2.8"
+          : "M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5";
+  const color =
+    title === "Create"
+      ? "bg-[#f3f4f6] text-[#333]"
+      : title === "Manage"
+        ? "bg-[#2563eb] text-white"
+        : title === "Improve"
+          ? "bg-[#f3f0ff] text-[#5843d8]"
+          : "bg-[#f3f4f6] text-[#555]";
+
+  return (
+    <span className={`grid size-[34px] shrink-0 place-items-center rounded-[9px] ${color}`}>
+      <svg
+        viewBox="0 0 24 24"
+        className="size-[18px]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d={iconPath} />
+      </svg>
+    </span>
+  );
+}
+
+function CreateCardDemo() {
+  const [layout, setLayout] = useState<"Single Column" | "Editorial Split">("Single Column");
+  const [accent, setAccent] = useState("#2563eb");
+  const accents = [
+    ["Blue", "#2563eb"],
+    ["Indigo", "#4f46e5"],
+    ["Emerald", "#059669"],
+  ] as const;
+
+  return (
+    <div className="mt-[24px] rounded-[15px] border border-[#e5e5e5] bg-[#f7f7f7] p-[16px]">
+      <div className="flex flex-wrap items-center justify-between gap-[12px]">
+        <div className="flex rounded-[8px] border border-[#e4e4e7] bg-white p-[3px]">
+          {(["Single Column", "Editorial Split"] as const).map((item) => (
             <button
               key={item}
               type="button"
-              onClick={() => setTab(item)}
-              className={`rounded-[7px] px-[10px] py-[6px] text-[12px] font-semibold ${tab === item ? "bg-[#eef3ff] text-[#3155c8]" : "text-[#697386]"}`}
+              aria-pressed={layout === item}
+              onClick={() => setLayout(item)}
+              className={`rounded-[6px] px-[10px] py-[6px] text-[10px] font-semibold ${layout === item ? "bg-[#18181b] text-white" : "text-[#52525b] hover:bg-[#f4f4f5]"}`}
             >
               {item}
             </button>
           ))}
         </div>
+        <div
+          className="flex items-center gap-[5px] rounded-full border border-[#e5e5e5] bg-white p-[4px]"
+          aria-label="Preview accent color"
+        >
+          {accents.map(([label, color]) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={`Preview accent color ${color}`}
+              aria-pressed={accent === color}
+              onClick={() => setAccent(color)}
+              className={`size-[17px] rounded-full border-[2px] ${accent === color ? "border-[#18181b]" : "border-white"}`}
+              style={{ backgroundColor: color }}
+            />
+          ))}
+        </div>
+        <Link href="/editor" className="text-[11px] font-semibold text-[#2563eb]">
+          Open Builder ↗
+        </Link>
       </div>
-
-      <div className="grid lg:grid-cols-[0.72fr_1.28fr]">
-        <div className="border-b border-[#e7ebf2] p-[18px] lg:border-b-0 lg:border-r">
-          <div className="mb-[14px] flex items-center justify-between">
+      <article
+        className={`mt-[16px] min-h-[236px] border border-[#e5e5e5] bg-white p-[16px] shadow-[0_2px_8px_rgba(0,0,0,0.04)] ${layout === "Editorial Split" ? "grid grid-cols-[1.4fr_0.8fr] gap-x-[18px]" : ""}`}
+        style={{ "--card-accent": accent } as React.CSSProperties}
+      >
+        <div className={layout === "Editorial Split" ? "col-span-2" : ""}>
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-[14px] font-bold">Career Profile Editor</p>
-              <p className="mt-[2px] text-[11px] text-[#697386]">Live sync</p>
+              <h4 className="text-[14px] font-bold">Ananya Sharma</h4>
+              <p className="mt-[4px] text-[10px] font-medium" style={{ color: accent }}>
+                Software Engineer · Frontend &amp; Systems
+              </p>
             </div>
-            <span className="size-[8px] rounded-full bg-[#2bc59d]" />
+            <span className="text-[8px] text-[#a1a1aa]">A4 Sheet</span>
           </div>
-          {tab === "Form" ? (
-            <div className="grid gap-[10px]">
-              {[
-                ["Full Name", "name"],
-                ["Target Role", "role"],
-                ["Company", "company"],
-                ["Experience Bullet", "experience"],
-                ["Skills (comma-separated)", "skills"],
-              ].map(([label, value]) => (
-                <label
-                  key={label}
-                  className="grid gap-[5px] text-[11px] font-semibold text-[#697386]"
-                >
-                  {label}
-                  <input
-                    value={profile[value as keyof typeof profile]}
-                    onChange={(event) =>
-                      setProfile((current) => ({ ...current, [value]: event.target.value }))
-                    }
-                    className="h-[34px] rounded-[7px] border border-[#dde4ef] px-[9px] text-[12px] font-medium text-[#273244] outline-none"
-                  />
-                </label>
-              ))}
-            </div>
-          ) : (
-            <pre className="min-h-[260px] overflow-hidden rounded-[8px] bg-[#18181b] p-[12px] text-[11px] leading-5 text-[#e4e4e7]">
-              {csv}
-            </pre>
-          )}
-          <div className="mt-[14px] flex justify-between">
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(csv);
-                  setCopyStatus("CSV copied");
-                } catch {
-                  setCopyStatus("Could not copy CSV. Check clipboard permissions and try again.");
-                }
-              }}
-              className="h-[38px] rounded-[8px] border border-[#dde4ef] px-[12px] text-[12px] font-semibold"
-            >
-              {copyStatus === "CSV copied" ? "Copied!" : "Copy CSV"}
-            </button>
-            <Link
-              href="/editor"
-              className="flex h-[38px] items-center rounded-[8px] bg-[#111827] px-[12px] text-[12px] font-semibold text-white"
-            >
-              Open full studio →
-            </Link>
-          </div>
-          {copyStatus && copyStatus !== "CSV copied" && (
-            <p role="alert" className="mt-[8px] text-[11px] text-red-700">
-              {copyStatus}
-            </p>
-          )}
+          <div className="mt-[10px] h-[2px]" style={{ backgroundColor: accent }} />
         </div>
-
-        <div className="p-[18px]">
-          <div className="mb-[12px] flex items-center justify-between">
-            <p className="text-[13px] font-bold">Live A4 Preview</p>
-            <div className="flex items-center gap-[7px] text-[11px] text-[#697386]">
-              Theme
-              {[
-                ["Linear Blue", "#2563eb"],
-                ["Studio Indigo", "#4f46e5"],
-                ["Forest Emerald", "#059669"],
-                ["Obsidian Slate", "#334155"],
-              ].map(([name, color]) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-label={`Apply ${name} accent`}
-                  onClick={() => setAccent(color)}
-                  className={`size-[18px] rounded-full border-[3px] ${accent === color ? "border-[#111827]" : "border-white"}`}
-                  style={{ backgroundColor: color }}
-                />
-              ))}
-            </div>
-          </div>
-          <div className="mx-auto max-w-[680px] bg-[#fbfcff] px-[24px] py-[22px] shadow-[0_8px_28px_rgba(31,40,55,0.09)]">
-            <h3 className="text-[27px] font-bold">{profile.name}</h3>
-            <p className="mt-[4px] font-semibold" style={{ color: accent }}>
-              {profile.role}
-            </p>
-            <p className="mt-[5px] text-[10px] text-[#697386]">
-              Bengaluru, IN · ananya@vizify.dev · github.com/ananya-dev
-            </p>
-            <div className="mt-[14px] h-px" style={{ backgroundColor: accent }} />
-            <p
-              className="mt-[14px] text-[10px] font-bold tracking-[0.12em]"
-              style={{ color: accent }}
-            >
-              EXPERIENCE
-            </p>
-            <div className="mt-[8px] flex justify-between text-[12px] font-bold">
-              <span>Software Engineer — Design Systems</span>
-              <span className="text-[10px] font-medium text-[#697386]">2024 – Present</span>
-            </div>
-            <p className="mt-[3px] text-[10px] text-[#697386]">Kestrel Analytics · Bengaluru</p>
-            <ul className="mt-[8px] list-disc space-y-[5px] pl-[16px] text-[10px] leading-4">
-              <li>{profile.experience}</li>
-              <li>
-                Migrated client-side CSV exports to streaming workers, keeping table views
-                responsive across 50k+ row datasets.
-              </li>
-            </ul>
-            <p
-              className="mt-[14px] text-[10px] font-bold tracking-[0.12em]"
-              style={{ color: accent }}
-            >
-              SELECTED PROJECT
-            </p>
-            <p className="mt-[7px] text-[11px] font-bold">
-              CampusPulse Event Portal{" "}
-              <span className="font-medium text-[#697386]">React · PostgreSQL · TypeScript</span>
-            </p>
-            <p className="mt-[4px] text-[10px]">
-              Built a unified event registration portal used by 14 student clubs with instant
-              check-in QR passes.
-            </p>
-          </div>
-
-          <div className="mt-[12px] rounded-[10px] border border-[#e1e5ef] bg-[#f8f9fc] p-[12px]">
-            <div className="flex items-center justify-between">
-              <p className="text-[12px] font-bold">AI Tailor Chat</p>
-              <Status tone="blue">In Development</Status>
-            </div>
-            <p className="mt-[8px] text-[11px] text-[#697386]">
-              “Suggested clarity upgrade for Kestrel Analytics bullet:”
-            </p>
-            <div className="mt-[8px] grid gap-[8px] md:grid-cols-2">
-              <div className="rounded-[7px] border border-[#e3e6ec] bg-white p-[8px]">
-                <p className="text-[9px] font-bold text-[#697386]">Before</p>
-                <p className="mt-[4px] text-[10px]">{profile.experience}</p>
-              </div>
-              <div className="rounded-[7px] border border-[#cfe5da] bg-[#f4fbf8] p-[8px]">
-                <p className="text-[9px] font-bold text-[#19865f]">After · Concrete Impact</p>
-                <p className="mt-[4px] text-[10px]">
-                  Architected a 34-component React + TypeScript UI library adopted across 4 product
-                  squads, cutting duplicate CSS and front-end defects.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setProfile((current) => ({
-                  ...current,
-                  experience:
-                    "Architected a 34-component React + TypeScript UI library adopted across 4 product squads, cutting duplicate CSS and front-end defects.",
-                }));
-                setApplied(true);
-              }}
-              className="mt-[8px] h-[34px] rounded-[7px] border border-[#dde4ef] px-[10px] text-[11px] font-semibold"
-            >
-              {applied ? "Suggestion applied" : "Apply suggestion"}
-            </button>
-          </div>
+        <div className={layout === "Editorial Split" ? "mt-[10px]" : "mt-[12px]"}>
+          <p className="text-[9px] font-bold tracking-[0.12em]" style={{ color: accent }}>
+            EXPERIENCE
+          </p>
+          <p className="mt-[6px] text-[10px] font-semibold">
+            Kestrel Analytics · Software Engineer
+          </p>
+          <p className="mt-[4px] text-[9px] leading-[1.5] text-[#52525b]">
+            Architected a 34-component React + TypeScript UI system shared across four analytics
+            teams.
+          </p>
         </div>
+        <div
+          className={
+            layout === "Editorial Split"
+              ? "mt-[10px] border-l border-[#e5e5e5] pl-[14px]"
+              : "mt-[12px] border-t border-[#ececec] pt-[10px]"
+          }
+        >
+          <p className="text-[9px] font-bold tracking-[0.12em]" style={{ color: accent }}>
+            CORE SKILLS
+          </p>
+          <p className="mt-[6px] text-[9px] leading-[1.6] text-[#52525b]">
+            TypeScript · React · PostgreSQL · Tailwind · Node.js
+          </p>
+        </div>
+      </article>
+    </div>
+  );
+}
+
+function ManageCardDemo() {
+  const [activeFile, setActiveFile] = useState<"swe" | "analyst">("swe");
+  const rows =
+    activeFile === "swe"
+      ? [
+          ["experience", "Kestrel", "Frontend Eng"],
+          ["project", "CampusPulse", "React + SQL"],
+          ["skills", "Core", "TS, React, Go"],
+        ]
+      : [
+          ["experience", "Harbor", "Product Analyst"],
+          ["project", "Northstar", "SQL + Python"],
+          ["skills", "Core", "SQL, dbt, BI"],
+        ];
+
+  return (
+    <div className="mt-[24px] rounded-[15px] border border-[#e5e5e5] bg-[#f7f7f7] p-[16px]">
+      <div className="flex flex-wrap items-center justify-between gap-[8px]">
+        <div className="flex rounded-[8px] border border-[#e4e4e7] bg-white p-[3px]">
+          {(["swe", "analyst"] as const).map((file) => (
+            <button
+              key={file}
+              type="button"
+              aria-pressed={activeFile === file}
+              onClick={() => setActiveFile(file)}
+              className={`rounded-[6px] px-[10px] py-[6px] text-[10px] font-semibold ${activeFile === file ? "bg-[#2563eb] text-white" : "text-[#52525b] hover:bg-[#f4f4f5]"}`}
+            >
+              {file}.csv
+            </button>
+          ))}
+        </div>
+        <span className="font-mono text-[9px] text-[#71717a]">
+          {activeFile === "swe" ? "career_swe_2026.csv" : "career_analyst_2026.csv"}
+        </span>
+      </div>
+      <div className="mt-[12px] overflow-hidden rounded-[8px] border border-[#e5e5e5] bg-white">
+        <table className="w-full border-collapse text-left font-mono text-[9px]">
+          <thead className="bg-[#fafafa] text-[#71717a]">
+            <tr>
+              <th className="px-[9px] py-[8px] font-medium">type</th>
+              <th className="px-[9px] py-[8px] font-medium">org</th>
+              <th className="px-[9px] py-[8px] font-medium">focus</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([type, organization, focus]) => (
+              <tr key={type} className="border-t border-[#f0f0f0] odd:bg-white even:bg-[#f8fafc]">
+                <td className="px-[9px] py-[9px] text-[#2563eb]">{type}</td>
+                <td className="px-[9px] py-[9px] text-[#27272a]">{organization}</td>
+                <td className="px-[9px] py-[9px] text-[#52525b]">{focus}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-[12px] flex items-center justify-between gap-[8px] text-[10px]">
+        <span className="font-medium text-[#2563eb]">▱ Export anytime</span>
+        <Link href="/editor" className="font-semibold text-[#2563eb]">
+          Try CSV Mode →
+        </Link>
       </div>
     </div>
   );
@@ -902,6 +1451,7 @@ const footerTargets: Record<string, string> = {
 
 export default function LaunchPage() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [heroAccent, setHeroAccent] = useState("#2563eb");
   const [scrollProgress, setScrollProgress] = useState(0);
   const [activeCareerStage, setActiveCareerStage] = useState(0);
   const [activeCareerEntry, setActiveCareerEntry] = useState(0);
@@ -940,14 +1490,14 @@ export default function LaunchPage() {
 
   return (
     <div id="top" className="relative min-h-screen overflow-x-clip bg-paper text-ink">
-      <header className="sticky top-0 z-30 flex h-[64px] items-center justify-between border-b border-[#edf0f5] bg-white/80 px-[16px] font-[family-name:var(--font-plus-jakarta)] backdrop-blur-md sm:px-[40px]">
-        <Link href="/" aria-label="Vizify home" className="font-[family-name:var(--font-geist)]">
-          <Logo />
+      <header className="sticky top-0 z-30 flex h-[64px] items-center justify-between border-b border-[#edf0f5] bg-white/90 px-[16px] font-[family-name:var(--font-plus-jakarta)] backdrop-blur-md sm:px-[40px]">
+        <Link href="/" aria-label="Vizify home" className="relative z-10">
+          <LandingBrand />
         </Link>
 
         <nav
           aria-label="Primary"
-          className="hidden items-center gap-[14px] text-[12px] font-medium text-[#3d4656] md:flex"
+          className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-[28px] text-[13px] font-medium text-[#3d4656] md:flex"
         >
           <a href="#experience" className="hover:text-[#3155c8]">
             Explore
@@ -964,16 +1514,16 @@ export default function LaunchPage() {
           <a href="#faq" className="hover:text-[#3155c8]">
             FAQ
           </a>
-          <Link href="/sign-in" className="ml-[4px]">
-            Sign in
-          </Link>
+        </nav>
+        <div className="relative z-10 hidden items-center gap-[24px] text-[13px] font-medium text-[#3d4656] md:flex">
+          <Link href="/sign-in">Sign in</Link>
           <Link
             href="/editor"
             className="rounded-[8px] bg-[#18181b] px-[13px] py-[9px] font-semibold text-white"
           >
             Get Started
           </Link>
-        </nav>
+        </div>
 
         <button
           type="button"
@@ -1035,58 +1585,70 @@ export default function LaunchPage() {
 
       <main className="font-[family-name:var(--font-plus-jakarta)]">
         <section
-          className="relative overflow-hidden bg-[#fafafa] px-[16px] pb-[96px] pt-[80px] text-center font-[family-name:var(--font-plus-jakarta)] sm:px-[40px]"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 8% 23%, rgba(114,142,232,.28) 2px, transparent 3px), radial-gradient(circle at 94% 8%, rgba(114,142,232,.3) 2px, transparent 3px), radial-gradient(circle at 76% 37%, rgba(114,142,232,.24) 2px, transparent 3px), linear-gradient(32deg, transparent 20%, rgba(125,142,205,.08) 20.1%, transparent 20.35%), linear-gradient(144deg, transparent 43%, rgba(125,142,205,.07) 43.1%, transparent 43.3%), linear-gradient(118deg, transparent 71%, rgba(125,142,205,.08) 71.1%, transparent 71.3%)",
+          className="vizify-hero-grid relative overflow-hidden bg-[#fafafa] px-[16px] pb-[96px] pt-[80px] text-center font-[family-name:var(--font-plus-jakarta)] sm:px-[40px]"
+          style={{ "--hero-accent": `${heroAccent}14` } as React.CSSProperties}
+          onPointerMove={(event) => {
+            const bounds = event.currentTarget.getBoundingClientRect();
+            if (!bounds.width || !bounds.height) return;
+            event.currentTarget.style.setProperty(
+              "--hero-pointer-x",
+              `${Math.round(((event.clientX - bounds.left) / bounds.width) * 100)}%`,
+            );
+            event.currentTarget.style.setProperty(
+              "--hero-pointer-y",
+              `${Math.round(((event.clientY - bounds.top) / bounds.height) * 100)}%`,
+            );
+          }}
+          onPointerLeave={(event) => {
+            event.currentTarget.style.setProperty("--hero-pointer-x", "50%");
+            event.currentTarget.style.setProperty("--hero-pointer-y", "42%");
           }}
         >
-          <div className="absolute left-[2%] top-[58px] size-[7px] rounded-full bg-[#d9dbff]" />
-          <div className="absolute right-[8%] top-[92px] size-[7px] rounded-full bg-[#b9ebff]" />
-          <div className="absolute bottom-[110px] left-[6%] size-[7px] rounded-full bg-[#9fcbff]" />
-          <p className="text-[17px] font-semibold text-[#3f63ff] sm:text-[20px]">
+          <p className="text-[14px] font-semibold sm:text-[15px]" style={{ color: heroAccent }}>
             Build. Improve. Tailor. Get noticed.
           </p>
-          <h1 className="mx-auto mt-[24px] max-w-[820px] text-[36px] font-bold leading-[1.04] tracking-[-0.055em] text-[#101827] sm:text-[58px] lg:text-[64px]">
+          <h1 className="mx-auto mt-[18px] max-w-[720px] text-[36px] font-bold leading-[1.04] tracking-[-0.055em] text-[#101827] sm:text-[58px]">
             Your career deserves
             <br />
             more than a resume.
           </h1>
-          <p className="mx-auto mt-[28px] max-w-[920px] text-[17px] leading-[1.55] text-[#657087] sm:text-[20px]">
-            From creating your first resume to preparing it for your next opportunity,
-            <br className="hidden lg:block" /> Vizify brings resume creation, AI-powered
-            improvements, job-specific tailoring and smart career tools together in one workspace.
+          <p className="mx-auto mt-[22px] max-w-[520px] text-[17px] leading-[1.55] text-[#657087] sm:text-[18px]">
+            One structured career file that connects your projects, CSV data, honest AI rewrites,
+            and job-specific tailoring—ready to export cleanly whenever opportunity knocks.
           </p>
-          <div className="mt-[38px] flex flex-col items-center justify-center gap-[14px] sm:flex-row">
+          <div className="mt-[30px] flex flex-col items-center justify-center gap-[12px] sm:flex-row">
             <Link
               href="/editor"
-              className="flex h-[68px] w-full items-center justify-center gap-[18px] rounded-[10px] bg-[#111827] px-[28px] text-[18px] font-semibold text-white shadow-[0_12px_24px_rgba(17,24,39,0.12)] sm:w-auto sm:min-w-[300px]"
+              className="flex h-[48px] w-full items-center justify-center gap-[12px] rounded-[8px] bg-[#111827] px-[22px] text-[14px] font-semibold text-white shadow-[0_8px_18px_rgba(17,24,39,0.1)] sm:w-auto sm:min-w-[204px]"
             >
               Start Building Free <ArrowIcon />
             </Link>
             <Link
               href="#data-control"
-              className="flex h-[68px] w-full items-center justify-center rounded-[10px] border border-[#dfe4ec] bg-white px-[28px] text-[18px] font-semibold text-[#111827] shadow-[0_8px_18px_rgba(31,40,55,0.05)] sm:w-auto sm:min-w-[340px]"
+              className="flex h-[48px] w-full items-center justify-center rounded-[8px] border border-[#e4e4e7] bg-white px-[22px] text-[14px] font-semibold text-[#111827] sm:w-auto sm:min-w-[224px]"
             >
               See How CSV Sync Works
             </Link>
           </div>
-          <div className="mt-[40px] flex flex-wrap items-center justify-center gap-x-[30px] gap-y-[12px] text-[14px] text-[#657087] sm:text-[16px]">
+          <div className="mt-[24px] flex flex-wrap items-center justify-center gap-x-[20px] gap-y-[12px] text-[12px] text-[#657087] sm:text-[13px]">
             <p>
-              <span className="mr-[8px] inline-block size-[9px] rounded-full bg-[#25d5a4]" />
               Resume Builder &amp; CSV Sync:{" "}
               <strong className="ml-[5px] text-[#353d50]">Available Now</strong>
             </p>
+            <span aria-hidden="true" className="text-[#9ca3af]">
+              ·
+            </span>
             <p>
-              <span className="mr-[8px] inline-block size-[9px] rounded-full bg-[#5ba9ff]" />
               AI Tailor Chat: <strong className="ml-[5px] text-[#353d50]">In Development</strong>
             </p>
+            <span aria-hidden="true" className="text-[#9ca3af]">
+              ·
+            </span>
             <p>
-              <span className="mr-[8px] inline-block size-[9px] rounded-full bg-[#8e9aa8]" />
               ATS Observer: <strong className="ml-[5px] text-[#353d50]">Coming Soon</strong>
             </p>
           </div>
-          <WorkspaceDemo />
+          <WorkspaceDemo accent={heroAccent} setAccent={setHeroAccent} />
         </section>
 
         <section id="experience" className="bg-[#fafafa] px-[24px] py-[96px] sm:px-[40px]">
@@ -1130,14 +1692,57 @@ export default function LaunchPage() {
                 key={title}
                 className="rounded-[16px] border border-[#e1e6ef] bg-white p-[24px] shadow-[0_10px_30px_rgba(31,40,55,0.04)]"
               >
-                <div className="flex items-start justify-between">
-                  <h3 className="text-[24px] font-bold">{title}</h3>
-                  <Status tone={tone as "green" | "blue" | "gray"}>{status}</Status>
+                <div className="flex items-center justify-between gap-[12px]">
+                  <div className="flex items-center gap-[10px]">
+                    <ExperienceCardIcon title={title} />
+                    <h3 className="text-[18px] font-bold">{title}</h3>
+                  </div>
+                  <span
+                    className={`shrink-0 text-[10px] font-semibold ${
+                      tone === "green"
+                        ? "text-[#31826b]"
+                        : tone === "blue"
+                          ? "text-[#4f67b7]"
+                          : "text-[#71717a]"
+                    }`}
+                  >
+                    {status}
+                  </span>
                 </div>
                 <p className="mt-[14px] max-w-[520px] text-[15px] leading-6 text-[#697386]">
                   {copy}
                 </p>
                 <p className="mt-[12px] text-[12px] font-semibold text-[#4d5669]">{tags}</p>
+                {title === "Create" && <CreateCardDemo />}
+                {title === "Manage" && <ManageCardDemo />}
+                {title === "Improve" && (
+                  <div className="mt-[24px] rounded-[12px] bg-[#171719] p-[16px] text-[10px] leading-[1.6] text-white">
+                    <p className="text-[#ee5972] line-through">
+                      − Worked on backend API endpoints for checkout.
+                    </p>
+                    <p className="mt-[8px] text-[#91e4c2]">
+                      + Implemented idempotent Stripe webhook handlers in Node.js, eliminating
+                      duplicate order retries during peak traffic.
+                    </p>
+                  </div>
+                )}
+                {title === "Optimize" && (
+                  <ul className="mt-[24px] grid gap-[10px] rounded-[12px] border border-[#e5e5e5] bg-[#fafafa] p-[16px] text-[11px] text-[#52525b]">
+                    {[
+                      "Selectable single-column text",
+                      "Standard section headings",
+                      "Role keyword gap highlights",
+                      "JD requirement mapping",
+                    ].map((item) => (
+                      <li key={item} className="flex items-center gap-[8px]">
+                        <span className="text-[#71717a]" aria-hidden="true">
+                          ◎
+                        </span>
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </article>
             ))}
           </div>
@@ -1171,9 +1776,16 @@ export default function LaunchPage() {
 
         <section
           id="improve"
-          className="overflow-hidden bg-[#18181b] px-[24px] py-[112px] text-white sm:px-[40px]"
+          className="relative overflow-hidden bg-[#18181b] px-[24px] py-[112px] text-white sm:px-[40px]"
         >
-          <div className="mx-auto grid max-w-[1180px] gap-[48px] lg:grid-cols-[0.72fr_1.28fr]">
+          <Image
+            src="/images/ai-obsidian-prism.jpg"
+            alt=""
+            fill
+            sizes="100vw"
+            className="object-cover opacity-20"
+          />
+          <div className="relative z-10 mx-auto grid max-w-[1180px] gap-[48px] lg:grid-cols-[0.72fr_1.28fr]">
             <div>
               <div className="flex items-center gap-[10px]">
                 <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#839cff]">
@@ -1528,9 +2140,16 @@ export default function LaunchPage() {
 
         <section
           id="data-control"
-          className="bg-[#fafafa] px-[24px] py-[96px] text-[#101827] sm:px-[40px]"
+          className="relative overflow-hidden bg-[#fafafa] px-[24px] py-[96px] text-[#101827] sm:px-[40px]"
         >
-          <div className="mx-auto max-w-[1180px]">
+          <Image
+            src="/images/csv-glass-layers.jpg"
+            alt=""
+            fill
+            sizes="100vw"
+            className="object-cover opacity-[0.09]"
+          />
+          <div className="relative z-10 mx-auto max-w-[1180px]">
             <SectionHeading
               eyebrow="Write once, tailor everywhere"
               title="Your resume shouldn't be locked into one format."
@@ -1950,30 +2569,39 @@ export default function LaunchPage() {
               </article>
             ))}
           </div>
-          <div className="mx-auto mt-[56px] max-w-[1180px] rounded-[18px] bg-[#1b2438] px-[24px] py-[58px] text-center text-white sm:px-[56px]">
-            <p className="text-[13px] font-semibold text-[#91a7ff]">
-              Build. Improve. Tailor. Get noticed.
-            </p>
-            <h2 className="mx-auto mt-[12px] max-w-[760px] text-[36px] font-bold tracking-[-0.04em] sm:text-[48px]">
-              Start building a resume that grows with your career.
-            </h2>
-            <p className="mx-auto mt-[16px] max-w-[720px] text-[15px] leading-7 text-[#c1c8d8]">
-              Launch the Resume Builder right in your browser—edit visually with forms or explore
-              structured CSV control whenever you need it.
-            </p>
-            <div className="mt-[24px] flex flex-col justify-center gap-[10px] sm:flex-row">
-              <Link
-                href="/editor"
-                className="rounded-[9px] bg-white px-[18px] py-[14px] text-[14px] font-bold text-[#111827]"
-              >
-                Create Your Resume Free →
-              </Link>
-              <Link
-                href="#data-control"
-                className="rounded-[9px] border border-[#4c5872] px-[18px] py-[14px] text-[14px] font-bold"
-              >
-                Explore CSV Workspace
-              </Link>
+          <div className="relative mx-auto mt-[56px] max-w-[1180px] overflow-hidden rounded-[18px] bg-[#1b2438] px-[24px] py-[58px] text-center text-white sm:px-[56px]">
+            <Image
+              src="/images/cta-studio-horizon.jpg"
+              alt=""
+              fill
+              sizes="(max-width: 1180px) 100vw, 1180px"
+              className="object-cover opacity-30"
+            />
+            <div className="relative z-10">
+              <p className="text-[13px] font-semibold text-[#91a7ff]">
+                Build. Improve. Tailor. Get noticed.
+              </p>
+              <h2 className="mx-auto mt-[12px] max-w-[760px] text-[36px] font-bold tracking-[-0.04em] sm:text-[48px]">
+                Start building a resume that grows with your career.
+              </h2>
+              <p className="mx-auto mt-[16px] max-w-[720px] text-[15px] leading-7 text-[#c1c8d8]">
+                Launch the Resume Builder right in your browser—edit visually with forms or explore
+                structured CSV control whenever you need it.
+              </p>
+              <div className="mt-[24px] flex flex-col justify-center gap-[10px] sm:flex-row">
+                <Link
+                  href="/editor"
+                  className="rounded-[9px] bg-white px-[18px] py-[14px] text-[14px] font-bold text-[#111827]"
+                >
+                  Create Your Resume Free →
+                </Link>
+                <Link
+                  href="#data-control"
+                  className="rounded-[9px] border border-[#4c5872] px-[18px] py-[14px] text-[14px] font-bold"
+                >
+                  Explore CSV Workspace
+                </Link>
+              </div>
             </div>
           </div>
         </section>
@@ -1983,7 +2611,7 @@ export default function LaunchPage() {
         <div className="mx-auto grid max-w-[1180px] gap-[32px] md:grid-cols-[2fr_repeat(4,1fr)]">
           <div>
             <Link href="#top" className="inline-flex font-[family-name:var(--font-geist)]">
-              <Logo />
+              <LandingBrand />
             </Link>
             <p className="mt-[12px] max-w-[260px] text-[13px] leading-6 text-[#697386]">
               Career &amp; resume workspace built on structured, portable CSV data.
