@@ -2,13 +2,21 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
+import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuItems,
+} from "@headlessui/react";
 import liveDot from "@/assets/icons/live-dot.svg";
 import Button, { buttonClass } from "@/components/Button";
 import EditorPane from "@/components/EditorPane";
 import ExportMenu from "@/components/ExportMenu";
 import { download, printHtml } from "@/lib/export";
-import { SaveIcon, UploadIcon } from "@/components/Icons";
+import { ChevronDownIcon, SaveIcon, UploadIcon } from "@/components/Icons";
 import LegalFooter from "@/components/LegalFooter";
 import Logo from "@/components/Logo";
 import PhotoButton from "@/components/PhotoButton";
@@ -201,6 +209,7 @@ export default function Playground({
   const [nameDraft, setNameDraft] = useState("Untitled project");
   const [renaming, setRenaming] = useState(false);
   const [conflictOpen, setConflictOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [dataCollapsed, setDataCollapsed] = useState(false);
   const [cssCollapsed, setCssCollapsed] = useState(false);
   const [resumeMode, setResumeMode] = useState<ResumeEditorMode>(() => restoreResumeMode("draft"));
@@ -1290,7 +1299,7 @@ export default function Playground({
     return (
       <main className="grid min-h-screen place-items-center bg-sunken p-[24px]">
         <section className="w-full max-w-[440px] rounded-[16px] border border-line bg-surface p-[32px] text-center shadow-sm">
-          <h1 className="text-[24px] font-bold text-ink">Sign in to edit this resume</h1>
+          <h1 className="text-[24px] font-bold text-ink">Sign in to edit this project</h1>
           <Link
             href={`/sign-in?next=${encodeURIComponent(next)}`}
             className={`${buttonClass("primary")} mt-[24px]`}
@@ -1305,7 +1314,7 @@ export default function Playground({
     return (
       <main className="grid min-h-screen place-items-center bg-sunken p-[24px]">
         <section className="w-full max-w-[520px] rounded-[16px] border border-line bg-surface p-[32px] text-center shadow-sm">
-          <h1 className="text-[24px] font-bold text-ink">Could not open this resume</h1>
+          <h1 className="text-[24px] font-bold text-ink">Could not open this project</h1>
           <p role="alert" className="mt-[12px] text-[14px] text-red-700">
             {projectLoadError}
           </p>
@@ -1334,18 +1343,46 @@ export default function Playground({
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-sunken">
-      <header className="flex min-h-[56px] shrink-0 flex-wrap items-center gap-[8px] border-b border-line bg-surface px-[10px] py-[8px] sm:px-[16px] lg:h-[56px] lg:flex-nowrap lg:gap-[12px]">
-        <Logo />
-
-        {projectId && (
-          <>
+      <header className="flex min-h-[60px] shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-[#183a2d] px-4 py-2 text-white shadow-sm">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+          <Link
+            href="/"
+            aria-label="Vizify home"
+            className="shrink-0 rounded-md bg-white px-2 py-1"
+          >
+            <Logo />
+          </Link>
+          <span aria-hidden="true" className="text-white/45">
+            /
+          </span>
+          {projectId ? (
             <Link
               href="/dashboard"
               onClick={(event) => void leaveEditor(event)}
-              className="shrink-0 text-[12px] font-semibold text-accent-light hover:underline"
+              className="shrink-0 text-[13px] font-medium text-white/75 hover:text-white"
             >
-              Back to My Resumes
+              My resumes
             </Link>
+          ) : userId ? (
+            <button
+              type="button"
+              onClick={() => setProjectManagerOpen(true)}
+              className="shrink-0 text-[13px] font-medium text-white/75 hover:text-white"
+            >
+              My resumes
+            </button>
+          ) : (
+            <Link
+              href="/sign-in?next=%2Fdashboard"
+              className="shrink-0 text-[13px] font-medium text-white/75 hover:text-white"
+            >
+              My resumes
+            </Link>
+          )}
+          <span aria-hidden="true" className="text-white/45">
+            /
+          </span>
+          {projectId ? (
             <input
               aria-label="Resume title"
               value={nameDraft}
@@ -1360,112 +1397,160 @@ export default function Playground({
               }}
               disabled={!cloudReady || renaming}
               maxLength={100}
-              className="min-w-[120px] max-w-[220px] border-b border-transparent bg-transparent px-[4px] text-[14px] font-semibold text-ink outline-none focus:border-accent-light"
+              className="min-w-0 max-w-[220px] border-b border-transparent bg-transparent px-1 text-[14px] font-semibold text-white outline-none placeholder:text-white/60 focus:border-white/70"
             />
-            <SaveStatus
-              state={status}
-              retryable={retryableFailure}
-              onRetry={() => (status === "conflict" ? setConflictOpen(true) : void retrySave())}
-            />
-          </>
-        )}
-
-        <ViewSwitch value={view} onChange={changeView} />
-
-        {view === "resume" && (
-          <div
-            role="group"
-            aria-label="Resume editor mode"
-            className="flex shrink-0 rounded-[8px] border border-line bg-sunken p-[3px]"
-          >
-            {(["simple", "advanced"] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={resumeMode === mode}
-                onClick={() => chooseBuilderSection(mode === "advanced" ? "advanced" : "content")}
-                className={`rounded-[6px] px-[10px] py-[6px] text-[12px] font-semibold capitalize ${
-                  resumeMode === mode ? "bg-white text-ink shadow-sm" : "text-ink3"
-                }`}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
-        )}
-        {view === "resume" && resumeModeError && (
-          <span role="alert" className="text-[12px] text-red-700">
-            {resumeModeError}
-          </span>
-        )}
-
-        {userId && (
-          <Button variant="ghost" onClick={() => setProjectManagerOpen(true)}>
-            Projects
-          </Button>
-        )}
-
-        <div className="hidden min-w-px flex-1 lg:block" />
-
-        <input ref={fileInput} type="file" accept={CSV_ACCEPT} hidden onChange={onUpload} />
-
-        <Button onClick={() => fileInput.current?.click()}>
-          <UploadIcon />
-          Upload
-        </Button>
-        {view === "resume" && (
-          <Button
-            onClick={() =>
-              download(DEFAULT_RESUME_CSV, "text/csv;charset=utf-8", "resume-template.csv")
-            }
-          >
-            Template
-          </Button>
-        )}
-        {!userId && (
-          <Button
-            onClick={() => {
-              const saved = persist(view, csv, css, themeId ?? "");
-              setRetryableFailure(!saved);
-              setStatus(saved ? "saved" : "failed");
-            }}
-          >
-            <SaveIcon />
-            Save
-          </Button>
-        )}
-        {!projectId && (
+          ) : (
+            <span className="truncate text-[14px] font-semibold">
+              {view === "resume" ? parsedResume?.data?.profile.title || "Resume" : view}
+            </span>
+          )}
+          <ViewSwitch value={view} onChange={changeView} />
           <SaveStatus
             state={status}
             retryable={retryableFailure}
+            savedLabel={projectId ? "✓ Saved" : "✓ Saved locally"}
+            dark
             onRetry={() => (status === "conflict" ? setConflictOpen(true) : void retrySave())}
           />
-        )}
-        <ExportMenu view={view} html={doc} csv={csv} staticHtml={staticDoc()} />
-        {view === "resume" && (
+        </div>
+
+        <input ref={fileInput} type="file" accept={CSV_ACCEPT} hidden onChange={onUpload} />
+        <div className="flex w-full shrink-0 items-center justify-end gap-1 overflow-x-auto sm:w-auto sm:gap-2">
+          {view === "resume" && (
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(true)}
+              className="h-9 shrink-0 rounded-md px-3 text-[13px] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              Preview
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => download(staticDoc(), "text/html;charset=utf-8", `vizify-${view}.html`)}
+            className="h-9 shrink-0 rounded-md px-3 text-[13px] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            HTML
+          </button>
           <Button
             variant="primary"
-            onClick={() => printHtml(staticDoc(), { fitResumeToPage: true })}
+            className="h-9 shrink-0 rounded-md !bg-[#d7e8d9] px-3 text-[13px] !text-[#183a2d] hover:!bg-[#c7ddca]"
+            onClick={() =>
+              printHtml(staticDoc(), {
+                fitResumeToPage: view === "resume",
+                fitTableWidth: view === "table",
+              })
+            }
           >
-            Download PDF
+            Export PDF
           </Button>
-        )}
-
-        {user ? (
-          <AuthButton user={user} onSignOut={handleSignOut} />
-        ) : (
-          <Link href="/sign-in?next=%2Feditor" className={buttonClass("ghost")}>
-            Sign in
-          </Link>
-        )}
+          <ExportMenu
+            view={view}
+            html={doc}
+            csv={csv}
+            staticHtml={staticDoc()}
+            buttonLabel="More"
+            buttonVariant="ghost"
+            buttonClassName="!text-white hover:bg-white/10"
+          />
+          <Menu>
+            <MenuButton className="inline-flex h-9 shrink-0 items-center gap-1 rounded-md px-3 text-[13px] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white">
+              Tools
+              <ChevronDownIcon className="size-4" />
+            </MenuButton>
+            <MenuItems
+              anchor="bottom end"
+              className="z-50 w-[220px] rounded-[10px] border border-line bg-surface p-1.5 shadow-xl [--anchor-gap:6px] focus:outline-none"
+            >
+              <MenuItem>
+                <button
+                  type="button"
+                  onClick={() => fileInput.current?.click()}
+                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-[13px] text-ink data-focus:bg-sunken"
+                >
+                  <UploadIcon />
+                  Upload CSV
+                </button>
+              </MenuItem>
+              {view === "resume" && (
+                <MenuItem>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      download(DEFAULT_RESUME_CSV, "text/csv;charset=utf-8", "resume-template.csv")
+                    }
+                    className="w-full rounded-md px-3 py-2 text-left text-[13px] text-ink data-focus:bg-sunken"
+                  >
+                    Download template
+                  </button>
+                </MenuItem>
+              )}
+              {!userId && (
+                <MenuItem>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const saved = persist(view, csv, css, themeId ?? "");
+                      setRetryableFailure(!saved);
+                      setStatus(saved ? "saved" : "failed");
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-[13px] text-ink data-focus:bg-sunken"
+                  >
+                    <SaveIcon />
+                    Save now
+                  </button>
+                </MenuItem>
+              )}
+            </MenuItems>
+          </Menu>
+          {user ? (
+            <AuthButton user={user} onSignOut={handleSignOut} />
+          ) : (
+            <Link
+              href="/sign-in?next=%2Feditor"
+              className="inline-flex h-9 shrink-0 items-center rounded-md border border-white/25 px-3 text-[13px] font-medium text-white transition-colors hover:bg-white/10"
+            >
+              Sign in
+            </Link>
+          )}
+        </div>
       </header>
+
+      {view === "resume" && resumeModeError && (
+        <p role="alert" className="shrink-0 bg-red-50 px-4 py-2 text-[12px] text-red-700">
+          {resumeModeError}
+        </p>
+      )}
+
+      <Dialog open={previewOpen} onClose={() => setPreviewOpen(false)} className="relative z-50">
+        <DialogPanel className="fixed inset-0 flex flex-col bg-[#f3f4ef]">
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#dfe3da] bg-white px-4">
+            <DialogTitle className="text-[14px] font-semibold text-[#183a2d]">
+              Resume preview
+            </DialogTitle>
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(false)}
+              className="rounded-md px-3 py-2 text-[13px] font-medium text-[#183a2d] hover:bg-[#edf1e8]"
+            >
+              Close preview
+            </button>
+          </header>
+          <iframe
+            title="Full-screen resume preview"
+            sandbox="allow-scripts"
+            srcDoc={staticDoc()}
+            className="min-h-0 flex-1 border-0 bg-white"
+          />
+        </DialogPanel>
+      </Dialog>
 
       <Dialog open={conflictOpen} onClose={() => setConflictOpen(false)} className="relative z-50">
         <div className="fixed inset-0 bg-black/40" aria-hidden="true" />
         <div className="fixed inset-0 flex items-center justify-center p-[16px]">
           <DialogPanel className="w-full max-w-[420px] rounded-[12px] bg-surface p-[24px] shadow-xl">
             <DialogTitle className="text-[18px] font-semibold text-ink">
-              This resume changed elsewhere
+              This project changed elsewhere
             </DialogTitle>
             <p className="mt-[8px] text-[14px] text-ink3">
               Review the latest version or keep your current edits.
@@ -1485,10 +1570,10 @@ export default function Playground({
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
               <h1 className="font-serif text-[24px] leading-tight text-[#17211c] sm:text-[28px]">
-                Your story, beautifully told.
+                Build your resume.
               </h1>
               <p className="mt-1 text-sm text-ink3">
-                Start with your experience. We&apos;ll handle the structure.
+                Add your experience, choose a style, and preview as you go.
               </p>
             </div>
             <Link
@@ -1497,7 +1582,7 @@ export default function Playground({
               className="inline-flex shrink-0 items-center gap-2 text-sm font-medium text-ink3 transition-colors hover:text-ink"
             >
               <span aria-hidden="true">←</span>
-              <span className="hidden sm:inline">Back to landing page</span>
+              <span className="hidden sm:inline">Back to home</span>
               <span className="sm:hidden">Back</span>
             </Link>
           </div>
@@ -1654,12 +1739,10 @@ export default function Playground({
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#284c3e]">
                   AI Tailor
                 </p>
-                <h2 className="mt-2 text-lg font-semibold text-ink">
-                  Job-specific tailoring is in development
-                </h2>
+                <h2 className="mt-2 text-lg font-semibold text-ink">AI Tailor is in development</h2>
                 <p className="mt-2 text-sm leading-6 text-ink3">
-                  This workspace does not yet include the AI Tailor flow shown in the reference.
-                  Your resume and preview remain available while this feature is being built.
+                  AI-assisted tailoring is still in development. Keep editing and previewing your
+                  resume here.
                 </p>
                 <button
                   type="button"

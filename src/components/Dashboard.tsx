@@ -217,7 +217,7 @@ export default function Dashboard({
             Sign in to view your projects
           </h1>
           <p className="mt-[8px] text-[14px] text-ink3">
-            Your saved projects are linked to your account.
+            Sign in to open and manage your saved projects.
           </p>
           <Link
             href={mode === "panel" ? "/sign-in?next=%2Feditor" : "/sign-in?next=%2Fdashboard"}
@@ -259,9 +259,7 @@ export default function Dashboard({
             <h1 className="mt-[8px] text-[32px] font-bold tracking-[-0.03em] text-ink sm:text-[40px]">
               Your projects
             </h1>
-            <p className="mt-[8px] text-[15px] text-ink3">
-              Pick up where you left off, or start something new.
-            </p>
+            <p className="mt-[8px] text-[15px] text-ink3">Open a project or start a new resume.</p>
           </div>
           <Button variant="primary" disabled={busy} onClick={() => void createResume()}>
             {busy ? "Working…" : "+ New resume"}
@@ -284,7 +282,7 @@ export default function Dashboard({
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search projects…"
+              placeholder="Search your projects"
               className="w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-ink3"
             />
           </label>
@@ -337,14 +335,12 @@ export default function Dashboard({
               ✦
             </div>
             <h2 className="mt-[16px] text-[20px] font-bold text-ink">
-              {projects.length === 0
-                ? "Your next great thing starts here"
-                : "No projects match your search"}
+              {projects.length === 0 ? "No projects yet" : "No projects match your search"}
             </h2>
             <p className="mx-auto mt-[8px] max-w-[420px] text-[14px] leading-6 text-ink3">
               {projects.length === 0
-                ? "Create a resume project and make your experience shine."
-                : "Try another name or clear the search to see all your projects."}
+                ? "Create a resume to get started."
+                : "Try another search or clear the field to see all projects."}
             </p>
             {projects.length === 0 && (
               <Button

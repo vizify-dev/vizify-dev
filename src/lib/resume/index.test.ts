@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseCsv } from "../csv-parser";
-import { RESUME_THEME_DEFS } from "./resume";
+import {
+  DEFAULT_RESUME_CSV,
+  isResumeSample,
+  LEGACY_DEFAULT_RESUME_CSV,
+  RESUME_THEME_DEFS,
+} from "./resume";
 import { SAMPLE_PHOTO_SRC, SAMPLE_SIDEBAR, SAMPLE_UIUX } from "./resume-samples";
 import { loadResumeThemes } from "./themes/load";
 import { readWideResumeRows } from "./wide-format";
@@ -28,6 +33,11 @@ vi.mock("./templates.html", () => ({
 import { buildResumeDocument, buildResumePreviewDocument, resumeToHtml } from "./index";
 
 describe("resume themes", () => {
+  it("recognizes the previous default sample so existing drafts can still switch themes", () => {
+    expect(LEGACY_DEFAULT_RESUME_CSV).not.toBe(DEFAULT_RESUME_CSV);
+    expect(isResumeSample(LEGACY_DEFAULT_RESUME_CSV)).toBe(true);
+  });
+
   it("creates a stable preview document that accepts parent updates", () => {
     const document = buildResumePreviewDocument(".resume { color: red; }", "uiux");
 

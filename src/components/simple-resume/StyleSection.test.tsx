@@ -101,8 +101,21 @@ describe("Simple resume style section", () => {
       screen.getByRole("option", { name: /Modern Sans — Inter \+ Inter/ }),
     ).toBeInTheDocument();
     expect(
+      screen.getByRole("option", { name: /Editorial — Fraunces \+ Source Sans 3/ }),
+    ).toBeInTheDocument();
+    expect(
       screen.getByRole("option", { name: /Academic — Source Serif 4 \+ Source Sans 3/ }),
     ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Font pairing" }), {
+      target: { value: "editorial-pair" },
+    });
+    expect(onStyleChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      typography: "editorial-pair",
+      headingFont: "Fraunces",
+      bodyFont: "Source Sans 3",
+    });
 
     fireEvent.change(screen.getByRole("combobox", { name: "Font pairing" }), {
       target: { value: "academic" },

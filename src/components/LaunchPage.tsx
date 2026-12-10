@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import Logo from "@/components/Logo";
-import type { ProfessionPresetId } from "@/lib/resume/presets";
+import Logo, { LogoMark } from "@/components/Logo";
 
 function LandingLogo() {
   return <Logo />;
@@ -45,82 +43,6 @@ function ArrowIcon() {
   );
 }
 
-function CheckIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      width={16}
-      height={16}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-    >
-      <path d="M4 10.5 8 14l8-8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function ImprovementIcon({ kind }: { kind: "diff" | "tailor" | "signal" }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={18}
-      height={18}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.7}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {kind === "diff" && (
-        <>
-          <path d="M12 3v18M5 8h14M5 16h14" />
-          <path d="m8 5-3 3 3 3M16 13l3 3-3 3" />
-        </>
-      )}
-      {kind === "tailor" && (
-        <>
-          <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" />
-          <path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" />
-        </>
-      )}
-      {kind === "signal" && (
-        <>
-          <circle cx="12" cy="12" r="8.5" />
-          <path d="m8.5 12 2.2 2.2 4.8-5M12 3.5v2M20.5 12h-2M12 20.5v-2M3.5 12h2" />
-        </>
-      )}
-    </svg>
-  );
-}
-
-function TypingCommand({ command }: { command: string }) {
-  const commandStyle: React.CSSProperties & {
-    "--typing-characters": number;
-    "--typing-width": string;
-    "--typing-duration": string;
-  } = {
-    "--typing-characters": command.length,
-    "--typing-width": `${command.length}ch`,
-    "--typing-duration": `${Math.min(command.length * 10, 650)}ms`,
-  };
-
-  return (
-    <div className="flex items-center gap-[8px] border-b border-[#343437] bg-[#101012] px-[11px] py-[10px]">
-      <span className="font-mono text-[12px] text-[#b5a8ff]">⌘</span>
-      <p
-        aria-label={command}
-        className="vizify-ai-prompt-text min-w-0 truncate font-mono text-[11px] text-[#dedee3]"
-        style={commandStyle}
-      >
-        {command}
-      </p>
-      <span className="vizify-ai-prompt-caret" aria-hidden="true" />
-    </div>
-  );
-}
-
 function ScrollProgressBar() {
   const [progress, setProgress] = useState(0);
 
@@ -153,28 +75,6 @@ function ScrollProgressBar() {
       className="absolute inset-x-0 bottom-[-1px] h-[2px] origin-left bg-[#3f63ff] will-change-transform motion-safe:transition-transform motion-safe:duration-100 motion-safe:ease-linear"
       style={{ transform: `scaleX(${progress})` }}
     />
-  );
-}
-
-function Status({
-  children,
-  tone = "blue",
-}: {
-  children: React.ReactNode;
-  tone?: "green" | "blue" | "gray" | "amber";
-}) {
-  const classes = {
-    green: "border-[#bfead7] bg-[#edf9f4] text-[#158764]",
-    blue: "border-[#d9d7ff] bg-[#f1f1ff] text-[#5c63b8]",
-    gray: "border-[#dde3ea] bg-[#f1f3f6] text-[#697386]",
-    amber: "border-[#eee2bf] bg-[#fbf7e9] text-[#9a7b32]",
-  };
-  return (
-    <span
-      className={`inline-flex rounded-full border px-[10px] py-[5px] text-[12px] font-semibold ${classes[tone]}`}
-    >
-      {children}
-    </span>
   );
 }
 
@@ -228,23 +128,62 @@ const SUGGESTED_DEMO_BULLET =
 
 function WorkspaceShortcutIcon({
   name,
+  size = "large",
 }: {
-  name: "csv" | "projects" | "jd" | "ai" | "ats" | "pdf";
+  name:
+    | "resume"
+    | "spreadsheet"
+    | "shieldCheck"
+    | "csv"
+    | "projects"
+    | "jd"
+    | "ai"
+    | "ats"
+    | "pdf"
+    | "palette";
+  size?: "tiny" | "small" | "large" | "tab";
 }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-[22px]"
+      className={
+        size === "tab"
+          ? "size-[14px]"
+          : size === "tiny"
+            ? "size-[12px]"
+            : size === "small"
+              ? "size-[16px]"
+              : "size-6"
+      }
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth={size === "tab" ? 2 : 1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
+      {name === "resume" && (
+        <>
+          <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+          <path d="M14 2v4a2 2 0 0 0 2 2h4M8 13h8M8 17h8" />
+        </>
+      )}
+      {name === "spreadsheet" && (
+        <>
+          <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+          <path d="M14 2v4a2 2 0 0 0 2 2h4M8 13h2M14 13h2M8 17h2M14 17h2" />
+        </>
+      )}
+      {name === "shieldCheck" && (
+        <>
+          <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+          <path d="m9 12 2 2 4-4" />
+        </>
+      )}
       {name === "csv" && (
         <>
-          <path d="M5 3.5h9l5 5V20H5zM14 3.5V9h5M8 12h8M8 15h8M11 12v5M15 12v5" />
+          <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+          <path d="M14 2v4a2 2 0 0 0 2 2h4M8 13h2M14 13h2M8 17h2M14 17h2" />
         </>
       )}
       {name === "projects" && (
@@ -262,7 +201,19 @@ function WorkspaceShortcutIcon({
         </>
       )}
       {name === "ai" && (
-        <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 15l1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1L19 15Z" />
+        <>
+          <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />
+          <path d="M20 2v4M22 4h-4" />
+        </>
+      )}
+      {name === "palette" && (
+        <>
+          <path d="M12 22a1 1 0 0 1 0-20 10 8 0 0 1 0 16h-.5a2.5 2.5 0 0 1-2.5-2.5v-.5a2 2 0 0 0-2-2H6a4 4 0 0 1-4-4" />
+          <circle cx="7.5" cy="10.5" r=".5" fill="currentColor" />
+          <circle cx="10.5" cy="7.5" r=".5" fill="currentColor" />
+          <circle cx="15" cy="7.5" r=".5" fill="currentColor" />
+          <circle cx="16.5" cy="12" r=".5" fill="currentColor" />
+        </>
       )}
       {name === "ats" && (
         <>
@@ -279,6 +230,91 @@ function WorkspaceShortcutIcon({
   );
 }
 
+function DataFlowIcon({ stage }: { stage: "editor" | "csv" | "versions" }) {
+  const color =
+    stage === "editor"
+      ? "bg-zinc-900 text-white"
+      : stage === "csv"
+        ? "bg-blue-600 text-white"
+        : "bg-indigo-50 border border-indigo-200 text-indigo-600";
+
+  return (
+    <span
+      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${color}`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="size-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {stage === "editor" && (
+          <>
+            <path d="M6 3.5h8l4 4V20H6zM14 3.5V8h4" />
+            <path d="M9 12h6M9 15h6" />
+          </>
+        )}
+        {stage === "csv" && (
+          <>
+            <path d="M5 3.5h9l5 5V20H5zM14 3.5V9h5" />
+            <path d="M8 12h8M8 15h8M11 12v5M15 12v5" />
+          </>
+        )}
+        {stage === "versions" && (
+          <>
+            <path d="m12 4 8 4-8 4-8-4 8-4Z" />
+            <path d="m4 12 8 4 8-4M4 16l8 4 8-4" />
+          </>
+        )}
+      </svg>
+    </span>
+  );
+}
+
+function DataFlowConnector({ label }: { label: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex items-center justify-center gap-2 py-1 text-blue-600 lg:flex-col lg:gap-0 lg:py-0"
+    >
+      <svg className="h-7 w-5 lg:hidden" viewBox="0 0 20 28" fill="none">
+        <path d="M10 2 L10 23" stroke="currentColor" strokeWidth="1.75" strokeDasharray="3 3" />
+        <path
+          d="M6 19L10 24L14 19"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <svg className="hidden h-10 w-16 lg:block" viewBox="0 0 64 40" fill="none">
+        <path
+          d="M2 20 L56 20"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeDasharray="4 4"
+          className="viz-dash-animate"
+        />
+        <path
+          d="M52 15L58 20L52 25"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle className="viz-flow-dot" r="3" fill="#2563EB">
+          <animateMotion dur="1.8s" repeatCount="indefinite" path="M2 20 L56 20" />
+        </circle>
+      </svg>
+      <span className="whitespace-nowrap font-mono text-[10.5px] font-medium">{label}</span>
+    </span>
+  );
+}
+
 function WorkspaceDemo({
   accent,
   setAccent,
@@ -286,7 +322,6 @@ function WorkspaceDemo({
   accent: string;
   setAccent: (accent: string) => void;
 }) {
-  const stageRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<"Master Resume" | "CSV Source" | "ATS Match">("Master Resume");
   const [applied, setApplied] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
@@ -316,61 +351,29 @@ function WorkspaceDemo({
     setApplied(nextApplied);
     setView("Master Resume");
   };
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-
-    let frame = 0;
-    const updateParallax = () => {
-      frame = 0;
-      const bounds = stage.getBoundingClientRect();
-      const progress = Math.min(
-        1,
-        Math.max(0, (window.innerHeight - bounds.top) / (window.innerHeight + bounds.height)),
-      );
-      stage.style.setProperty("--vizify-orbit-up", `${(16 - 40 * progress).toFixed(1)}px`);
-      stage.style.setProperty("--vizify-orbit-down", `${(-14 + 36 * progress).toFixed(1)}px`);
-    };
-    const scheduleParallaxUpdate = () => {
-      if (!frame) frame = window.requestAnimationFrame(updateParallax);
-    };
-
-    scheduleParallaxUpdate();
-    window.addEventListener("scroll", scheduleParallaxUpdate, { passive: true });
-    window.addEventListener("resize", scheduleParallaxUpdate);
-    return () => {
-      window.removeEventListener("scroll", scheduleParallaxUpdate);
-      window.removeEventListener("resize", scheduleParallaxUpdate);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
   const orbitActions = [
     {
       label: "CSV",
       accessibleName: "Switch centerpiece to CSV Data view",
+      title: "Inspect live CSV data rows",
       icon: "csv",
-      position: "left-0 top-[12%]",
+      position: "-left-8 top-16",
       rotation: "rotate-[-6deg]",
-      hoverRotation: "hover:rotate-[-2deg]",
       shape: "rounded-2xl",
-      appearance: "border-white/80 bg-white/95 text-[#14966d]",
-      drift: "up",
-      enterDelay: 240,
+      appearance: "border-zinc-200/90 bg-white text-emerald-600",
       active: view === "CSV Source",
-      activeAppearance: "border-blue-500 ring-4 ring-blue-500/10",
+      activeAppearance: "",
       onClick: () => setView("CSV Source"),
     },
     {
       label: "",
       accessibleName: "Show selected projects",
+      title: "Switch to selected projects",
       icon: "projects",
-      position: "left-[10px] top-[43%]",
+      position: "-left-8 top-[42%]",
       rotation: "rotate-[7deg]",
-      hoverRotation: "hover:rotate-[4deg]",
       shape: "rounded-full",
       appearance: "border-[#111827] bg-[#111827] text-white",
-      drift: "down",
-      enterDelay: 300,
       active: view === "Master Resume",
       activeAppearance: "",
       onClick: () => setView("Master Resume"),
@@ -378,14 +381,12 @@ function WorkspaceDemo({
     {
       label: "JD",
       accessibleName: "Switch centerpiece to ATS Match view",
+      title: "Check job description alignment",
       icon: "jd",
-      position: "left-0 top-[74%]",
+      position: "bottom-24 -left-8",
       rotation: "rotate-[-9deg]",
-      hoverRotation: "hover:rotate-[-4deg]",
       shape: "rounded-2xl",
-      appearance: "border-[#2563eb] bg-[#2563eb] text-white",
-      drift: "up",
-      enterDelay: 360,
+      appearance: "border-blue-600 bg-blue-600 text-white",
       active: view === "ATS Match",
       activeAppearance: "ring-4 ring-blue-500/25",
       onClick: () => setView("ATS Match"),
@@ -393,29 +394,25 @@ function WorkspaceDemo({
     {
       label: "AI",
       accessibleName: "Toggle AI bullet rewrite",
+      title: "Apply honest AI bullet rewrite",
       icon: "ai",
-      position: "right-0 top-[12%]",
+      position: "-right-9 top-[72px]",
       rotation: "rotate-[6deg]",
-      hoverRotation: "hover:rotate-[3deg]",
       shape: "rounded-2xl",
-      appearance: "border-white/80 bg-white/95 text-[#6941f5]",
-      drift: "down",
-      enterDelay: 260,
+      appearance: "border-zinc-200/90 bg-white text-indigo-600",
       active: applied,
-      activeAppearance: "border-indigo-500 ring-4 ring-indigo-500/15",
+      activeAppearance: "",
       onClick: toggleRewrite,
     },
     {
       label: `${atsScore}%`,
       accessibleName: "View ATS structural match score",
+      title: "Inspect ATS structural match score",
       icon: "ats",
-      position: "right-[10px] top-[43%]",
+      position: "-right-9 top-56",
       rotation: "rotate-[-7deg]",
-      hoverRotation: "hover:rotate-[-3deg]",
       shape: "rounded-2xl",
-      appearance: "border-[#079267] bg-[#079267] text-white",
-      drift: "up",
-      enterDelay: 320,
+      appearance: "border-emerald-600 bg-emerald-600 text-white",
       active: false,
       activeAppearance: "",
       onClick: () => setView("ATS Match"),
@@ -423,23 +420,20 @@ function WorkspaceDemo({
   ] as const;
 
   return (
-    <div
-      ref={stageRef}
-      className="vizify-hero-stage relative mx-auto mt-[52px] w-full max-w-[900px] pb-[70px]"
-    >
+    <div className="vizify-hero-stage relative mx-auto mt-[52px] w-full max-w-[900px] pb-[70px]">
       <div
         aria-label="Career workspace shortcuts"
-        className="pointer-events-none absolute inset-x-0 top-[18px] z-20 hidden h-[calc(100%-70px)] md:block"
+        className="pointer-events-none absolute inset-x-0 top-[18px] z-20 hidden h-[calc(100%-70px)] min-[890px]:block"
       >
         {orbitActions.map((action) => (
           <button
             key={action.label}
             type="button"
             aria-label={action.accessibleName}
+            title={action.title}
             aria-pressed={action.active}
             onClick={action.onClick}
-            style={{ animationDelay: `${action.enterDelay}ms` }}
-            className={`vizify-orbit-tile vizify-orbit-enter vizify-orbit-${action.drift} pointer-events-auto absolute ${action.position} ${action.rotation} ${action.hoverRotation} ${action.shape} ${action.appearance} ${action.active ? action.activeAppearance : ""} grid size-[66px] -translate-y-1/2 place-items-center border shadow-[0_12px_30px_rgba(31,40,55,0.12)] backdrop-blur-md transition duration-300 hover:scale-110 hover:shadow-[0_18px_38px_rgba(31,40,55,0.18)]`}
+            className={`pointer-events-auto absolute ${action.position} ${action.rotation} ${action.shape} ${action.appearance} ${action.active ? action.activeAppearance : ""} grid size-[60px] place-items-center border shadow-[0_16px_38px_-14px_rgba(9,9,11,0.18)] transition-colors duration-150 hover:border-zinc-300 cursor-pointer lg:size-[68px]`}
           >
             <span className="flex flex-col items-center gap-[2px] leading-none">
               <WorkspaceShortcutIcon name={action.icon} />
@@ -454,8 +448,8 @@ function WorkspaceDemo({
         <Link
           href="/editor"
           aria-label="Open PDF export"
-          style={{ animationDelay: "380ms" }}
-          className="vizify-orbit-tile vizify-orbit-enter vizify-orbit-down pointer-events-auto absolute right-0 top-[74%] grid size-[66px] -translate-y-1/2 rotate-[5deg] hover:rotate-[8deg] place-items-center rounded-2xl border border-white/80 bg-white/95 text-[#606b79] shadow-[0_12px_30px_rgba(31,40,55,0.12)] backdrop-blur-md transition duration-300 hover:scale-110 hover:shadow-[0_18px_38px_rgba(31,40,55,0.18)]"
+          title="Open PDF export"
+          className="pointer-events-auto absolute -right-9 bottom-24 grid size-[60px] rotate-[5deg] place-items-center rounded-2xl border border-zinc-200/90 bg-white text-[#606b79] shadow-[0_16px_38px_-14px_rgba(9,9,11,0.18)] transition-colors duration-150 hover:border-zinc-300 cursor-pointer lg:size-[68px]"
         >
           <span className="flex flex-col items-center gap-[2px] leading-none">
             <WorkspaceShortcutIcon name="pdf" />
@@ -464,37 +458,23 @@ function WorkspaceDemo({
         </Link>
       </div>
 
-      <div
-        className="vizify-workspace relative mx-auto mt-0 w-full max-w-[700px] overflow-hidden rounded-[26px] border border-[#dde4ef] bg-white text-left shadow-[0_38px_96px_-32px_rgba(9,9,11,0.22)] ring-1 ring-black/[0.04]"
-        onPointerMove={(event) => {
-          const bounds = event.currentTarget.getBoundingClientRect();
-          if (!bounds.width || !bounds.height) return;
-          const x = (event.clientX - bounds.left) / bounds.width;
-          const y = (event.clientY - bounds.top) / bounds.height;
-          event.currentTarget.style.setProperty("--tilt-x", `${((0.5 - y) * 2.4).toFixed(2)}deg`);
-          event.currentTarget.style.setProperty("--tilt-y", `${((x - 0.5) * 2.4).toFixed(2)}deg`);
-        }}
-        onPointerLeave={(event) => {
-          event.currentTarget.style.setProperty("--tilt-x", "0deg");
-          event.currentTarget.style.setProperty("--tilt-y", "0deg");
-        }}
-      >
+      <div className="vizify-workspace relative mx-auto mt-0 w-full max-w-[700px] overflow-hidden rounded-[26px] border border-[#dde4ef] bg-white text-left shadow-[0_38px_96px_-32px_rgba(9,9,11,0.22)] ring-1 ring-black/[0.04]">
         <div
-          className="relative flex min-h-[48px] flex-wrap items-center justify-between gap-2 border-b border-[#e7ebf2] px-[18px] py-[7px]"
+          className="relative flex min-h-[54px] flex-wrap items-center justify-between gap-2 border-b border-[#e7ebf2] px-[24px] py-[7px]"
           style={{
             background: `linear-gradient(105deg, ${accent}12 0%, #fafafa 52%, #fff 100%)`,
           }}
         >
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-[2px]"
+            className="vizify-hero-accent-line absolute inset-x-0 top-0 h-[2px]"
             style={{ backgroundColor: accent }}
           />
-          <span className="text-[11px] font-semibold text-[#697386]">
-            <span className="mr-2" style={{ color: accent }}>
-              ▧
+          <span className="text-[12px] font-medium text-[#697386]">
+            <span className="mr-2 inline-flex align-middle" style={{ color: accent }}>
+              <WorkspaceShortcutIcon name="csv" size="tiny" />
             </span>
-            <span className="text-[#273244]">ananya_swe.csv</span>
+            <span className="font-mono text-[#273244]">ananya_swe.csv</span>
             <span className="mx-2 text-[#a1a1aa]">·</span>
             <span className="font-mono">US Letter</span>
           </span>
@@ -511,7 +491,11 @@ function WorkspaceDemo({
                   aria-label={`${name} theme`}
                   aria-pressed={accent === color}
                   onClick={() => setAccent(color)}
-                  className={`size-[17px] rounded-full border-[3px] transition-transform hover:scale-110 ${accent === color ? "border-[#111827]" : "border-white"}`}
+                  className={`size-[14px] rounded-full transition-transform ${
+                    accent === color
+                      ? "scale-[1.15] ring-2 ring-offset-2 ring-[#111827]"
+                      : "opacity-65 hover:opacity-100"
+                  }`}
                   style={{ backgroundColor: color }}
                 />
               ))}
@@ -519,7 +503,7 @@ function WorkspaceDemo({
             <Link
               href="/editor"
               aria-label="Open Studio Workspace for PDF export"
-              className="rounded-[7px] bg-[#111827] px-[11px] py-[7px] text-[10px] font-semibold text-white"
+              className="rounded-[7px] bg-[#111827] px-[12px] py-[8px] text-[12px] font-semibold text-white"
             >
               Full Editor ↗
             </Link>
@@ -527,8 +511,8 @@ function WorkspaceDemo({
         </div>
 
         <div className="vizify-workspace-grid">
-          <div className="vizify-preview-column min-w-0 p-[24px] sm:px-[36px] sm:pb-[86px] sm:pt-[36px]">
-            <div className="mb-[18px] flex items-center gap-[12px] pt-[12px]">
+          <div className="vizify-preview-column min-w-0 px-[16px] pb-[56px] pt-[20px] sm:px-[36px] sm:pb-[72px] sm:pt-[28px]">
+            <div className="flex items-center gap-[12px]">
               <span
                 className="grid size-[34px] shrink-0 place-items-center rounded-[10px] text-[14px] font-bold text-white"
                 style={{ backgroundColor: accent }}
@@ -540,20 +524,20 @@ function WorkspaceDemo({
                   aria-label="Candidate name"
                   value={profile.name}
                   onChange={(event) => updateProfile("name", event.target.value)}
-                  className="w-full min-w-0 border-0 bg-transparent text-[27px] font-bold leading-[1.05] tracking-[-0.04em] outline-none focus:ring-1 focus:ring-[#b8c7fb] sm:text-[30px]"
+                  className="w-full min-w-0 -ml-[4px] rounded-md border-0 bg-transparent px-[4px] text-[22px] font-bold tracking-[-0.03em] outline-none focus:ring-1 focus:ring-[#b8c7fb] sm:text-[32px]"
                 />
                 <input
                   aria-label="Target role"
                   value={profile.role}
                   onChange={(event) => updateProfile("role", event.target.value)}
-                  className="mt-[4px] w-full min-w-0 border-0 bg-transparent text-[12px] font-medium text-[#697386] outline-none focus:ring-1 focus:ring-[#b8c7fb] sm:text-[13px]"
+                  className="mt-[4px] ml-[4px] w-full min-w-0 border-0 bg-transparent text-[13px] font-normal text-[#697386] outline-none focus:ring-1 focus:ring-[#b8c7fb] sm:text-[14px]"
                 />
               </div>
             </div>
             <div
               role="tablist"
               aria-label="Hero workspace view"
-              className="mb-[12px] flex flex-wrap items-center gap-[5px] border-b border-[#e7ebf2]"
+              className="mt-5 flex flex-wrap items-center gap-[5px] border-b border-[#e7ebf2] pb-3.5 sm:mt-6 sm:pb-4"
             >
               {(["Master Resume", "CSV Source", "ATS Match"] as const).map((item) => (
                 <button
@@ -562,15 +546,21 @@ function WorkspaceDemo({
                   role="tab"
                   aria-selected={view === item}
                   onClick={() => setView(item)}
-                  className={`flex items-center gap-[5px] rounded-[8px] px-[10px] py-[9px] text-[10px] font-semibold transition-colors ${view === item ? "bg-[#f1f2f4] text-[#202733]" : "text-[#7b8493] hover:bg-[#f8fafc] hover:text-[#202733]"}`}
+                  className={`flex min-h-[36px] shrink-0 items-center gap-[6px] whitespace-nowrap rounded-[8px] px-[10px] py-[6px] text-[12.5px] font-medium transition-colors sm:px-[12px] sm:text-[13px] ${view === item ? "bg-[#f1f2f4] text-[#202733]" : "text-[#7b8493] hover:bg-[#f8fafc] hover:text-[#202733]"}`}
                 >
                   <span aria-hidden="true">
-                    {item === "Master Resume" ? "▧" : item === "CSV Source" ? "▤" : "♢"}
+                    {item === "Master Resume" ? (
+                      <WorkspaceShortcutIcon name="resume" size="tab" />
+                    ) : item === "CSV Source" ? (
+                      <WorkspaceShortcutIcon name="spreadsheet" size="tab" />
+                    ) : (
+                      <WorkspaceShortcutIcon name="shieldCheck" size="tab" />
+                    )}
                   </span>
                   {item}
                 </button>
               ))}
-              <span className="ml-auto hidden text-[9px] text-[#a1a1aa] sm:inline">
+              <span className="hidden font-mono text-[11.5px] text-zinc-400 tabular-nums sm:inline">
                 {view === "CSV Source"
                   ? "4 structured records"
                   : view === "ATS Match"
@@ -704,39 +694,43 @@ function WorkspaceDemo({
               </div>
             )}
             {view === "Master Resume" && (
-              <div className="vizify-preview-stage vizify-tab-panel">
+              <div className="vizify-preview-stage vizify-tab-panel mt-4">
                 <article
-                  className="vizify-resume-sheet mx-auto w-full max-w-[640px] bg-[#fff] px-0 py-[12px]"
+                  className="vizify-resume-sheet mx-auto min-h-[218px] w-full max-w-[640px] bg-[#fff] px-0 py-[14px]"
                   style={{ "--resume-accent": accent } as React.CSSProperties}
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-x-[10px] gap-y-[4px]">
-                    <p className="text-[14px] font-bold text-[#202733]">
+                    <p className="text-[15px] font-semibold text-[#202733]">
                       {profile.company}{" "}
-                      <span className="ml-[4px] font-medium text-[#697386]">Frontend Engineer</span>
+                      <span className="ml-[4px] text-[13px] font-normal text-[#697386]">
+                        Frontend Engineer
+                      </span>
                     </p>
-                    <span className="shrink-0 text-[10px] font-medium text-[#697386]">
+                    <span className="shrink-0 text-[12px] font-medium text-[#697386]">
                       2024 – Present
                     </span>
                   </div>
-                  <textarea
-                    aria-label="Primary experience bullet"
-                    rows={2}
-                    value={profile.experience}
-                    onChange={(event) => updateProfile("experience", event.target.value)}
-                    className="mt-[12px] w-full resize-none rounded-[9px] border border-[#e5e7eb] bg-[#fafafa] px-[13px] py-[12px] text-[11px] leading-[1.55] text-[#4c5668] outline-none focus:border-[#94aaf7] sm:text-[12px]"
-                  />
-                  <div className="mt-[18px] flex flex-wrap items-baseline justify-between gap-x-[10px] gap-y-[4px] border-t border-[#edf0f4] pt-[14px]">
-                    <p className="min-w-0 text-[12px] font-bold text-[#202733]">
+                  <div className="mt-[10px] rounded-[12px] bg-[#fafafa] px-[14px] py-[10px] text-[14px] leading-[1.55] text-[#3f3f46]">
+                    <textarea
+                      aria-label="Primary experience bullet"
+                      rows={2}
+                      value={profile.experience}
+                      onChange={(event) => updateProfile("experience", event.target.value)}
+                      className="w-full resize-none border-none bg-transparent leading-[1.55] outline-none"
+                    />
+                  </div>
+                  <div className="mt-[16px] flex flex-wrap items-baseline justify-between gap-x-[10px] gap-y-[4px] border-t border-[#edf0f4] pt-[14px]">
+                    <p className="min-w-0 text-[14.5px] font-medium text-[#202733]">
                       CampusPulse{" "}
-                      <span className="font-medium text-[#697386]">
+                      <span className="text-[13px] font-normal text-[#697386]">
                         Fullstack Event Platform · 1,200+ weekly active students
                       </span>
                     </p>
-                    <span className="shrink-0 text-[10px] font-medium text-[#697386]">2025</span>
+                    <span className="shrink-0 font-mono text-[12px] text-[#697386]">2025</span>
                   </div>
                   <div className="mt-[17px] flex flex-wrap items-baseline justify-between gap-[8px] border-t border-[#edf0f4] pt-[14px]">
-                    <p className="text-[11px] font-semibold text-[#697386]">Core Skills</p>
-                    <p className="min-w-0 text-[11px] text-[#4c5668]">
+                    <p className="text-[13.5px] font-medium text-[#697386]">Core Skills</p>
+                    <p className="min-w-0 text-[13.5px] text-[#4c5668]">
                       {profile.skills.replaceAll(", ", " · ")}
                     </p>
                   </div>
@@ -751,10 +745,10 @@ function WorkspaceDemo({
         aria-label="AI rewrite prompt"
         className="absolute bottom-[42px] left-1/2 z-30 flex w-[min(560px,calc(100%-24px))] -translate-x-1/2 items-center gap-[11px] rounded-[13px] border border-[#e5e7ee] bg-white/95 p-[14px] shadow-[0_12px_34px_rgba(31,40,55,0.16)] backdrop-blur-md"
       >
-        <span className="grid size-[31px] shrink-0 place-items-center rounded-full bg-[#111827] text-[11px] font-bold text-white">
-          V
+        <span className="grid size-[31px] shrink-0 place-items-center rounded-full bg-[#111827]">
+          <LogoMark size={22} backgroundClassName="bg-transparent" />
         </span>
-        <p className="min-w-0 flex-1 text-[10px] leading-[1.45] text-[#4c5668] sm:text-[11px]">
+        <p className="min-w-0 flex-1 text-[11px] leading-[1.45] text-[#4c5668] sm:text-[13px]">
           {applied
             ? `Tightened ${profile.company} bullet with verified metrics — no new claims invented.`
             : `Tighten my ${profile.company} bullet for a Senior Frontend role using my resume facts.`}
@@ -763,8 +757,9 @@ function WorkspaceDemo({
           type="button"
           onClick={toggleRewrite}
           aria-label={applied ? "Revert Rewrite" : "Apply Rewrite"}
-          className="shrink-0 rounded-[8px] bg-[#111827] px-[12px] py-[9px] text-[10px] font-semibold text-white transition-colors hover:bg-[#303744]"
+          className="inline-flex shrink-0 cursor-pointer items-center gap-[6px] rounded-[8px] bg-[#111827] px-[14px] py-[10px] text-[12px] font-semibold text-white transition-colors hover:bg-[#303744]"
         >
+          {!applied && <WorkspaceShortcutIcon name="ai" size="tab" />}
           {applied ? "Revert" : "Apply Rewrite"}
         </button>
       </div>
@@ -772,724 +767,174 @@ function WorkspaceDemo({
   );
 }
 
-function ExperienceCardIcon({ title }: { title: string }) {
-  const iconPath =
-    title === "Create"
-      ? "M6 3.5h8l4 4V20H6zM14 3.5V8h4M9 12h6M9 15h6"
-      : title === "Manage"
-        ? "M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10M8 5l8 4"
-        : title === "Improve"
-          ? "M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8m-7.2 7.2-2.8 2.8"
-          : "M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5";
-  const color =
-    title === "Create"
-      ? "bg-[#f3f4f6] text-[#333]"
-      : title === "Manage"
-        ? "bg-[#2563eb] text-white"
-        : title === "Improve"
-          ? "bg-[#f3f0ff] text-[#5843d8]"
-          : "bg-[#f3f4f6] text-[#555]";
-
-  return (
-    <span className={`grid size-[34px] shrink-0 place-items-center rounded-[9px] ${color}`}>
-      <svg
-        viewBox="0 0 24 24"
-        className="size-[18px]"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d={iconPath} />
-      </svg>
-    </span>
-  );
-}
-
 function CreateCardDemo() {
-  const [layout, setLayout] = useState<"Single Column" | "Editorial Split">("Single Column");
   const [accent, setAccent] = useState("#2563eb");
+  const [fontPreset, setFontPreset] = useState<"Modern Sans" | "Editorial Serif">("Modern Sans");
+  const [autoReflow, setAutoReflow] = useState(false);
   const accents = [
     ["Blue", "#2563eb"],
     ["Indigo", "#4f46e5"],
     ["Emerald", "#059669"],
+    ["Ink", "#18181b"],
   ] as const;
 
   return (
-    <div className="mt-[24px] rounded-[15px] border border-[#e5e5e5] bg-[#f7f7f7] p-[16px]">
-      <div className="flex flex-wrap items-center justify-between gap-[12px]">
-        <div className="flex rounded-[8px] border border-[#e4e4e7] bg-white p-[3px]">
-          {(["Single Column", "Editorial Split"] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={layout === item}
-              onClick={() => setLayout(item)}
-              className={`rounded-[6px] px-[10px] py-[6px] text-[10px] font-semibold ${layout === item ? "bg-[#18181b] text-white" : "text-[#52525b] hover:bg-[#f4f4f5]"}`}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-        <div
-          className="flex items-center gap-[5px] rounded-full border border-[#e5e5e5] bg-white p-[4px]"
-          aria-label="Preview accent color"
-        >
-          {accents.map(([label, color]) => (
-            <button
-              key={label}
-              type="button"
-              aria-label={`Preview accent color ${color}`}
-              aria-pressed={accent === color}
-              onClick={() => setAccent(color)}
-              className={`size-[17px] rounded-full border-[2px] ${accent === color ? "border-[#18181b]" : "border-white"}`}
-              style={{ backgroundColor: color }}
-            />
-          ))}
-        </div>
-        <Link href="/editor" className="text-[11px] font-semibold text-[#2563eb]">
-          Open Builder ↗
-        </Link>
-      </div>
-      <article
-        className={`mt-[16px] min-h-[236px] border border-[#e5e5e5] bg-white p-[16px] shadow-[0_2px_8px_rgba(0,0,0,0.04)] ${layout === "Editorial Split" ? "grid grid-cols-[1.4fr_0.8fr] gap-x-[18px]" : ""}`}
-        style={{ "--card-accent": accent } as React.CSSProperties}
-      >
-        <div className={layout === "Editorial Split" ? "col-span-2" : ""}>
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h4 className="text-[14px] font-bold">Ananya Sharma</h4>
-              <p className="mt-[4px] text-[10px] font-medium" style={{ color: accent }}>
-                Software Engineer · Frontend &amp; Systems
-              </p>
-            </div>
-            <span className="text-[8px] text-[#a1a1aa]">A4 Sheet</span>
-          </div>
-          <div className="mt-[10px] h-[2px]" style={{ backgroundColor: accent }} />
-        </div>
-        <div className={layout === "Editorial Split" ? "mt-[10px]" : "mt-[12px]"}>
-          <p className="text-[9px] font-bold tracking-[0.12em]" style={{ color: accent }}>
-            EXPERIENCE
+    <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50 lg:grid-cols-12">
+      <div className="flex flex-col justify-between gap-6 border-b border-zinc-200 bg-white p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r">
+        <div>
+          <h3 className="text-[20px] font-bold tracking-[-0.025em] text-zinc-950 sm:text-[22px]">
+            Clean structure that never breaks.
+          </h3>
+          <p className="mt-2.5 text-[14px] leading-relaxed text-zinc-600">
+            Fill simple guided fields and switch colors or typography in one click. Add a project
+            and margins reflow automatically—ready for crisp A4 or US Letter PDF export.
           </p>
-          <p className="mt-[6px] text-[10px] font-semibold">
-            Kestrel Analytics · Software Engineer
-          </p>
-          <p className="mt-[4px] text-[9px] leading-[1.5] text-[#52525b]">
-            Architected a 34-component React + TypeScript UI system shared across four analytics
-            teams.
-          </p>
-        </div>
-        <div
-          className={
-            layout === "Editorial Split"
-              ? "mt-[10px] border-l border-[#e5e5e5] pl-[14px]"
-              : "mt-[12px] border-t border-[#ececec] pt-[10px]"
-          }
-        >
-          <p className="text-[9px] font-bold tracking-[0.12em]" style={{ color: accent }}>
-            CORE SKILLS
-          </p>
-          <p className="mt-[6px] text-[9px] leading-[1.6] text-[#52525b]">
-            TypeScript · React · PostgreSQL · Tailwind · Node.js
-          </p>
-        </div>
-      </article>
-    </div>
-  );
-}
-
-function ManageCardDemo() {
-  const [activeFile, setActiveFile] = useState<"swe" | "analyst">("swe");
-  const rows =
-    activeFile === "swe"
-      ? [
-          ["experience", "Kestrel", "Frontend Eng"],
-          ["project", "CampusPulse", "React + SQL"],
-          ["skills", "Core", "TS, React, Go"],
-        ]
-      : [
-          ["experience", "Harbor", "Product Analyst"],
-          ["project", "Northstar", "SQL + Python"],
-          ["skills", "Core", "SQL, dbt, BI"],
-        ];
-
-  return (
-    <div className="mt-[24px] rounded-[15px] border border-[#e5e5e5] bg-[#f7f7f7] p-[16px]">
-      <div className="flex flex-wrap items-center justify-between gap-[8px]">
-        <div className="flex rounded-[8px] border border-[#e4e4e7] bg-white p-[3px]">
-          {(["swe", "analyst"] as const).map((file) => (
-            <button
-              key={file}
-              type="button"
-              aria-pressed={activeFile === file}
-              onClick={() => setActiveFile(file)}
-              className={`rounded-[6px] px-[10px] py-[6px] text-[10px] font-semibold ${activeFile === file ? "bg-[#2563eb] text-white" : "text-[#52525b] hover:bg-[#f4f4f5]"}`}
-            >
-              {file}.csv
-            </button>
-          ))}
-        </div>
-        <span className="font-mono text-[9px] text-[#71717a]">
-          {activeFile === "swe" ? "career_swe_2026.csv" : "career_analyst_2026.csv"}
-        </span>
-      </div>
-      <div className="mt-[12px] overflow-hidden rounded-[8px] border border-[#e5e5e5] bg-white">
-        <table className="w-full border-collapse text-left font-mono text-[9px]">
-          <thead className="bg-[#fafafa] text-[#71717a]">
-            <tr>
-              <th className="px-[9px] py-[8px] font-medium">type</th>
-              <th className="px-[9px] py-[8px] font-medium">org</th>
-              <th className="px-[9px] py-[8px] font-medium">focus</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(([type, organization, focus]) => (
-              <tr key={type} className="border-t border-[#f0f0f0] odd:bg-white even:bg-[#f8fafc]">
-                <td className="px-[9px] py-[9px] text-[#2563eb]">{type}</td>
-                <td className="px-[9px] py-[9px] text-[#27272a]">{organization}</td>
-                <td className="px-[9px] py-[9px] text-[#52525b]">{focus}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="mt-[12px] flex items-center justify-between gap-[8px] text-[10px]">
-        <span className="font-medium text-[#2563eb]">▱ Export anytime</span>
-        <Link href="/editor" className="font-semibold text-[#2563eb]">
-          Try CSV Mode →
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-const resumeFeatures = [
-  {
-    title: "Simple Form Editing",
-    description:
-      "Fill in clean fields for experience, projects, education, and skills. Zero coding or CSV knowledge required.",
-  },
-  {
-    title: "Live Instant Preview",
-    description:
-      "Watch typography, spacing, and page breaks update in real time as you write—so your resume fits cleanly.",
-  },
-  {
-    title: "Curated Themes",
-    description:
-      "Switch accent colors, typography pairings, and layout rhythm in one click without breaking content structure.",
-  },
-  {
-    title: "Optional CSV Mode",
-    description:
-      "Whenever you want bulk edits, version diffs, or data portability, inspect the exact same resume as structured CSV.",
-  },
-  {
-    title: "One-Click PDF Export",
-    description:
-      "Download a crisp, print-ready PDF with real selectable text for job portals, or export clean standalone HTML.",
-  },
-];
-
-function ResumeFeatureIcon({ index }: { index: number }) {
-  const paths = [
-    "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z",
-    "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z",
-    "M12 3a9 9 0 1 0 9 9c0-1.1-.9-2-2-2h-1.4a1.6 1.6 0 0 1-1.3-2.5A2 2 0 0 0 14.7 4H12Z",
-    "M4 4h16v16H4zM8 8h3M8 12h8M8 16h8M14 8h2",
-    "M12 3v12M7 10l5 5 5-5M4 20h16",
-  ];
-
-  return (
-    <span className="grid size-[38px] shrink-0 place-items-center rounded-[9px] border border-[#e4e4e7] bg-white text-[#52525b]">
-      <svg
-        viewBox="0 0 24 24"
-        className="size-[18px]"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {index === 1 && <circle cx="12" cy="12" r="2.5" />}
-        <path d={paths[index]} />
-      </svg>
-    </span>
-  );
-}
-
-function ResumeFeatureDemo() {
-  const [activeFeature, setActiveFeature] = useState(2);
-  const [accent, setAccent] = useState("#2563eb");
-  const [fontStyle, setFontStyle] = useState<"sans" | "serif">("sans");
-  const [projectAdded, setProjectAdded] = useState(false);
-
-  return (
-    <div className="mt-[36px] grid gap-[28px] lg:grid-cols-[0.8fr_1.2fr]">
-      <div>
-        <div role="tablist" aria-label="Resume builder features" className="grid gap-[8px]">
-          {resumeFeatures.map((feature, index) => (
-            <button
-              key={feature.title}
-              type="button"
-              role="tab"
-              aria-selected={activeFeature === index}
-              onClick={() => setActiveFeature(index)}
-              className={`flex items-start gap-[16px] rounded-[10px] border px-[16px] py-[12px] text-left transition-colors ${
-                activeFeature === index
-                  ? "border-[#e4e4e7] bg-[#fafafa]"
-                  : "border-transparent bg-transparent hover:bg-[#f8f9fc]"
-              }`}
-            >
-              <ResumeFeatureIcon index={index} />
-              <span className="min-w-0 pt-[1px]">
-                <span className="block text-[14px] font-bold text-[#1f2837]">{feature.title}</span>
-                <span className="mt-[4px] block text-[13px] leading-[1.55] text-[#697386]">
-                  {feature.description}
-                </span>
+          <div className="mt-5 space-y-4">
+            <div role="group" aria-label="Accent color">
+              <span className="mb-2 block text-[11.5px] font-medium text-zinc-500">
+                Accent color
               </span>
-            </button>
-          ))}
+              <div className="flex flex-wrap gap-2">
+                {accents.map(([label, color]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={accent === color}
+                    aria-label={`${label} accent`}
+                    onClick={() => setAccent(color)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+                      accent === color
+                        ? "border-zinc-900 bg-zinc-900 text-white"
+                        : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-2.5 rounded-full"
+                      style={{ backgroundColor: color }}
+                    />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div
+                role="group"
+                aria-label="Typography preset"
+                className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 text-[12px] font-medium"
+              >
+                {(["Modern Sans", "Editorial Serif"] as const).map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-pressed={fontPreset === preset}
+                    onClick={() => setFontPreset(preset)}
+                    className={`cursor-pointer rounded-md px-3 py-1 ${
+                      fontPreset === preset ? "bg-white text-zinc-950 shadow-2xs" : "text-zinc-600"
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                aria-pressed={autoReflow}
+                onClick={() => setAutoReflow((current) => !current)}
+                className="cursor-pointer rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-[12px] font-medium text-zinc-800 transition-colors hover:border-zinc-900"
+              >
+                {autoReflow ? "− Remove Project" : "+ Test Auto-Reflow"}
+              </button>
+            </div>
+          </div>
         </div>
-        <p className="mt-[14px] rounded-[9px] bg-[#f5f7fb] px-[14px] py-[12px] text-[12px] leading-5 text-[#596579]">
-          <strong className="text-[#1f2837]">Zero coding required:</strong> You never have to touch
-          CSV or code unless you want to. Visual forms handle every section cleanly.
-        </p>
+        <Link
+          href="/editor"
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 self-start whitespace-nowrap rounded-lg bg-zinc-900 px-5 py-2.5 text-[13.5px] font-medium text-white transition-colors hover:bg-zinc-800 sm:w-auto"
+        >
+          Open Design Studio <ArrowIcon />
+        </Link>
       </div>
 
-      <div className="vizify-resume-canvas rounded-[14px] border border-[#e1e6ef] p-[16px]">
-        <div className="flex flex-col gap-[7px]">
-          <div className="flex flex-wrap items-center gap-[7px]">
-            <span className="text-[11px] font-semibold text-[#697386]">Theme:</span>
-            {[
-              ["Blue", "#2563eb"],
-              ["Indigo", "#4f46e5"],
-              ["Emerald", "#059669"],
-              ["Obsidian", "#334155"],
-              ["Crimson", "#dc2626"],
-            ].map(([label, color]) => (
-              <button
-                key={label}
-                type="button"
-                aria-label={`Apply ${label} theme`}
-                aria-pressed={accent === color}
-                onClick={() => setAccent(color)}
-                className={`inline-flex items-center gap-[6px] rounded-full border px-[9px] py-[6px] text-[10px] font-semibold ${
-                  accent === color
-                    ? "border-[#d4d4d8] bg-[#202023] text-white"
-                    : "border-[#e4e4e7] bg-white text-[#52525b] hover:bg-[#f8f9fc]"
-                }`}
-              >
-                <span className="size-[8px] rounded-full" style={{ backgroundColor: color }} />
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-[6px]">
-            {(["sans", "serif"] as const).map((style) => (
-              <button
-                key={style}
-                type="button"
-                onClick={() => setFontStyle(style)}
-                className={`rounded-[7px] px-[9px] py-[6px] text-[10px] font-semibold ${
-                  fontStyle === style
-                    ? "bg-[#1f2837] text-white"
-                    : "border border-[#dfe4ec] bg-white"
-                }`}
-              >
-                {style === "sans" ? "Modern Sans" : "Editorial Serif"}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-[12px] flex flex-wrap items-center justify-between gap-[8px] rounded-[8px] bg-white px-[10px] py-[8px]">
-          <span className="text-[10px] text-[#697386]">
-            Auto-reflow test — no dragging fragile text boxes:
-          </span>
-          <button
-            type="button"
-            onClick={() => setProjectAdded((added) => !added)}
-            className="rounded-[6px] bg-[#1f2837] px-[9px] py-[6px] text-[10px] font-semibold text-white"
+      <div className="vizify-workspace-dots flex items-center justify-center p-4 sm:p-7 lg:col-span-7">
+        <article className="w-full rounded border border-zinc-200 bg-white p-5 shadow-sm sm:p-7">
+          <div
+            className="border-b-2 pb-3.5 transition-colors duration-300"
+            style={{ borderColor: accent }}
           >
-            {projectAdded ? "− Remove New Project" : "+ Insert New Project"}
-          </button>
-        </div>
-
-        <div
-          className={`mt-[12px] min-h-[440px] bg-white p-[20px] shadow-[0_8px_24px_rgba(31,40,55,0.08)] ${fontStyle === "serif" ? "font-serif" : ""}`}
-        >
-          <div className="flex items-start justify-between gap-[12px]">
-            <div>
-              <h3 className="text-[21px] font-bold">Dev Patel</h3>
-              <p className="mt-[3px] text-[10px] text-[#697386]">
-                Toronto, ON · dev@vizify.dev · github.com/devpatel
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p
+                className="text-[20px] font-bold tracking-[-0.02em] text-zinc-950"
+                style={{
+                  fontFamily:
+                    fontPreset === "Editorial Serif"
+                      ? "var(--font-fraunces), Georgia, serif"
+                      : undefined,
+                }}
+              >
+                Dev Patel
               </p>
+              <span className="font-mono text-[10.5px] text-zinc-500">
+                Toronto · dev@vizify.dev
+              </span>
             </div>
-            <span className="rounded-full bg-[#f2f4f8] px-[8px] py-[4px] text-[9px] text-[#697386]">
-              A4 Sheet
-            </span>
+            <p
+              className="mt-0.5 text-[12.5px] font-semibold transition-colors"
+              style={{ color: accent }}
+            >
+              Full-Stack Software Engineer
+            </p>
           </div>
-          <p className="mt-[7px] text-[12px] font-semibold" style={{ color: accent }}>
-            Full-Stack Software Engineer
-          </p>
-          <div className="mt-[12px] h-[2px]" style={{ backgroundColor: accent }} />
-          <p className="mt-[12px] text-[9px] font-bold tracking-[0.12em]" style={{ color: accent }}>
-            EXPERIENCE
-          </p>
-          <div className="mt-[7px] flex justify-between gap-[8px] text-[10px] font-semibold">
-            <span>Software Engineer · Veridian Labs</span>
-            <span className="shrink-0 text-[9px] font-normal text-[#697386]">2024 – Present</span>
-          </div>
-          <ul className="mt-[6px] list-disc space-y-[5px] pl-[14px] text-[9px] leading-[1.55]">
-            <li>
-              Reduced analytics dashboard query latency by 42% by introducing materialized
-              PostgreSQL rollups and incremental client caching.
-            </li>
-            <li>
-              Built an accessible CSV import pipeline validating 15k+ records in-browser with inline
-              row-level error recovery.
-            </li>
-          </ul>
-          <p className="mt-[12px] text-[9px] font-bold tracking-[0.12em]" style={{ color: accent }}>
-            SELECTED PROJECTS
-          </p>
-          <p className="mt-[6px] text-[10px] font-semibold">OpenMetrics CLI</p>
-          <p className="text-[9px] text-[#697386]">TypeScript · Node.js · CSV</p>
-          <p className="mt-[4px] text-[9px] leading-[1.5]">
-            Open-source schema validator and tabular diff utility for structured engineering logs
-            with 840+ developer installs.
-          </p>
-          {projectAdded && (
-            <div className="mt-[10px] border-l-2 pl-[8px]" style={{ borderColor: accent }}>
-              <p className="text-[10px] font-semibold">Campus Event Portal</p>
-              <p className="mt-[3px] text-[9px]">
-                Built a unified registration flow for student organizations.
+          <div className="mt-4">
+            <p
+              className="mb-2 border-b border-zinc-100 pb-1 text-[10px] font-bold uppercase tracking-[0.09em]"
+              style={{ color: accent }}
+            >
+              Experience
+            </p>
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-[12.5px] font-semibold text-zinc-950">
+                Software Engineer · Veridian Labs
               </p>
+              <span className="shrink-0 font-mono text-[10.5px] text-zinc-500">2024 – Present</span>
             </div>
-          )}
-          <div className="mt-[12px] grid grid-cols-2 gap-[12px] border-t border-[#e1e6ef] pt-[10px]">
-            <div>
-              <p className="text-[9px] font-bold tracking-[0.1em]" style={{ color: accent }}>
-                EDUCATION
-              </p>
-              <p className="mt-[4px] text-[9px] font-semibold">B.Sc. Computer Science</p>
-              <p className="text-[8px] text-[#697386]">University of Waterloo · 2020 – 2024</p>
-            </div>
-            <div>
-              <p className="text-[9px] font-bold tracking-[0.1em]" style={{ color: accent }}>
-                TECHNICAL STACK
-              </p>
-              <p className="mt-[4px] text-[8px] leading-[1.5]">
-                TypeScript · React · PostgreSQL · Node.js · Python · Docker
-              </p>
-            </div>
+            <p className="mt-1.5 text-[12px] leading-relaxed text-zinc-600">
+              Reduced analytics query latency by 42% using materialized PostgreSQL rollups and
+              incremental client caching.
+            </p>
           </div>
-          <div className="mt-[14px] flex items-center justify-between border-t border-[#e1e6ef] pt-[8px] text-[8px] text-[#697386]">
-            <span>A4 · 1-Page Auto-Reflow</span>
-            <span>Clean single-column text</span>
+          <div className="mt-4">
+            <p
+              className="mb-2 border-b border-zinc-100 pb-1 text-[10px] font-bold uppercase tracking-[0.09em]"
+              style={{ color: accent }}
+            >
+              Projects
+            </p>
+            <p className="text-[12.5px] font-semibold text-zinc-950">OpenMetrics CLI</p>
+            <p className="mt-0.5 text-[12px] leading-relaxed text-zinc-600">
+              Schema validator and CSV diff utility with 840+ developer installs.
+            </p>
+            {autoReflow && (
+              <div className="mt-4 border-t border-zinc-100 pt-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-[12.5px] font-semibold text-zinc-950">
+                    TransitPulse Live GTFS
+                  </p>
+                  <span className="font-mono text-[10px] text-zinc-500">Auto-Reflowed</span>
+                </div>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-zinc-600">
+                  Real-time commuter delay map handling 12k route pings/minute with margins
+                  preserved automatically.
+                </p>
+              </div>
+            )}
           </div>
-        </div>
+        </article>
       </div>
     </div>
   );
 }
-
-type CareerEntry = {
-  title: string;
-  date: string;
-  organization: string;
-  highlight: string;
-};
-
-type CareerStage = {
-  label: string;
-  presetId: ProfessionPresetId;
-  layout: string;
-  headline: string;
-  description: string;
-  points: string[];
-  name: string;
-  role: string;
-  contact: string;
-  section: string;
-  focus: string;
-  entries: [CareerEntry, CareerEntry];
-};
-
-const careerStages: CareerStage[] = [
-  {
-    label: "Students & Freshers",
-    presetId: "campus",
-    layout: "Campus & Project-First Layout",
-    headline: "Turn projects, coursework, and campus work into a clear story.",
-    description:
-      "When you do not have five years of job titles, standard CV templates leave awkward blank space. Vizify elevates shipped projects, lab work, and technical depth cleanly.",
-    points: [
-      "Project-first section ordering so capstone work and open-source repos lead the page.",
-      "Guided prompts that translate vague academic tasks into concrete engineering or research outcomes.",
-      "Export print-sharp single-page PDFs formatted cleanly for campus placement portals.",
-    ],
-    name: "Rohan Mehta",
-    role: "Final-Year Computer Science Student",
-    contact: "Pune · rohan.mehta@vizify.dev · github.com/rohan-m",
-    section: "Selected Projects",
-    focus: "TypeScript · React · Python · SQL · Git · Docker",
-    entries: [
-      {
-        title: "Distributed Quiz Engine",
-        date: "Spring 2026",
-        organization: "Capstone Project · Go, WebSockets, React",
-        highlight:
-          "Built real-time classroom polling with optimistic updates and CSV gradebook exports for 240 concurrent students.",
-      },
-      {
-        title: "Transit Delay Visualizer",
-        date: "Winter 2025",
-        organization: "Open Source · Python, DuckDB",
-        highlight:
-          "Parsed 6 months of public bus GTFS feeds into interactive route reliability heatmaps.",
-      },
-    ],
-  },
-  {
-    label: "Internship Applicants",
-    presetId: "campus",
-    layout: "Multi-Track Internship Focus",
-    headline: "Tailor one structured career record for ten different summer roles.",
-    description:
-      "Applying to backend, frontend, and data internships usually means juggling broken Word copies. Keep one CSV source of truth and surface the right projects for each application.",
-    points: [
-      "Toggle project highlights in or out without reformatting margins or breaking page alignment.",
-      "Highlight coursework, hackathons, and club leadership with balanced visual hierarchy.",
-      "Prepare clean, ATS-readable typography that recruiters can scan in seconds.",
-    ],
-    name: "Maya Lin",
-    role: "Software & Data Internship Candidate",
-    contact: "Toronto · maya.lin@vizify.dev · linkedin.com/in/mayalin",
-    section: "Hands-on Experience & Hackathons",
-    focus: "JavaScript · Python · React · SQL · Figma · Pandas",
-    entries: [
-      {
-        title: "Undergraduate Research Assistant",
-        date: "2025 – Present",
-        organization: "HCI Visualization Lab",
-        highlight:
-          "Designed interactive scatter-plot brushing prototypes tested across 18 usability sessions.",
-      },
-      {
-        title: "Hackathon Finalist — MedRoute",
-        date: "Nov 2025",
-        organization: "36-Hour Build · Next.js, Postgres",
-        highlight:
-          "Shipped an offline-first clinic triage tracker with instant CSV handoff for volunteer nurses.",
-      },
-    ],
-  },
-  {
-    label: "Software Engineers",
-    presetId: "engineer",
-    layout: "Systems & Architecture Focus",
-    headline: "Treat your career history like structured data, not fragile formatting.",
-    description:
-      "Edit in clean visual forms when iterating quickly, or inspect the underlying CSV whenever you want versionable, portable career entries across backend, full-stack, and systems roles.",
-    points: [
-      "Maintain one canonical dataset of systems built, scale constraints, and shipped architecture.",
-      "Switch between concise 1-page recruiter views and technical deep-dive layouts effortlessly.",
-      "Zero broken line wraps, clean monospace metadata, and portable CSV export you own forever.",
-    ],
-    name: "Arjun Nair",
-    role: "Senior Software Engineer",
-    contact: "San Francisco · arjun@vizify.dev · github.com/arjunnair",
-    section: "Engineering Experience",
-    focus: "Go · TypeScript · PostgreSQL · Redis · Kubernetes · AWS",
-    entries: [
-      {
-        title: "Senior Backend Engineer",
-        date: "2023 – Present",
-        organization: "Meridian Cloud",
-        highlight:
-          "Redesigned webhook delivery queues in Go and Redis, reducing p99 retry latency from 4.2s to 380ms.",
-      },
-      {
-        title: "Software Engineer",
-        date: "2021 – 2023",
-        organization: "Stackline Commerce",
-        highlight:
-          "Built multi-tenant catalog indexing pipelines processing 1.8M SKU updates daily with zero downtime.",
-      },
-    ],
-  },
-  {
-    label: "Data Analysts",
-    presetId: "analyst",
-    layout: "Decision & Metric Clarity",
-    headline: "Surface measurable business decisions, not a laundry list of tools.",
-    description:
-      "Recruiters want to see how your SQL models, dashboards, and experiments drove product or revenue decisions. Vizify keeps metrics scannable and visually crisp.",
-    points: [
-      "Tabular-numeral typography keeps financial figures, percentages, and timelines aligned.",
-      "Work directly with CSV tables if you prefer managing your experience records like a dataset.",
-      "Pair technical stacks (SQL, dbt, Python) cleanly alongside domain impact bullets.",
-    ],
-    name: "Priya Krishnan",
-    role: "Product Data Analyst",
-    contact: "London · priya.k@vizify.dev · portfolio.vizify.dev/priya",
-    section: "Analytics Impact",
-    focus: "SQL · Python · dbt · BigQuery · Looker · A/B Testing",
-    entries: [
-      {
-        title: "Product Data Analyst",
-        date: "2023 – Present",
-        organization: "Harbor Fintech",
-        highlight:
-          "Identified a 19% onboarding drop-off via funnel cohort analysis in dbt + BigQuery, guiding a 2-step KYC redesign.",
-      },
-      {
-        title: "Business Intelligence Analyst",
-        date: "2021 – 2023",
-        organization: "Cinder Logistics",
-        highlight:
-          "Consolidated 14 regional spreadsheet trackers into one executive Looker model refreshed hourly.",
-      },
-    ],
-  },
-  {
-    label: "Business & Product",
-    presetId: "product",
-    layout: "Product & Strategy Narrative",
-    headline: "Frame cross-functional outcomes with editorial restraint.",
-    description:
-      "Product managers, strategy leads, and operations specialists need resumes that read like sharp memos — clear problem framing, ownership, and shipped outcomes.",
-    points: [
-      "Editorial typography presets designed for executive readability and calm white space.",
-      "Separate strategic initiatives, launches, and cross-functional leadership cleanly.",
-      "Tailor emphasis between B2B SaaS, growth, or platform PM roles from one master workspace.",
-    ],
-    name: "Elena Alvarez",
-    role: "Senior Product Manager",
-    contact: "New York · elena@vizify.dev · linkedin.com/in/elena-pm",
-    section: "Product Leadership",
-    focus: "Product Strategy · SQL · User Research · Pricing · B2B SaaS · Roadmapping",
-    entries: [
-      {
-        title: "Senior Product Manager — Core Workflow",
-        date: "2023 – Present",
-        organization: "Latticework Docs",
-        highlight:
-          "Led a 9-person engineering and design squad to launch collaborative templates, lifting team activation across SMB accounts.",
-      },
-      {
-        title: "Product Manager",
-        date: "2020 – 2023",
-        organization: "Kite Payments",
-        highlight:
-          "Shipped self-serve invoice reconciliation workflows cutting manual finance support tickets by 34%.",
-      },
-    ],
-  },
-  {
-    label: "Experienced",
-    presetId: "engineer",
-    layout: "Executive Scope & Focus",
-    headline: "Condense a decade of work without losing senior judgment.",
-    description:
-      "Managing 8+ years of roles, advisory work, and speaking engagements gets messy fast. Vizify lets you keep your complete career archive structured while exporting focused 1- or 2-page views.",
-    points: [
-      "Archive older roles safely in your structured dataset without deleting them permanently.",
-      "Highlight leadership scope, team scale, and architectural or commercial ownership cleanly.",
-      "Spin up role-specific versions for Staff IC, Engineering Manager, or VP tracks in minutes.",
-    ],
-    name: "David Okafor",
-    role: "Engineering Manager — Platform",
-    contact: "Austin · david@vizify.dev · github.com/dokafor",
-    section: "Leadership & Track Record",
-    focus: "Org Design · Distributed Systems · Hiring · Technical Strategy · SOC2 · Go",
-    entries: [
-      {
-        title: "Engineering Manager",
-        date: "2022 – Present",
-        organization: "Clearpath Health",
-        highlight:
-          "Scaled platform engineering from 6 to 18 engineers across 3 squads while maintaining 99.98% API reliability.",
-      },
-      {
-        title: "Staff Software Engineer",
-        date: "2019 – 2022",
-        organization: "Clearpath Health",
-        highlight:
-          "Defined company-wide observability standards and mentored 10+ mid-level engineers to senior promotions.",
-      },
-    ],
-  },
-  {
-    label: "Career Switchers",
-    presetId: "engineer",
-    layout: "Transferable Strengths Layout",
-    headline: "Bridge prior domain mastery with your new target craft.",
-    description:
-      "Standard reverse-chronological resumes bury transferable strengths. Vizify helps you foreground relevant projects, certifications, and cross-domain proof points right where reviewers look first.",
-    points: [
-      "Reorder sections freely so newly built projects and skills lead ahead of unrelated legacy titles.",
-      "Reframe domain knowledge (healthcare, finance, teaching, ops) as a concrete differentiator.",
-      "Compare your transferable proof points against target job descriptions with clarity.",
-    ],
-    name: "Clara Novak",
-    role: "Transitioning to UX & Frontend Engineering",
-    contact: "Berlin · clara.novak@vizify.dev · clara.vizify.dev",
-    section: "Transferable Projects & Background",
-    focus: "React · TypeScript · Accessibility · Figma · Process Design · User Testing",
-    entries: [
-      {
-        title: "Interactive Patient Intake Builder",
-        date: "2026",
-        organization: "Independent Build · React, TypeScript, WCAG AA",
-        highlight:
-          "Applied 5 years of clinical operations knowledge to build an accessible multi-step intake form reducing patient input friction.",
-      },
-      {
-        title: "Clinical Operations Coordinator",
-        date: "2021 – 2025",
-        organization: "Nordic Care Group",
-        highlight:
-          "Mapped scheduling bottlenecks across 4 clinics and partnered with software vendors to streamline intake tooling.",
-      },
-    ],
-  },
-];
-
-const improvementExamples = [
-  {
-    label: "College Project",
-    before: "Built a web app for college.",
-    after:
-      "Engineered a full-stack campus event portal in React and PostgreSQL, streamlining registration for 1,200+ students across 14 clubs.",
-    reason: "Adds stack specificity, audience scope, and concrete outcome.",
-  },
-  {
-    label: "Summer Intern",
-    before: "Helped the data team make weekly reports in Excel.",
-    after:
-      "Automated 6 weekly retention reports in SQL and Python, reducing recurring manual analyst prep from 5 hours to 15 minutes.",
-    reason: "Clarifies ownership and measurable time saved without inventing duties.",
-  },
-  {
-    label: "Career Switch",
-    before: "Managed customer emails and tracked support issues.",
-    after:
-      "Analyzed 400+ monthly support tickets to categorize top onboarding friction points, informing 3 product UX fixes with engineering.",
-    reason: "Translates operations experience into product-focused problem solving.",
-  },
-];
-
-const improvementDemoStages = [
-  { example: 0, target: "Frontend SWE", trimmed: false, durationMs: 2000 },
-  { example: 1, target: "Data Analyst", trimmed: false, durationMs: 4000 },
-  { example: 2, target: null, trimmed: true, durationMs: 3000 },
-] as const;
 
 const csvCareerRows = [
   {
@@ -1535,89 +980,42 @@ const careerVersions = [
   },
 ];
 
-const workflowSteps = [
-  {
-    number: "01",
-    status: "Available Now",
-    title: "Create your resume",
-    copy: "Build cleanly with guided visual forms or optional CSV entries, curated themes, and instant live A4 preview.",
-  },
-  {
-    number: "02",
-    status: "In Development",
-    title: "Improve your content",
-    copy: "Refine weak bullets into concrete impact statements and surface unique projects with inline AI diffs.",
-  },
-  {
-    number: "03",
-    status: "Coming Soon",
-    title: "Tailor it to opportunities",
-    copy: "Inspect structural readability with ATS Observer and adjust emphasis cleanly for each job description.",
-  },
-  {
-    number: "04",
-    status: "Available Now",
-    title: "Apply with confidence",
-    copy: "Export print-sharp PDF or HTML versions and keep your structured career data ready for the next step.",
-  },
-];
-
 const footerTargets: Record<string, string> = {
-  "CSV Data Model": "#data-control",
-  "AI Content Tools": "#improve",
-  "ATS Observer": "#optimize",
-  "Curated Themes": "#create",
+  "AI Tailor Chat": "#experience",
+  "ATS Observer": "#experience",
   "CSV Mode": "#data-control",
-  "Career Presets": "#career-stages",
-  "How It Works": "#how-it-works",
-  "Explore Workspace": "#experience",
+  "Product Tour": "#experience",
+  "How It Works": "#data-control",
   FAQ: "#faq",
-  "Data Ownership": "#data-control",
-  "Browser-Local Privacy": "#data-control",
+  Privacy: "/privacy",
   "Terms of Use": "/terms",
 };
 
 export default function LaunchPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [heroAccent, setHeroAccent] = useState("#2563eb");
-  const [activeCareerStage, setActiveCareerStage] = useState(0);
-  const [activeCareerEntry, setActiveCareerEntry] = useState(0);
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
-  const [activeImprovement, setActiveImprovement] = useState(0);
-  const [activeTailorTarget, setActiveTailorTarget] = useState<
-    "Frontend SWE" | "Data Analyst" | null
-  >("Frontend SWE");
-  const [activeDemoStep, setActiveDemoStep] = useState(0);
-  const [isBulletTrimmed, setIsBulletTrimmed] = useState(false);
-  const [comparisonView, setComparisonView] = useState<"Flat CV" | "Elevated">("Elevated");
-  const [demoPlaying, setDemoPlaying] = useState(true);
-  const [activeJobDescription, setActiveJobDescription] = useState<"Frontend" | "Analyst">(
-    "Frontend",
-  );
   const [selectedCsvRow, setSelectedCsvRow] = useState(0);
-  const [enabledCsvRows, setEnabledCsvRows] = useState<string[]>(
-    csvCareerRows.map((row) => row.role),
-  );
+  const [enabledCsvRows, setEnabledCsvRows] = useState<string[]>(careerVersions[0].rows);
   const [activeCareerVersion, setActiveCareerVersion] = useState(0);
-  const [activeWorkflowStep, setActiveWorkflowStep] = useState(0);
-
-  useEffect(() => {
-    if (!demoPlaying) return;
-
-    const timer = window.setTimeout(() => {
-      const nextStep = (activeDemoStep + 1) % improvementDemoStages.length;
-      const stage = improvementDemoStages[nextStep];
-      setActiveDemoStep(nextStep);
-      setActiveImprovement(stage.example);
-      setActiveTailorTarget(stage.target);
-      setIsBulletTrimmed(stage.trimmed);
-    }, improvementDemoStages[activeDemoStep].durationMs);
-
-    return () => window.clearTimeout(timer);
-  }, [activeDemoStep, demoPlaying]);
+  const [workspaceTab, setWorkspaceTab] = useState<"build" | "ai">("build");
+  const [workspacePreview, setWorkspacePreview] = useState<"ai" | "ats">("ai");
+  const footerActions: Record<string, () => void> = {
+    "AI Tailor Chat": () => {
+      setWorkspaceTab("ai");
+      setWorkspacePreview("ai");
+    },
+    "ATS Observer": () => {
+      setWorkspaceTab("ai");
+      setWorkspacePreview("ats");
+    },
+  };
 
   return (
-    <div id="top" className="relative min-h-screen overflow-x-clip bg-paper text-ink">
+    <div
+      id="top"
+      className="vizify-landing relative min-h-screen overflow-x-clip bg-paper text-ink"
+    >
       <header className="sticky top-0 z-30 flex h-[64px] items-center justify-between border-b border-[#edf0f5] bg-white/90 px-[16px] font-[family-name:var(--font-plus-jakarta)] backdrop-blur-md sm:px-[40px]">
         <Link href="/" aria-label="Vizify home" className="relative z-10">
           <LandingLogo />
@@ -1628,16 +1026,10 @@ export default function LaunchPage() {
           className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-[28px] text-[13px] font-medium text-[#3d4656] md:flex"
         >
           <a href="#experience" className="hover:text-[#3155c8]">
-            Explore
-          </a>
-          <a href="#create" className="hover:text-[#3155c8]">
-            Features
-          </a>
-          <a href="#how-it-works" className="hover:text-[#3155c8]">
-            How It Works
+            Product
           </a>
           <a href="#data-control" className="hover:text-[#3155c8]">
-            About
+            How It Works
           </a>
           <a href="#faq" className="hover:text-[#3155c8]">
             FAQ
@@ -1670,10 +1062,8 @@ export default function LaunchPage() {
           >
             <div className="grid gap-[3px]">
               {[
-                ["Explore", "#experience"],
-                ["Features", "#create"],
-                ["How It Works", "#how-it-works"],
-                ["About", "#data-control"],
+                ["Product", "#experience"],
+                ["How It Works", "#data-control"],
                 ["FAQ", "#faq"],
               ].map(([label, target]) => (
                 <a
@@ -1713,617 +1103,276 @@ export default function LaunchPage() {
           style={{ "--hero-accent": `${heroAccent}14` } as React.CSSProperties}
           onPointerMove={(event) => {
             const bounds = event.currentTarget.getBoundingClientRect();
-            if (!bounds.width || !bounds.height) return;
-            event.currentTarget.style.setProperty(
-              "--hero-pointer-x",
-              `${Math.round(((event.clientX - bounds.left) / bounds.width) * 100)}%`,
-            );
-            event.currentTarget.style.setProperty(
-              "--hero-pointer-y",
-              `${Math.round(((event.clientY - bounds.top) / bounds.height) * 100)}%`,
-            );
+            event.currentTarget.style.setProperty("--grid-x", `${event.clientX - bounds.left}px`);
+            event.currentTarget.style.setProperty("--grid-y", `${event.clientY - bounds.top}px`);
+            event.currentTarget.style.setProperty("--grid-spot-opacity", "1");
           }}
           onPointerLeave={(event) => {
-            event.currentTarget.style.setProperty("--hero-pointer-x", "50%");
-            event.currentTarget.style.setProperty("--hero-pointer-y", "42%");
+            event.currentTarget.style.setProperty("--grid-spot-opacity", "0");
           }}
         >
-          <p className="text-[14px] font-semibold sm:text-[15px]" style={{ color: heroAccent }}>
-            Build. Improve. Tailor. Get noticed.
-          </p>
-          <h1 className="mx-auto mt-[18px] max-w-[720px] text-[36px] font-bold leading-[1.04] tracking-[-0.055em] text-[#101827] sm:text-[58px]">
-            Your career deserves
-            <br />
-            more than a resume.
-          </h1>
-          <p className="mx-auto mt-[22px] max-w-[520px] text-[17px] leading-[1.55] text-[#657087] sm:text-[18px]">
-            One structured career file that connects your projects, CSV data, honest AI rewrites,
-            and job-specific tailoring—ready to export cleanly whenever opportunity knocks.
-          </p>
-          <div className="mt-[30px] flex flex-col items-center justify-center gap-[12px] sm:flex-row">
-            <Link
-              href="/editor"
-              className="flex h-[48px] w-full items-center justify-center gap-[12px] rounded-[8px] bg-[#111827] px-[22px] text-[14px] font-semibold text-white shadow-[0_8px_18px_rgba(17,24,39,0.1)] sm:w-auto sm:min-w-[204px]"
-            >
-              Start Building Free <ArrowIcon />
-            </Link>
-            <Link
-              href="#data-control"
-              className="flex h-[48px] w-full items-center justify-center rounded-[8px] border border-[#e4e4e7] bg-white px-[22px] text-[14px] font-semibold text-[#111827] sm:w-auto sm:min-w-[224px]"
-            >
-              See How CSV Sync Works
-            </Link>
-          </div>
-          <div className="mt-[24px] flex flex-wrap items-center justify-center gap-x-[20px] gap-y-[12px] text-[12px] text-[#657087] sm:text-[13px]">
-            <p>
-              Resume Builder &amp; CSV Sync:{" "}
-              <strong className="ml-[5px] text-[#353d50]">Available Now</strong>
-            </p>
-            <span aria-hidden="true" className="text-[#9ca3af]">
-              ·
-            </span>
-            <p>
-              AI Tailor Chat: <strong className="ml-[5px] text-[#353d50]">In Development</strong>
-            </p>
-            <span aria-hidden="true" className="text-[#9ca3af]">
-              ·
-            </span>
-            <p>
-              ATS Observer: <strong className="ml-[5px] text-[#353d50]">Coming Soon</strong>
-            </p>
-          </div>
-          <WorkspaceDemo accent={heroAccent} setAccent={setHeroAccent} />
-        </section>
-
-        <section id="experience" className="bg-[#fafafa] px-[24px] py-[96px] sm:px-[40px]">
-          <SectionHeading
-            eyebrow="The Vizify Experience"
-            title="Everything your resume journey needs."
-            copy="Start with the resume builder and structured CSV workspace available today, with honest AI refinement and application-prep tools rolling out right beside it."
+          <div
+            aria-hidden="true"
+            className="vizify-hero-grid-spotlight pointer-events-none absolute inset-0 z-0"
           />
-          <div className="mx-auto mt-[48px] grid max-w-[1180px] gap-[18px] lg:grid-cols-2">
-            {[
-              [
-                "Create",
-                "Available Now",
-                "Create a resume that represents your skills, experience and potential.",
-                "Resume Builder · Live Preview · Themes · Customization · Export",
-                "green",
-              ],
-              [
-                "Manage",
-                "Available Now",
-                "Structured power without the code—keep your career data portable, clean, and versionable without compiling raw markup.",
-                "Structured CSV Data · Form Editing · Portability · Multi-Version",
-                "green",
-              ],
-              [
-                "Improve",
-                "In Development",
-                "Turn your existing resume into a stronger representation of your abilities.",
-                "AI Tailor Chat · Resume Differentiator · Inline Content Refinement",
-                "blue",
-              ],
-              [
-                "Optimize",
-                "Coming Soon",
-                "Understand your resume better and prepare it for the opportunities you're targeting.",
-                "ATS Observer · Job-Specific Tailoring · JD Analysis",
-                "gray",
-              ],
-            ].map(([title, status, copy, tags, tone]) => (
-              <article
-                key={title}
-                className="rounded-[16px] border border-[#e1e6ef] bg-white p-[24px] shadow-[0_10px_30px_rgba(31,40,55,0.04)]"
-              >
-                <div className="flex items-center justify-between gap-[12px]">
-                  <div className="flex items-center gap-[10px]">
-                    <ExperienceCardIcon title={title} />
-                    <h3 className="text-[18px] font-bold">{title}</h3>
-                  </div>
-                  <span
-                    className={`shrink-0 text-[10px] font-semibold ${
-                      tone === "green"
-                        ? "text-[#31826b]"
-                        : tone === "blue"
-                          ? "text-[#4f67b7]"
-                          : "text-[#71717a]"
-                    }`}
-                  >
-                    {status}
-                  </span>
-                </div>
-                <p className="mt-[14px] max-w-[520px] text-[15px] leading-6 text-[#697386]">
-                  {copy}
-                </p>
-                <p className="mt-[12px] text-[12px] font-semibold text-[#4d5669]">{tags}</p>
-                {title === "Create" && <CreateCardDemo />}
-                {title === "Manage" && <ManageCardDemo />}
-                {title === "Improve" && (
-                  <div className="mt-[24px] rounded-[12px] bg-[#171719] p-[16px] text-[10px] leading-[1.6] text-white">
-                    <p className="text-[#ee5972] line-through">
-                      − Worked on backend API endpoints for checkout.
-                    </p>
-                    <p className="mt-[8px] text-[#91e4c2]">
-                      + Implemented idempotent Stripe webhook handlers in Node.js, eliminating
-                      duplicate order retries during peak traffic.
-                    </p>
-                  </div>
-                )}
-                {title === "Optimize" && (
-                  <ul className="mt-[24px] grid gap-[10px] rounded-[12px] border border-[#e5e5e5] bg-[#fafafa] p-[16px] text-[11px] text-[#52525b]">
-                    {[
-                      "Selectable single-column text",
-                      "Standard section headings",
-                      "Role keyword gap highlights",
-                      "JD requirement mapping",
-                    ].map((item) => (
-                      <li key={item} className="flex items-center gap-[8px]">
-                        <span className="text-[#71717a]" aria-hidden="true">
-                          ◎
-                        </span>
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section id="create" className="bg-white px-[24px] py-[96px] text-[#101827] sm:px-[40px]">
-          <div className="mx-auto max-w-[1180px]">
-            <div className="flex flex-col items-start justify-between gap-[24px] sm:flex-row sm:items-end">
-              <div>
-                <div className="flex flex-wrap items-center gap-[10px]">
-                  <p className="text-[13px] font-semibold text-[#3155c8]">
-                    Clean structure that stays intact
-                  </p>
-                  <span className="font-mono text-[11px] text-[#31826b]">Available Now</span>
-                </div>
-                <h2 className="mt-[14px] text-[38px] font-bold leading-[1.12] tracking-[-0.04em] sm:text-[52px]">
-                  Your experience. Your style. Your resume.
-                </h2>
-                <p className="mt-[18px] text-[17px] leading-7 text-[#697386]">
-                  Add a new project or internship and watch spacing reflow automatically—never drag
-                  fragile text boxes or wrestle with broken margins again.
-                </p>
-              </div>
+          <div className="relative z-10">
+            <p className="text-[14px] font-semibold sm:text-[15px]" style={{ color: heroAccent }}>
+              Build. Improve. Tailor. Get noticed.
+            </p>
+            <h1 className="mx-auto mt-[18px] max-w-[720px] text-[36px] font-bold leading-[1.04] tracking-[-0.055em] text-[#101827] sm:text-[58px]">
+              Your career deserves
+              <br />
+              more than a resume.
+            </h1>
+            <p className="mx-auto mt-[22px] max-w-[520px] text-[17px] leading-[1.55] text-[#657087] sm:text-[18px]">
+              Keep your experience and projects in one structured profile. Edit with guided forms,
+              switch to CSV for portable control, and export a polished resume for each opportunity.
+              CSV editing is always optional.
+            </p>
+            <div className="mt-[30px] flex flex-col items-center justify-center gap-[12px] sm:flex-row">
               <Link
                 href="/editor"
-                className="mt-[26px] inline-flex h-[52px] items-center rounded-[9px] bg-[#111827] px-[18px] text-[14px] font-bold text-white"
+                className="flex h-[48px] w-full items-center justify-center gap-[12px] rounded-[8px] bg-[#111827] px-[22px] text-[14px] font-semibold text-white shadow-[0_8px_18px_rgba(17,24,39,0.1)] transition-colors hover:bg-[#27272a] sm:w-auto sm:min-w-[204px]"
               >
-                Launch Resume Builder <span className="ml-[10px]">→</span>
+                Start Building Free <ArrowIcon />
+              </Link>
+              <Link
+                href="#data-control"
+                className="flex h-[48px] w-full items-center justify-center rounded-[8px] border border-[#e4e4e7] bg-white px-[22px] text-[14px] font-semibold text-[#111827] transition-colors hover:bg-[#f4f4f5] sm:w-auto sm:min-w-[224px]"
+              >
+                See How CSV Editing Works
               </Link>
             </div>
-            <ResumeFeatureDemo />
+            <div className="mt-[24px] flex flex-wrap items-center justify-center gap-x-[20px] gap-y-[12px] text-[12px] text-[#657087] sm:text-[13px]">
+              <p>
+                Resume Builder &amp; CSV Editing:{" "}
+                <strong className="ml-[5px] text-[#353d50]">Available Now</strong>
+              </p>
+              <span aria-hidden="true" className="text-[#9ca3af]">
+                ·
+              </span>
+              <p>
+                AI Tailor Chat: <strong className="ml-[5px] text-[#353d50]">In Development</strong>
+              </p>
+              <span aria-hidden="true" className="text-[#9ca3af]">
+                ·
+              </span>
+              <p>
+                ATS Observer: <strong className="ml-[5px] text-[#353d50]">Coming Soon</strong>
+              </p>
+            </div>
+            <WorkspaceDemo accent={heroAccent} setAccent={setHeroAccent} />
           </div>
         </section>
 
         <section
-          id="improve"
-          className="vizify-ai-improvement bg-[#0d0d0f] px-[24px] py-[88px] text-white sm:px-[40px] sm:py-[104px]"
+          id="experience"
+          className="border-b border-zinc-200 bg-white px-4 py-14 sm:px-6 sm:py-20 lg:px-8"
         >
-          <div className="mx-auto max-w-[1180px]">
-            <header className="flex flex-col justify-between gap-[22px] lg:flex-row lg:items-end">
-              <div className="max-w-[860px]">
-                <div className="flex flex-wrap items-center gap-[10px]">
-                  <span className="text-[13px] font-semibold text-[#9b8cff]">
-                    AI-Powered Improvement
-                  </span>
-                  <span className="font-mono text-[11px] text-[#9da8bd]">In Development</span>
-                </div>
-                <h2 className="mt-[14px] text-[36px] font-bold leading-[1.08] tracking-[-0.04em] sm:text-[48px]">
-                  Don&apos;t just write your resume. Make it stronger.
+          <div className="mx-auto max-w-6xl">
+            <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+              <div className="max-w-xl">
+                <p className="text-[12.5px] font-semibold tracking-wide text-blue-600">
+                  All tools live in your browser
+                </p>
+                <h2 className="mt-2 text-[clamp(1.75rem,3.2vw,2.45rem)] leading-[1.1] font-bold tracking-[-0.03em] text-balance text-zinc-950">
+                  Everything you need in one workspace.
                 </h2>
-                <p className="mt-[14px] max-w-[800px] text-[15px] leading-7 text-[#b8b8c0] sm:text-[16px]">
-                  No generic chatbot bubbles. Vizify&apos;s upcoming AI tools run like Raycast-speed
-                  command diffs—sharpening what you actually built while keeping every fact
-                  verifiable.
-                </p>
               </div>
-              <button
-                type="button"
-                aria-pressed={demoPlaying}
-                onClick={() => setDemoPlaying((playing) => !playing)}
-                className="shrink-0 rounded-[9px] border border-[#3b3b40] bg-[#161618] px-[14px] py-[10px] text-[12px] font-semibold text-white transition-colors hover:bg-[#202023]"
+              <div
+                role="tablist"
+                aria-label="Vizify workspace tools"
+                className="no-scrollbar flex max-w-full shrink-0 items-center gap-1 overflow-x-auto rounded-xl border border-zinc-200 bg-zinc-100 p-1 self-start lg:self-auto"
               >
-                {demoPlaying ? "Pause Live Demo" : "Play Live Demo"}
-              </button>
-            </header>
-            <div className="mt-[30px] grid gap-[16px] lg:grid-cols-3">
-              <article className="flex min-w-0 flex-col rounded-[14px] border border-[#343437] bg-[#171719] p-[20px] sm:p-[22px]">
-                <div className="flex items-center justify-between gap-[8px] border-b border-[#343437] pb-[15px]">
-                  <div className="flex min-w-0 items-center gap-[10px]">
-                    <span className="text-[#9b8cff]">
-                      <ImprovementIcon kind="diff" />
-                    </span>
-                    <h3 className="text-[16px] font-bold">AI Content Diff</h3>
-                  </div>
-                  <span className="shrink-0 font-mono text-[10px] text-[#9da8bd]">
-                    In Development
-                  </span>
-                </div>
-                <p className="mt-[16px] text-[13px] leading-6 text-[#c2c2c8]">
-                  Turn vague one-liners into concrete, impact-driven bullets with transparent
-                  before-and-after diffs.
-                </p>
-                <div className="mt-[16px] flex flex-wrap gap-[7px]">
-                  {improvementExamples.map((example, index) => (
-                    <button
-                      key={example.label}
-                      type="button"
-                      aria-pressed={activeImprovement === index}
-                      onClick={() => setActiveImprovement(index)}
-                      className={`rounded-[8px] border px-[10px] py-[7px] text-[11px] font-semibold transition-colors ${
-                        activeImprovement === index
-                          ? "border-[#6249ef] bg-[#5b3cf0] text-white"
-                          : "border-[#37373b] bg-[#202023] text-[#d0d0d5] hover:bg-[#29292d]"
-                      }`}
-                    >
-                      {example.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="mt-[16px] grid gap-[8px]">
+                <button
+                  id="workspace-tab-build"
+                  type="button"
+                  role="tab"
+                  aria-selected={workspaceTab === "build"}
+                  aria-controls="workspace-panel-build"
+                  onClick={() => setWorkspaceTab("build")}
+                  className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors ${
+                    workspaceTab === "build"
+                      ? "bg-white font-semibold text-zinc-950 shadow-2xs"
+                      : "text-zinc-600 hover:text-zinc-950"
+                  }`}
+                >
+                  <WorkspaceShortcutIcon name="palette" size="tab" />
+                  Build &amp; Style
+                </button>
+                <button
+                  id="workspace-tab-ai"
+                  type="button"
+                  role="tab"
+                  aria-selected={workspaceTab === "ai"}
+                  aria-controls="workspace-panel-ai"
+                  onClick={() => setWorkspaceTab("ai")}
+                  className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors ${
+                    workspaceTab === "ai"
+                      ? "bg-white font-semibold text-zinc-950 shadow-2xs"
+                      : "text-zinc-600 hover:text-zinc-950"
+                  }`}
+                >
+                  <WorkspaceShortcutIcon name="ai" size="tab" />
+                  AI Chat &amp; ATS
+                </button>
+              </div>
+            </div>
+
+            <div
+              id="workspace-panel-build"
+              role="tabpanel"
+              aria-labelledby="workspace-tab-build"
+              hidden={workspaceTab !== "build"}
+              className={`mt-8 ${workspaceTab === "build" ? "block" : "hidden"}`}
+            >
+              <CreateCardDemo />
+            </div>
+            <div
+              id="workspace-panel-ai"
+              role="tabpanel"
+              aria-labelledby="workspace-tab-ai"
+              hidden={workspaceTab !== "ai"}
+              className={`mx-auto mt-[30px] max-w-[1152px] ${
+                workspaceTab === "ai" ? "block" : "hidden"
+              }`}
+            >
+              <div className="grid min-h-[336px] overflow-hidden rounded-[16px] border border-[#27272a] bg-[#0b0c10] text-white lg:grid-cols-[5fr_7fr]">
+                <div className="flex flex-col justify-between gap-[24px] border-b border-white/10 p-[24px] sm:p-[32px] lg:border-b-0 lg:border-r">
                   <div
                     role="group"
-                    aria-label="AI content diff preview"
-                    data-demo-playing={demoPlaying}
-                    className="vizify-ai-diff-preview overflow-hidden rounded-[9px] border border-[#333337] bg-[#101012]"
+                    aria-label="Workspace AI preview"
+                    className="flex w-fit gap-[2px] rounded-[8px] border border-white/10 bg-white/[0.04] p-[2px] text-[12px] font-medium"
                   >
-                    <div className="border-b border-[#333337] px-[13px] py-[12px]">
-                      <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#a0a0a8]">
-                        Before
-                      </p>
-                      <p
-                        key={`before-${activeImprovement}`}
-                        className="vizify-demo-content mt-[7px] text-[12px] leading-5 text-[#e47c83] line-through decoration-[#b54f59]"
-                      >
-                        − {improvementExamples[activeImprovement].before}
-                      </p>
-                    </div>
-                    <div className="bg-[#17151d] px-[13px] py-[12px]">
-                      <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#b5a8ff]">
-                        Proposed After
-                      </p>
-                      <p
-                        key={`after-${activeImprovement}`}
-                        className="vizify-demo-content mt-[7px] font-mono text-[12px] leading-5 text-[#6cd8b2]"
-                      >
-                        + {improvementExamples[activeImprovement].after}
-                      </p>
-                    </div>
-                    <p
-                      key={`reason-${activeImprovement}`}
-                      className="vizify-demo-content border-t border-[#333337] bg-[#101012] px-[13px] py-[10px] text-[11px] leading-5 text-[#b8b8c0]"
-                    >
-                      {improvementExamples[activeImprovement].reason}
-                    </p>
-                  </div>
-                </div>
-              </article>
-
-              <article className="flex min-w-0 flex-col rounded-[14px] border border-[#343437] bg-[#171719] p-[20px] sm:p-[22px]">
-                <div className="flex items-center justify-between gap-[8px] border-b border-[#343437] pb-[15px]">
-                  <div className="flex min-w-0 items-center gap-[10px]">
-                    <span className="text-[#9b8cff]">
-                      <ImprovementIcon kind="tailor" />
-                    </span>
-                    <h3 className="text-[16px] font-bold">AI Tailor Chat</h3>
-                  </div>
-                  <span className="shrink-0 font-mono text-[10px] text-[#9da8bd]">
-                    In Development
-                  </span>
-                </div>
-                <p className="mt-[16px] text-[13px] leading-6 text-[#c2c2c8]">
-                  Issue focused refinement commands to reshape experience entries for a specific
-                  target role—without losing your voice.
-                </p>
-                <div
-                  role="group"
-                  aria-label="AI tailor demo"
-                  className="mt-[16px] overflow-hidden rounded-[9px] border border-[#343437] bg-[#101012]"
-                >
-                  <TypingCommand
-                    key={activeTailorTarget ?? "one-line-trim"}
-                    command={
-                      activeTailorTarget === "Frontend SWE"
-                        ? "Tailor experience bullet for Frontend Engineer JD"
-                        : activeTailorTarget === "Data Analyst"
-                          ? "Reframe project highlight for Product Data Analyst role"
-                          : "Tighten bullet to fit"
-                    }
-                  />
-                  <div className="flex flex-wrap gap-[7px] border-b border-[#343437] px-[11px] py-[9px]">
-                    {(["Frontend SWE", "Data Analyst"] as const).map((target) => (
-                      <button
-                        key={target}
-                        type="button"
-                        aria-pressed={activeTailorTarget === target}
-                        onClick={() => {
-                          setActiveTailorTarget(target);
-                          setIsBulletTrimmed(false);
-                        }}
-                        className={`rounded-[8px] border px-[10px] py-[7px] text-[11px] font-semibold transition-colors ${
-                          activeTailorTarget === target
-                            ? "border-[#6249ef] bg-[#5b3cf0] text-white"
-                            : "border-[#37373b] bg-[#202023] text-[#d0d0d5] hover:bg-[#29292d]"
-                        }`}
-                      >
-                        {target}
-                      </button>
-                    ))}
                     <button
                       type="button"
-                      aria-pressed={isBulletTrimmed}
-                      onClick={() => setIsBulletTrimmed((trimmed) => !trimmed)}
-                      className={`rounded-[8px] border px-[10px] py-[7px] text-[11px] font-semibold transition-colors ${
-                        isBulletTrimmed
-                          ? "border-[#6249ef] bg-[#5b3cf0] text-white"
-                          : "border-[#37373b] bg-[#202023] text-[#d0d0d5] hover:bg-[#29292d]"
+                      aria-pressed={workspacePreview === "ai"}
+                      onClick={() => setWorkspacePreview("ai")}
+                      className={`inline-flex items-center gap-[6px] rounded-[6px] px-[12px] py-[6px] text-[12px] font-semibold transition-colors ${
+                        workspacePreview === "ai"
+                          ? "bg-white text-[#090a0d]"
+                          : "text-white/70 hover:text-white"
                       }`}
                     >
-                      One-Line Trim
+                      <WorkspaceShortcutIcon name="ai" size="small" />
+                      AI Tailor Chat
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={workspacePreview === "ats"}
+                      onClick={() => setWorkspacePreview("ats")}
+                      className={`inline-flex items-center gap-[6px] rounded-[6px] px-[12px] py-[6px] text-[12px] font-semibold transition-colors ${
+                        workspacePreview === "ats"
+                          ? "bg-white text-[#090a0d]"
+                          : "text-white/70 hover:text-white"
+                      }`}
+                    >
+                      <WorkspaceShortcutIcon name="ats" size="small" />
+                      ATS Observer
                     </button>
                   </div>
-                  <div className="bg-[#101012] px-[13px] py-[12px]">
-                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#b5a8ff]">
-                      Proposed Entry Output
-                    </p>
-                    <p
-                      key={`entry-${activeTailorTarget}-${isBulletTrimmed}`}
-                      className="vizify-demo-content mt-[8px] text-[12px] leading-5 text-[#ededf0]"
-                    >
-                      {activeTailorTarget === null
-                        ? isBulletTrimmed
-                          ? "Shipped React + PostgreSQL campus event portal used by 1,200+ students across 14 clubs."
-                          : "Engineered a full-stack campus event portal in React and PostgreSQL, streamlining registration for 1,200+ students across 14 clubs."
-                        : activeTailorTarget === "Frontend SWE"
-                          ? isBulletTrimmed
-                            ? "Built 18 accessible React + TypeScript form primitives, reducing mobile layout shift."
-                            : "Built 18 accessible React + TypeScript form primitives with keyboard navigation and zero layout shift across mobile viewports."
-                          : isBulletTrimmed
-                            ? "Instrumented SQL cohorts across 1,200+ signups to find 28% checkout drop-off."
-                            : "Instrumented event tracking and SQL cohort queries across 1,200+ student signups to identify a 28% drop-off at ticket checkout."}
-                    </p>
-                    <p
-                      key={`entry-reason-${activeTailorTarget}-${isBulletTrimmed}`}
-                      className="vizify-demo-content mt-[10px] border-t border-[#343039] pt-[8px] text-[11px] leading-5 text-[#b8b8c0]"
-                    >
-                      {activeTailorTarget === null
-                        ? isBulletTrimmed
-                          ? "Reduces word count by 32% while preserving every verifiable fact."
-                          : "Keeps the strongest project outcome while preserving the original facts."
-                        : activeTailorTarget === "Frontend SWE"
-                          ? "Prioritizes React, TypeScript, and accessibility signals from the posting."
-                          : "Elevates SQL instrumentation and funnel insight over UI implementation."}
-                    </p>
-                  </div>
+                  <h3 className="max-w-[280px] text-[17px] font-bold leading-[1.4] tracking-[-0.025em] sm:text-[18px]">
+                    {workspacePreview === "ai"
+                      ? "Honest AI rewrites with posting receipts."
+                      : "Verify parser readability before applying."}
+                  </h3>
+                  <p className="max-w-[330px] text-[11px] leading-[1.55] text-[#d0d1d6]">
+                    {workspacePreview === "ai"
+                      ? "Preview the planned flow: paste a job description, review a rewrite grounded in your resume, and approve each line before use."
+                      : "Audit column linearity, standard section labels, quantified metrics, and missing job keywords. This sample is illustrative; ATS Observer is coming soon."}
+                  </p>
+                  <button
+                    type="button"
+                    disabled
+                    aria-label={
+                      workspacePreview === "ai"
+                        ? "Open AI Tailor Chat (in development)"
+                        : "Run ATS Observer (coming soon)"
+                    }
+                    className="inline-flex h-[34px] w-fit cursor-not-allowed items-center gap-[8px] rounded-[6px] bg-white px-[13px] text-[10px] font-semibold text-[#111318] opacity-90"
+                  >
+                    {workspacePreview === "ai" ? "Open AI Tailor Chat" : "Run ATS Observer"}
+                    <ArrowIcon />
+                  </button>
                 </div>
-              </article>
 
-              <article className="flex min-w-0 flex-col rounded-[14px] border border-[#343437] bg-[#171719] p-[20px] sm:p-[22px]">
-                <div className="flex items-center justify-between gap-[8px] border-b border-[#343437] pb-[15px]">
-                  <div className="flex min-w-0 items-center gap-[10px]">
-                    <span className="text-[#9b8cff]">
-                      <ImprovementIcon kind="signal" />
-                    </span>
-                    <h3 className="text-[16px] font-bold">Resume Differentiator</h3>
-                  </div>
-                  <span className="shrink-0 font-mono text-[10px] text-[#9da8bd]">
-                    In Development
-                  </span>
-                </div>
-                <p className="mt-[16px] text-[13px] leading-6 text-[#c2c2c8]">
-                  A flat list of job titles hides what makes you worth interviewing. Surface the
-                  shipped work and rare combinations that set you apart.
-                </p>
-                <div className="mt-[16px] flex items-center justify-between gap-[8px] rounded-t-[9px] border border-[#343437] bg-[#101012] px-[12px] py-[10px]">
-                  <span className="text-[11px] text-[#a6a6af]">Compare View</span>
-                  <div className="flex gap-[5px]">
-                    {(["Flat CV", "Elevated"] as const).map((view) => (
-                      <button
-                        key={view}
-                        type="button"
-                        aria-pressed={comparisonView === view}
-                        onClick={() => setComparisonView(view)}
-                        className={`rounded-[7px] border px-[9px] py-[5px] text-[10px] font-semibold transition-colors ${
-                          comparisonView === view
-                            ? "border-[#6249ef] bg-[#5b3cf0] text-white"
-                            : "border-[#37373b] bg-[#202023] text-[#d0d0d5] hover:bg-[#29292d]"
-                        }`}
-                      >
-                        {view}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {comparisonView === "Flat CV" ? (
-                  <div className="rounded-b-[9px] border border-t-0 border-[#343437] bg-[#101012] p-[13px]">
-                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#a0a0a8]">
-                      Generic CV Summary
-                    </p>
-                    <p className="mt-[8px] text-[12px] leading-5 text-[#dedee3]">
-                      “Hardworking computer science graduate proficient in React, JavaScript, and
-                      teamwork. Seeking a challenging role in software development.”
-                    </p>
-                    <p className="mt-[10px] border-t border-[#303034] pt-[8px] text-[11px] leading-5 text-[#a9a9b1]">
-                      Blends in with hundreds of identical applications—buries real shipped work.
-                    </p>
+                {workspacePreview === "ai" ? (
+                  <div
+                    role="group"
+                    aria-label="Illustrative AI rewrite preview"
+                    className="flex items-center p-[24px] sm:p-[32px]"
+                  >
+                    <div className="w-full overflow-hidden rounded-[10px] border border-white/15 bg-[#101115]">
+                      <div className="flex items-center gap-[8px] border-b border-white/10 px-[13px] py-[12px] font-mono text-[10px] text-[#e2e3e8]">
+                        <span className="text-[#8ea9ff]">✳</span>
+                        Tighten Kestrel Analytics bullet for Senior Frontend role
+                      </div>
+                      <p className="border-b border-white/10 px-[13px] py-[14px] font-mono text-[10px] leading-[1.55] text-[#fb7185] line-through decoration-[#fb7185]">
+                        Built reusable UI components and fixed frontend bugs for the analytics app.
+                      </p>
+                      <p className="bg-[#0d201b] px-[13px] py-[14px] font-mono text-[10px] leading-[1.55] text-[#83e6c1]">
+                        + Architected 34 accessible React + TypeScript UI primitives adopted across
+                        4 squads, cutting duplicate CSS and UI defects.
+                      </p>
+                      <div className="border-t border-white/10 px-[13px] py-[11px] text-[10px] text-[#c0c2ca]">
+                        Example rewrite · Review every suggestion before use
+                      </div>
+                    </div>
                   </div>
                 ) : (
-                  <div className="rounded-b-[9px] border border-t-0 border-[#343437] bg-[#101012] p-[13px]">
-                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#b5a8ff]">
-                      Distinctive Signal Surfaced
-                    </p>
-                    <p className="mt-[8px] text-[14px] font-semibold leading-5 text-white">
-                      Systems engineer who ships user-facing developer tools
-                    </p>
-                    <div className="mt-[11px] grid gap-[7px]">
-                      <p className="rounded-[8px] border border-[#303034] bg-[#19191c] p-[10px] text-[11px] leading-5 text-[#d0d0d5]">
-                        <span className="font-mono font-bold text-[#6cd8b2]">Proof 01 · </span>
-                        Maintained open-source CSV parser used by 840+ developers.
-                      </p>
-                      <p className="rounded-[8px] border border-[#303034] bg-[#19191c] p-[10px] text-[11px] leading-5 text-[#d0d0d5]">
-                        <span className="font-mono font-bold text-[#6cd8b2]">Proof 02 · </span>
-                        Bridged design systems + SQL query tuning on one squad.
-                      </p>
+                  <div
+                    role="group"
+                    aria-label="Illustrative ATS audit preview"
+                    className="flex items-center p-[24px] sm:p-[32px]"
+                  >
+                    <div className="w-full rounded-[10px] border border-white/15 bg-[#101115] px-[14px] py-[12px] sm:px-[16px]">
+                      <div className="flex items-center justify-between gap-[12px] border-b border-white/10 pb-[9px]">
+                        <p className="text-[10px] font-semibold text-white">
+                          Frontend Engineer JD · Example Parse Audit
+                        </p>
+                        <span className="shrink-0 text-[9px] font-semibold text-[#8ea9ff]">
+                          Example
+                        </span>
+                      </div>
+                      <div className="grid gap-[14px] border-b border-white/10 py-[11px] sm:grid-cols-2">
+                        <div>
+                          <p className="mb-[7px] text-[9px] font-semibold text-[#83e6c1]">
+                            Matched
+                          </p>
+                          {["TypeScript", "React", "Accessible UI"].map((item) => (
+                            <p
+                              key={item}
+                              className="mt-[5px] flex items-center gap-[7px] text-[9px] text-[#e2e3e8]"
+                            >
+                              <span className="text-[#36d399]">✓</span>
+                              {item}
+                            </p>
+                          ))}
+                        </div>
+                        <div>
+                          <p className="mb-[7px] text-[9px] font-semibold text-[#8ea9ff]">
+                            Missing
+                          </p>
+                          {["Playwright E2E", "GraphQL caching"].map((item) => (
+                            <p
+                              key={item}
+                              className="mt-[5px] flex items-center gap-[7px] text-[9px] text-[#e2e3e8]"
+                            >
+                              <span className="text-[#8ea9ff]">ⓘ</span>
+                              {item}
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-[8px] pt-[9px] text-[9px]">
+                        <span className="text-[#c0c2ca]">
+                          Single-column linear parse · Standard ATS headings
+                        </span>
+                        <span className="font-semibold text-[#83e6c1]">Preview only</span>
+                      </div>
                     </div>
                   </div>
                 )}
-              </article>
-            </div>
-          </div>
-        </section>
-
-        <section id="optimize" className="px-[24px] py-[96px] sm:px-[40px]">
-          <div className="mx-auto grid max-w-[1180px] gap-[48px] lg:grid-cols-[1.25fr_0.75fr]">
-            <div className="rounded-[14px] border border-[#e1e6ef] bg-[#f8fafc] p-[20px]">
-              <div className="flex justify-between">
-                <p className="font-bold">ATS Observer &amp; JD Alignment</p>
-                <Status>Coming Soon</Status>
-              </div>
-              <div className="mt-[12px] flex flex-wrap gap-[7px]">
-                {(["Frontend", "Analyst"] as const).map((role) => (
-                  <button
-                    key={role}
-                    type="button"
-                    aria-pressed={activeJobDescription === role}
-                    onClick={() => setActiveJobDescription(role)}
-                    className={`rounded-full border px-[10px] py-[6px] text-[10px] font-semibold ${
-                      activeJobDescription === role
-                        ? "border-[#c9d2ff] bg-[#eef1ff] text-[#3155c8]"
-                        : "border-[#e1e6ef] bg-white text-[#697386]"
-                    }`}
-                  >
-                    {role} JD
-                  </button>
-                ))}
-              </div>
-              <div className="mt-[18px] grid gap-[12px] sm:grid-cols-2">
-                <div className="rounded-[10px] bg-white p-[14px]">
-                  <p className="text-[12px] font-bold">Target Job Description</p>
-                  <p className="mt-[6px] text-[10px] font-semibold text-[#3155c8]">
-                    {activeJobDescription === "Frontend"
-                      ? "Northbeam Software · Product UI Team"
-                      : "Harbor Fintech · Product Analytics"}
-                  </p>
-                  <p className="mt-[8px] text-[12px] leading-5 text-[#697386]">
-                    {activeJobDescription === "Frontend"
-                      ? "“We are looking for a Frontend Engineer experienced in TypeScript, React, accessible component libraries, and client-side performance tuning for data-heavy web apps.”"
-                      : "“We are looking for a Product Data Analyst with SQL, Python, dbt, funnel analysis, experimentation, and clear communication of product metrics.”"}
-                  </p>
-                </div>
-                <div className="rounded-[10px] bg-white p-[14px]">
-                  <p className="text-[12px] font-bold">Evident in Resume</p>
-                  <div className="mt-[8px] flex flex-wrap gap-[6px] text-[11px]">
-                    {(activeJobDescription === "Frontend"
-                      ? ["TypeScript", "React", "Accessible components", "Client performance"]
-                      : ["SQL", "Python", "Funnel analysis", "Product metrics"]
-                    ).map((keyword) => (
-                      <span
-                        key={keyword}
-                        className="inline-flex items-center gap-[3px] rounded-full bg-[#edf7f1] px-[8px] py-[5px] text-[#238261]"
-                      >
-                        <CheckIcon /> {keyword}
-                      </span>
-                    ))}
-                  </div>
-                  <p className="mt-[12px] text-[11px] font-bold">Absent in Current Draft</p>
-                  <div className="mt-[6px] flex flex-wrap gap-[6px] text-[10px]">
-                    {(activeJobDescription === "Frontend"
-                      ? ["Playwright E2E testing", "GraphQL caching"]
-                      : ["A/B testing", "dbt models"]
-                    ).map((item) => (
-                      <span
-                        key={item}
-                        className="rounded-full bg-[#fff4ed] px-[8px] py-[5px] text-[#a65f3b]"
-                      >
-                        {item}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="mt-[12px] rounded-[10px] bg-white p-[14px]">
-                <div className="flex items-center justify-between">
-                  <p className="text-[12px] font-bold">Structural Parse Observations</p>
-                  <Status tone="gray">Coming Soon</Status>
-                </div>
-                <div className="mt-[10px] grid gap-[8px] md:grid-cols-3">
-                  {[
-                    [
-                      "Single-column parse order",
-                      "Headings and dates read linearly with zero floating text boxes.",
-                    ],
-                    [
-                      "Standard section labels",
-                      "Experience, Projects, Skills, and Education map directly to parser fields.",
-                    ],
-                    activeJobDescription === "Frontend"
-                      ? [
-                          "Testing evidence gap",
-                          "Posting mentions E2E testing; consider surfacing your QA or CI work if accurate.",
-                        ]
-                      : [
-                          "Experiment evidence gap",
-                          "Posting mentions experimentation; surface your A/B testing work if you have relevant evidence.",
-                        ],
-                  ].map(([label, explanation], index) => (
-                    <div key={label} className="rounded-[7px] bg-[#f7f9fc] p-[9px]">
-                      <div className="flex items-center justify-between gap-[6px]">
-                        <p className="text-[10px] font-semibold">{label}</p>
-                        <span className="text-[9px] text-[#697386]">
-                          {index < 2 ? "Readable" : "Review"}
-                        </span>
-                      </div>
-                      <p className="mt-[4px] text-[9px] leading-4 text-[#697386]">{explanation}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div>
-              <p className="text-[13px] font-semibold text-[#3155c8]">Prepare for Opportunities</p>
-              <h2 className="mt-[12px] text-[38px] font-bold leading-[1.12] tracking-[-0.04em] sm:text-[48px]">
-                Make every application count.
-              </h2>
-              <p className="mt-[16px] text-[16px] leading-7 text-[#697386]">
-                No arbitrary compatibility percentages or black-box gimmicks. Vizify shows you
-                clearly how your resume reads structurally and where your real experience aligns
-                with a role.
-              </p>
-              <div className="mt-[22px] grid gap-[10px]">
-                {[
-                  [
-                    "ATS Observer",
-                    "Inspect how applicant tracking parsers extract your headings, dates, and bullets so formatting quirks never hide your background.",
-                    "Coming Soon",
-                  ],
-                  [
-                    "Job-Specific Tailoring",
-                    "Spin up a targeted resume version from your master career entries—reordering projects and tightening bullets for each specific role.",
-                    "In Development",
-                  ],
-                  [
-                    "JD Analysis",
-                    "Break down a job description into concrete themes and terminology, highlighting relevant skills you already have and real gaps worth addressing honestly.",
-                    "Coming Soon",
-                  ],
-                ].map(([title, copy, status]) => (
-                  <article
-                    key={title}
-                    className="rounded-[10px] border border-[#e1e6ef] bg-white p-[13px]"
-                  >
-                    <div className="flex items-center justify-between gap-[8px]">
-                      <h3 className="text-[13px] font-bold">{title}</h3>
-                      <Status tone={status === "In Development" ? "blue" : "gray"}>{status}</Status>
-                    </div>
-                    <p className="mt-[6px] text-[11px] leading-5 text-[#697386]">{copy}</p>
-                  </article>
-                ))}
               </div>
             </div>
           </div>
@@ -2331,372 +1380,222 @@ export default function LaunchPage() {
 
         <section
           id="data-control"
-          className="vizify-dot-field relative overflow-hidden px-[24px] py-[96px] text-[#101827] sm:px-[40px]"
+          className="vizify-workspace-dots relative overflow-hidden border-b border-zinc-200 bg-[#fafafa] px-4 py-14 text-zinc-950 sm:px-6 sm:py-20 lg:px-8"
         >
-          <div className="relative z-10 mx-auto max-w-[1180px]">
-            <SectionHeading
-              eyebrow="Write once, tailor everywhere"
-              title="Your resume shouldn't be locked into one format."
-              status="Available Now"
-              copy={
-                <>
-                  Maintain one master career profile instead of juggling{" "}
-                  <code className="rounded-[4px] bg-white/80 px-[4px] py-[1px] font-mono text-[0.9em]">
-                    Resume_Final_v7_SWE.pdf
-                  </code>{" "}
-                  copies. Edit visually when you want simplicity, or work in CSV when you want total
-                  portability—without compiling raw code.
-                </>
-              }
-            />
-            <div className="mt-[36px] overflow-hidden rounded-[16px] border border-[#e1e6ef] bg-white p-[16px] sm:p-[20px]">
-              <div className="grid items-stretch gap-[12px] lg:grid-cols-[0.9fr_auto_1.4fr_auto_0.9fr]">
-                <article className="rounded-[12px] border border-[#e1e6ef] bg-white p-[18px]">
-                  <p className="text-[12px] font-bold text-[#3155c8]">1. Form Editor</p>
-                  <p className="mt-[16px] text-[12px] text-[#697386]">
-                    Select a CSV row to inspect it visually:
-                  </p>
-                  <p className="mt-[12px] text-[11px] text-[#697386]">Role</p>
-                  <p className="mt-[3px] text-[14px] font-semibold">
-                    {csvCareerRows[selectedCsvRow].role}
-                  </p>
-                  <p className="mt-[10px] text-[11px] text-[#697386]">Organization</p>
-                  <p className="mt-[3px] text-[14px] font-semibold">
-                    {csvCareerRows[selectedCsvRow].organization}
-                  </p>
-                  <p className="mt-[10px] text-[11px] text-[#697386]">Highlight</p>
-                  <p className="mt-[3px] text-[12px]">{csvCareerRows[selectedCsvRow].highlight}</p>
-                </article>
-                <span
-                  aria-hidden="true"
-                  className="hidden items-center justify-center text-[#8794aa] lg:flex"
-                >
-                  <ArrowIcon />
-                </span>
-                <article className="overflow-hidden rounded-[12px] border border-[#e1e6ef] bg-white">
-                  <div className="border-b border-[#e1e6ef] p-[14px]">
-                    <p className="text-[12px] font-bold text-[#3155c8]">
-                      2. Structured CSV Data{" "}
-                      <span className="float-right text-[#697386]">master_career.csv</span>
-                    </p>
-                  </div>
-                  <p className="px-[12px] pt-[10px] text-[10px] text-[#697386]">
-                    Toggle rows for{" "}
-                    <strong className="text-[#1f2837]">
-                      {careerVersions[activeCareerVersion].name}
-                    </strong>{" "}
-                    ({enabledCsvRows.length} selected):
-                  </p>
-                  <table className="w-full text-left text-[10px]">
-                    <thead className="bg-[#f2f5fa] text-[#697386]">
-                      <tr>
-                        <th className="p-[8px]">use</th>
-                        <th className="p-[10px]">role</th>
-                        <th className="p-[10px]">org</th>
-                        <th className="p-[10px]">highlight</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {csvCareerRows.map((row, index) => (
-                        <tr
-                          key={row.role}
-                          className={`border-t border-[#e1e6ef] ${
-                            selectedCsvRow === index ? "bg-[#f2f5ff]" : ""
-                          }`}
-                        >
-                          <td className="p-[8px]">
-                            <input
-                              type="checkbox"
-                              aria-label={`Include ${row.role} in version`}
-                              checked={enabledCsvRows.includes(row.role)}
-                              onChange={(event) => {
-                                setSelectedCsvRow(index);
-                                setEnabledCsvRows((current) =>
-                                  event.target.checked
-                                    ? [...current, row.role]
-                                    : current.filter((role) => role !== row.role),
-                                );
-                              }}
-                            />
-                          </td>
-                          <td className="p-[8px]">
-                            <button
-                              type="button"
-                              aria-pressed={selectedCsvRow === index}
-                              onClick={() => setSelectedCsvRow(index)}
-                              className="text-left font-semibold hover:text-[#3155c8]"
-                            >
-                              {row.role}
-                            </button>
-                          </td>
-                          <td className="p-[8px]">{row.organization}</td>
-                          <td className="p-[8px]">{row.highlight}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </article>
-                <span
-                  aria-hidden="true"
-                  className="hidden items-center justify-center text-[#8794aa] lg:flex"
-                >
-                  <ArrowIcon />
-                </span>
-                <article className="rounded-[12px] border border-[#e1e6ef] bg-white p-[18px]">
-                  <p className="text-[12px] font-bold text-[#3155c8]">3. Versions</p>
-                  {careerVersions.map((version, index) => (
-                    <button
-                      key={version.name}
-                      type="button"
-                      aria-pressed={activeCareerVersion === index}
-                      onClick={() => {
-                        setActiveCareerVersion(index);
-                        setEnabledCsvRows(version.rows);
-                        const firstIncludedRow = csvCareerRows.findIndex((row) =>
-                          version.rows.includes(row.role),
-                        );
-                        setSelectedCsvRow(Math.max(firstIncludedRow, 0));
-                      }}
-                      className={`mt-[10px] block w-full rounded-[8px] border p-[10px] text-left text-[12px] ${
-                        activeCareerVersion === index
-                          ? "border-[#b9c8ff] bg-[#f3f5ff]"
-                          : "border-[#e1e6ef] hover:bg-[#f8f9fc]"
-                      }`}
-                    >
-                      <span className="flex justify-between gap-[6px]">
-                        <span className="font-semibold">{version.name}</span>
-                        <span className="text-[#697386]">{version.rows.length} rows</span>
-                      </span>
-                      <span className="mt-[3px] block text-[10px] text-[#697386]">
-                        {version.focus}
-                      </span>
-                      <span className="mt-[5px] block font-mono text-[9px] text-[#697386]">
-                        {version.filename}
-                      </span>
-                    </button>
-                  ))}
-                  <Link
-                    href="/editor"
-                    className="mt-[10px] inline-flex items-center gap-[5px] text-[11px] font-bold text-[#3155c8]"
-                  >
-                    Open CSV <ArrowIcon />
-                  </Link>
-                </article>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="how-it-works" className="px-[24px] py-[96px] sm:px-[40px]">
-          <div className="mx-auto max-w-[1180px]">
-            <div className="flex flex-col items-end justify-between gap-[20px] sm:flex-row">
-              <div>
-                <p className="text-[13px] font-semibold text-[#3155c8]">How Vizify Works</p>
-                <h2 className="mt-[10px] text-[38px] font-bold leading-[1.12] tracking-[-0.04em] sm:text-[42px]">
-                  From blank page to targeted application.
-                </h2>
-              </div>
-              <Link
-                href={
-                  activeWorkflowStep === 0
-                    ? "#create"
-                    : activeWorkflowStep === 1
-                      ? "#improve"
-                      : activeWorkflowStep === 2
-                        ? "#optimize"
-                        : "/editor"
-                }
-                className="rounded-[9px] py-[8px] text-[14px] font-semibold transition-colors hover:text-[#3155c8]"
-              >
-                {activeWorkflowStep === 0
-                  ? "Start at Step 01 now →"
-                  : `Explore Step ${workflowSteps[activeWorkflowStep].number} →`}
-              </Link>
-            </div>
-            <div className="relative mt-[42px]">
-              <span
-                aria-hidden="true"
-                className="absolute left-[24px] right-[24px] top-[23px] hidden h-px bg-[#d4d4d8] lg:block"
-              />
-              <div className="grid gap-[12px] md:grid-cols-2 lg:grid-cols-4">
-                {workflowSteps.map((step, index) => (
-                  <button
-                    key={step.number}
-                    type="button"
-                    aria-pressed={activeWorkflowStep === index}
-                    onClick={() => setActiveWorkflowStep(index)}
-                    className="group relative min-w-0 text-left"
-                  >
-                    <div className="relative z-10 flex min-h-[48px] items-center gap-[10px]">
-                      <span
-                        className={`grid size-[46px] shrink-0 place-items-center rounded-[14px] border font-mono text-[13px] transition-colors ${
-                          activeWorkflowStep === index
-                            ? "border-[#18181b] bg-[#18181b] font-bold text-white"
-                            : "border-[#d4d4d8] bg-white text-[#52525b] group-hover:border-[#18181b]"
-                        }`}
-                      >
-                        {step.number}
-                      </span>
-                      <span
-                        className={`text-[11px] font-mono ${
-                          step.status === "Available Now"
-                            ? "text-[#31826b]"
-                            : step.status === "In Development"
-                              ? "text-[#4f67b7]"
-                              : "text-[#71717a]"
-                        }`}
-                      >
-                        {step.status}
-                      </span>
-                    </div>
-                    <div
-                      className={`mt-[12px] min-h-[184px] rounded-[12px] border px-[18px] py-[22px] transition-colors ${
-                        activeWorkflowStep === index
-                          ? "border-[#d4d4d8] bg-[#fafafa]"
-                          : "border-[#e1e6ef] bg-white group-hover:bg-[#fafbfc]"
-                      }`}
-                    >
-                      <h3 className="text-[18px] font-bold">{step.title}</h3>
-                      <p className="mt-[8px] text-[13px] leading-6 text-[#697386]">{step.copy}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="career-stages" className="bg-[#fafafa] px-[24px] py-[96px] sm:px-[40px]">
-          <SectionHeading
-            eyebrow="Built for Every Career Stage"
-            title="Designed for how your career actually evolves."
-            copy="Whether you're putting together your first campus resume or distilling a decade of leadership, Vizify adapts section emphasis without forcing you to start over."
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-[#fafafa] via-[#fafafa]/40 to-transparent"
           />
-          <div
-            role="tablist"
-            aria-label="Career stages"
-            className="mx-auto mt-[32px] flex max-w-[1180px] flex-wrap justify-start gap-[8px]"
-          >
-            {careerStages.map((stage, index) => (
-              <button
-                key={stage.label}
-                id={`career-tab-${index}`}
-                type="button"
-                role="tab"
-                aria-selected={activeCareerStage === index}
-                aria-controls="career-stage-panel"
-                onClick={() => {
-                  setActiveCareerStage(index);
-                  setActiveCareerEntry(0);
-                }}
-                className={`rounded-full border px-[12px] py-[8px] text-[12px] font-semibold ${
-                  activeCareerStage === index
-                    ? "border-[#111827] bg-[#111827] text-white"
-                    : "border-[#dde4ef] bg-white text-[#697386]"
-                }`}
-              >
-                {stage.label}
-              </button>
-            ))}
-          </div>
-          <div
-            id="career-stage-panel"
-            role="tabpanel"
-            aria-labelledby={`career-tab-${activeCareerStage}`}
-            className="mx-auto mt-[28px] grid max-w-[1180px] overflow-hidden rounded-[16px] border border-[#e1e6ef] bg-white lg:grid-cols-[1fr_0.8fr]"
-          >
-            <div className="p-[24px] sm:p-[32px]">
-              <p className="text-[12px] font-bold text-[#697386]">
-                {careerStages[activeCareerStage].label} · {careerStages[activeCareerStage].layout}
-              </p>
-              <h3 className="mt-[10px] text-[28px] font-bold">
-                {careerStages[activeCareerStage].headline}
-              </h3>
-              <p className="mt-[10px] text-[14px] leading-6 text-[#697386]">
-                {careerStages[activeCareerStage].description}
-              </p>
-              <ul className="mt-[16px] space-y-[10px] text-[14px] leading-6 text-[#697386]">
-                {careerStages[activeCareerStage].points.map((point) => (
-                  <li key={point} className="flex items-start gap-[9px]">
-                    <span className="mt-[4px] shrink-0 text-[#31826b]">
-                      <CheckIcon />
-                    </span>
-                    <span>{point}</span>
-                  </li>
-                ))}
-              </ul>
-              <Link
-                href={`/editor?profession=${careerStages[activeCareerStage].presetId}`}
-                className="mt-[18px] inline-flex h-[42px] items-center gap-[8px] rounded-[8px] bg-[#111827] px-[13px] text-[12px] font-bold text-white"
-              >
-                Start with {careerStages[activeCareerStage].label} Preset <ArrowIcon />
-              </Link>
-            </div>
-            <div className="vizify-dot-field border-t border-[#e1e6ef] p-[16px] sm:p-[24px] lg:border-l lg:border-t-0">
-              <div className="flex items-center justify-between gap-[8px]">
-                <p className="text-[11px] font-bold text-[#697386]">
-                  Click entries to preview role tailoring
-                </p>
-                <span className="shrink-0 rounded-full bg-white px-[8px] py-[4px] text-[10px] font-semibold text-[#697386]">
-                  Live focus card
+          <div className="relative z-10 mx-auto max-w-7xl">
+            <div className="max-w-3xl">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-[12.5px] font-semibold tracking-wide text-blue-600">
+                  Write once, tailor everywhere
+                </span>
+                <span className="inline-flex shrink-0 items-center whitespace-nowrap font-mono text-[11px] font-medium tracking-tight text-emerald-700">
+                  Available Now
                 </span>
               </div>
-              <div className="mt-[12px] rounded-[12px] border border-[#e1e6ef] bg-white p-[16px] sm:p-[20px]">
-                <div className="flex items-start justify-between gap-[8px]">
-                  <div>
-                    <p className="text-[18px] font-bold">{careerStages[activeCareerStage].name}</p>
-                    <p className="mt-[5px] text-[12px] text-[#697386]">
-                      {careerStages[activeCareerStage].role}
-                    </p>
-                    <p className="mt-[5px] text-[10px] leading-5 text-[#697386]">
-                      {careerStages[activeCareerStage].contact}
-                    </p>
+              <h2 className="mt-2.5 text-[clamp(1.85rem,3.4vw,2.65rem)] leading-[1.1] font-bold tracking-[-0.03em] text-balance text-zinc-950">
+                Your resume shouldn&apos;t be locked into one format.
+              </h2>
+              <p className="mt-3.5 text-[15.5px] leading-relaxed text-zinc-600">
+                Maintain one master career profile instead of juggling{" "}
+                <code className="rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-[13px] font-medium text-zinc-900">
+                  Resume_Final_v7_SWE.pdf
+                </code>{" "}
+                copies. Edit visually when you want simplicity, or work in CSV when you want total
+                portability—without compiling raw code.
+              </p>
+            </div>
+            <div className="mt-8 rounded-2xl border border-zinc-200 bg-white/90 p-4 shadow-xs backdrop-blur-md sm:p-7">
+              <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_64px_1.45fr_64px_1fr] lg:gap-0">
+                <article className="flex h-full flex-col justify-between rounded-xl border border-zinc-200 bg-zinc-50/90 p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-3">
+                    <div className="flex items-center gap-2">
+                      <DataFlowIcon stage="editor" />
+                      <span className="text-[13px] font-semibold text-zinc-950">
+                        1. Form Editor
+                      </span>
+                    </div>
+                    <span className="font-mono text-[10.5px] text-zinc-500">Input</span>
                   </div>
-                  <span className="shrink-0 text-[11px] font-semibold text-[#3155c8]">
-                    {careerStages[activeCareerStage].layout}
-                  </span>
-                </div>
-                <div className="mt-[14px] h-[2px] bg-[#3155c8]" />
-                <p className="mt-[14px] text-[11px] font-bold uppercase tracking-[0.08em] text-[#3155c8]">
-                  {careerStages[activeCareerStage].section}
-                </p>
-                <div className="mt-[8px] grid gap-[7px]">
-                  {careerStages[activeCareerStage].entries.map((entry, index) => (
-                    <button
-                      key={entry.title}
-                      type="button"
-                      aria-pressed={activeCareerEntry === index}
-                      onClick={() => setActiveCareerEntry(index)}
-                      className={`rounded-[8px] border p-[9px] text-left transition-colors ${
-                        activeCareerEntry === index
-                          ? "border-[#e1e6ef] bg-[#fafafa]"
-                          : "border-transparent bg-white hover:bg-[#f8f9fc]"
-                      }`}
-                    >
-                      <span className="flex items-center justify-between gap-[8px] text-[11px] font-bold">
-                        <span className="flex min-w-0 items-center gap-[8px]">
-                          <span
-                            aria-hidden="true"
-                            className="grid size-[17px] shrink-0 place-items-center rounded-[4px] border border-[#2563eb] bg-[#2563eb] text-white"
-                          >
-                            <CheckIcon />
-                          </span>
-                          <span>{entry.title}</span>
+                  <p className="mt-3 text-[12px] text-zinc-500">
+                    Click any row in Node 2 to inspect it visually:
+                  </p>
+                  <div className="mt-3 space-y-2.5">
+                    <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2">
+                      <span className="block text-[10.5px] font-medium text-zinc-500">Role</span>
+                      <span className="text-[12.5px] font-semibold text-zinc-950">
+                        {csvCareerRows[selectedCsvRow].role}
+                      </span>
+                    </div>
+                    <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2">
+                      <span className="block text-[10.5px] font-medium text-zinc-500">
+                        Organization
+                      </span>
+                      <span className="text-[12.5px] font-semibold text-zinc-950">
+                        {csvCareerRows[selectedCsvRow].organization}
+                      </span>
+                    </div>
+                    <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2">
+                      <span className="block text-[10.5px] font-medium text-zinc-500">
+                        Highlight
+                      </span>
+                      <span className="text-[11.5px] leading-relaxed text-zinc-700">
+                        {csvCareerRows[selectedCsvRow].highlight}
+                      </span>
+                    </div>
+                  </div>
+                </article>
+                <DataFlowConnector label="sync" />
+                <article
+                  aria-label="Structured CSV Data"
+                  className="flex h-full flex-col justify-between rounded-xl border border-blue-200 bg-white p-4 shadow-xs sm:p-5"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-3">
+                      <div className="flex items-center gap-2">
+                        <DataFlowIcon stage="csv" />
+                        <span className="text-[13px] font-semibold text-zinc-950">
+                          2. Structured CSV Data
                         </span>
-                        <span className="shrink-0 font-medium text-[#697386]">{entry.date}</span>
+                      </div>
+                      <span className="font-mono text-[10.5px] font-medium text-blue-600">
+                        master_career.csv
                       </span>
-                      <span className="mt-[3px] block pl-[25px] text-[10px] text-[#697386]">
-                        {entry.organization}
-                      </span>
-                      <span className="mt-[6px] block pl-[25px] text-[11px] leading-5">
-                        {entry.highlight}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <p className="mt-[10px] text-[10px] leading-5 text-[#697386]">
-                  Key focus: {careerStages[activeCareerStage].focus}
-                </p>
+                    </div>
+                    <p className="mt-2.5 text-[12px] text-zinc-500">
+                      Toggle rows for{" "}
+                      <strong className="font-semibold text-zinc-800">
+                        {careerVersions[activeCareerVersion].name}
+                      </strong>
+                    </p>
+                    <div className="mt-2.5 overflow-x-auto rounded-lg border border-zinc-200">
+                      <table className="w-full border-collapse text-left font-mono text-[10.5px] tabular-nums">
+                        <thead>
+                          <tr className="border-b border-zinc-200 bg-zinc-100 text-zinc-600">
+                            <th className="w-8 px-2 py-2 text-center font-medium">on</th>
+                            <th className="px-2.5 py-2 font-medium">role</th>
+                            <th className="px-2.5 py-2 font-medium">org</th>
+                            <th className="px-2.5 py-2 font-medium">highlight</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-zinc-100">
+                          {csvCareerRows.map((row, index) => {
+                            const isSelected = selectedCsvRow === index;
+                            const isEnabled = enabledCsvRows.includes(row.role);
+                            const rowClassName = isSelected
+                              ? "bg-blue-50/80 text-zinc-950"
+                              : isEnabled
+                                ? "bg-white text-zinc-800 hover:bg-zinc-50"
+                                : "bg-zinc-50/60 text-zinc-400";
+
+                            return (
+                              <tr
+                                key={row.role}
+                                aria-selected={isSelected}
+                                onClick={() => setSelectedCsvRow(index)}
+                                className={`cursor-pointer transition-colors ${rowClassName}`}
+                              >
+                                <td className="px-2 py-2 text-center">
+                                  <input
+                                    type="checkbox"
+                                    aria-label={`Include ${row.role} in version`}
+                                    checked={isEnabled}
+                                    onChange={(event) => {
+                                      setSelectedCsvRow(index);
+                                      setEnabledCsvRows((current) =>
+                                        event.target.checked
+                                          ? [...current, row.role]
+                                          : current.filter((role) => role !== row.role),
+                                      );
+                                    }}
+                                    className="h-4 w-4 cursor-pointer rounded border-zinc-300 accent-blue-600"
+                                  />
+                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2 font-medium">
+                                  <button
+                                    type="button"
+                                    aria-pressed={isSelected}
+                                    onClick={() => setSelectedCsvRow(index)}
+                                    className="text-left"
+                                  >
+                                    {row.role}
+                                  </button>
+                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2">
+                                  {row.organization}
+                                </td>
+                                <td className="max-w-[155px] truncate px-2.5 py-2">
+                                  {row.highlight}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-200 pt-3 font-mono text-[10.5px] text-zinc-500">
+                    <span>
+                      {enabledCsvRows.length} / {csvCareerRows.length} rows active
+                    </span>
+                    <Link
+                      href="/editor"
+                      className="shrink-0 cursor-pointer whitespace-nowrap font-sans text-[12px] font-medium text-blue-600 hover:text-blue-700"
+                    >
+                      Open CSV →
+                    </Link>
+                  </div>
+                </article>
+                <DataFlowConnector label="render" />
+                <article className="flex h-full flex-col justify-between rounded-xl border border-zinc-200 bg-zinc-50/90 p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-3">
+                    <div className="flex items-center gap-2">
+                      <DataFlowIcon stage="versions" />
+                      <span className="text-[13px] font-semibold text-zinc-950">3. Versions</span>
+                    </div>
+                    <span className="font-mono text-[10.5px] text-zinc-500">Outputs</span>
+                  </div>
+                  <div className="mt-4 space-y-2.5">
+                    {careerVersions.map((version, index) => (
+                      <button
+                        key={version.name}
+                        type="button"
+                        aria-pressed={activeCareerVersion === index}
+                        onClick={() => {
+                          setActiveCareerVersion(index);
+                          setEnabledCsvRows(version.rows);
+                          const firstIncludedRow = csvCareerRows.findIndex((row) =>
+                            version.rows.includes(row.role),
+                          );
+                          setSelectedCsvRow(Math.max(firstIncludedRow, 0));
+                        }}
+                        className={`w-full cursor-pointer rounded-xl border p-3 text-left transition-colors ${
+                          activeCareerVersion === index
+                            ? "border-zinc-300 bg-white shadow-xs"
+                            : "border-zinc-200 bg-white/60 hover:bg-white"
+                        }`}
+                      >
+                        <span className="flex justify-between gap-2">
+                          <span className="text-[13px] font-semibold text-zinc-950">
+                            {version.name}
+                          </span>
+                          <span className="font-mono text-[10.5px] font-semibold tabular-nums">
+                            {version.rows.length} rows
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block text-[11.5px] text-zinc-500">
+                          {version.focus}
+                        </span>
+                        <span className="mt-1.5 block font-mono text-[10.5px] text-zinc-400">
+                          {version.filename}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </article>
               </div>
             </div>
           </div>
@@ -2709,23 +1608,23 @@ export default function LaunchPage() {
               {[
                 [
                   "Do I need to know CSV or coding to use Vizify?",
-                  "Not at all. Vizify opens in a simple, visual form editor where you type your experience, pick a theme, and watch your resume update live. CSV mode is completely optional for users who want direct tabular editing, version control, or portability.",
+                  "Not at all. Vizify opens in a simple, visual form editor: add your experience, choose a theme, and preview your resume as you edit. CSV is optional for people who want direct table editing or portable data.",
                 ],
                 [
                   "What features are available today versus in development?",
-                  "The Resume Builder, Live Preview, Curated Themes, Form + CSV Data Foundation, and PDF/HTML Export are available now. AI Tailor Chat, AI Content Improvement, and Resume Differentiator are actively in development, followed by ATS Observer and Job Description Analysis.",
+                  "The Resume Builder, Live Preview, Curated Themes, CSV editing, and PDF/HTML export are available now. AI editing and role-focused suggestions are in development; ATS and job-description analysis are planned.",
                 ],
                 [
                   "Why does Vizify use a structured CSV foundation under the hood?",
-                  "Traditional resume builders trap your career history inside rigid visual boxes. Keeping your entries structured lets you re-theme layouts instantaneously, maintain separate versions for different roles, and export your raw career data anytime without lock-in.",
+                  "Structured entries separate your experience from its visual layout. Update the data, change themes, prepare different project versions, or export a portable copy without being locked into one design.",
                 ],
                 [
                   "Does Vizify promise a 100% ATS score or guaranteed interviews?",
-                  "No. Any tool promising guaranteed ATS scores is misleading you. Instead, Vizify produces clean, selectable, single-column semantic layouts that parsers read accurately, and upcoming ATS Observer tools will surface concrete structural and keyword alignment feedback.",
+                  "No. ATS systems and hiring decisions vary, so no score or interview can be guaranteed. Planned ATS tools will provide structural and keyword feedback to help you review your resume.",
                 ],
                 [
                   "Where is my resume data stored?",
-                  "Right now, your workspace saves directly in your browser so you can build, customize, and export immediately without creating an account. Optional cloud sync across devices is on our upcoming roadmap.",
+                  "Unsynced work saves directly in your browser on this device. Sign in to save projects to your account and access them across devices. You can also export your resume as PDF or HTML.",
                 ],
               ].map(([question, answer], i) => (
                 <div
@@ -2769,96 +1668,59 @@ export default function LaunchPage() {
           </div>
         </section>
 
-        <section className="bg-[#fafafa] px-[24px] py-[96px] sm:px-[40px]">
-          <SectionHeading eyebrow="Workspace Transparency" title="Built openly, step by step." />
-          <div className="mx-auto mt-[36px] grid max-w-[1180px] gap-[14px] md:grid-cols-3">
-            {[
-              [
-                "Core Resume Workspace",
-                "Available Now",
-                [
-                  "Guided Form Editor + Optional CSV Mode",
-                  "Live A4 / Letter Preview & Curated Themes",
-                  "Clean Print-Ready PDF & HTML Export",
-                ],
-              ],
-              [
-                "AI Improvement Layer",
-                "In Development",
-                [
-                  "AI Tailor Chat & Inline Bullet Diffs",
-                  "Resume Differentiator Highlights",
-                  "Multi-Version Workspace Organization",
-                ],
-              ],
-              [
-                "Opportunity Intelligence",
-                "Planned",
-                [
-                  "ATS Observer Structural Readability Checks",
-                  "Job Description Theme & Gap Analysis",
-                  "Optional Cross-Device Cloud Sync",
-                ],
-              ],
-            ].map(([title, status, items]) => (
-              <article
-                key={String(title)}
-                className="rounded-[12px] border border-[#e1e6ef] bg-white p-[20px]"
-              >
-                <div className="flex items-start justify-between">
-                  <h3 className="text-[16px] font-bold">{title}</h3>
-                  <Status
-                    tone={
-                      status === "Available Now"
-                        ? "green"
-                        : status === "In Development"
-                          ? "blue"
-                          : "gray"
-                    }
+        <section className="bg-[#FAFAFA] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+          <div className="mx-auto max-w-6xl">
+            <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-[#0B0C10] px-6 py-12 text-center shadow-[0_28px_72px_-28px_rgba(9,9,11,0.35)] sm:px-12 sm:py-16">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/50 to-transparent"
+              />
+              <div
+                aria-hidden="true"
+                className="vizify-cta-glow pointer-events-none absolute inset-0"
+              />
+              <div className="relative z-10">
+                <p className="text-[12.5px] font-semibold tracking-wide text-blue-400">
+                  Free · Private · Instant in your browser
+                </p>
+                <h2 className="mx-auto mt-2.5 max-w-xl text-[clamp(1.75rem,3.4vw,2.55rem)] leading-[1.1] font-bold tracking-[-0.03em] text-balance text-white">
+                  Build a cleaner resume in minutes.
+                </h2>
+                <p className="mx-auto mt-3 max-w-lg text-[14.5px] leading-relaxed text-zinc-300 sm:text-[15.5px]">
+                  Edit visually or in CSV, tailor with AI Chat, check ATS readability, and export a
+                  print-ready PDF—no signup required.
+                </p>
+                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                  <Link
+                    href="/editor"
+                    className="inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-white px-6 py-3 text-[14px] font-medium text-zinc-950 transition-colors hover:bg-zinc-100"
                   >
-                    {status}
-                  </Status>
+                    Create Your Resume Free
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      className="size-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M5 12h14" />
+                      <path d="m12 5 7 7-7 7" />
+                    </svg>
+                  </Link>
+                  <Link
+                    href="#experience"
+                    onClick={() => {
+                      setWorkspaceTab("ai");
+                      setWorkspacePreview("ats");
+                    }}
+                    className="inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-white/10 px-6 py-3 text-[14px] font-medium text-white transition-colors hover:bg-white/15"
+                  >
+                    Run ATS Observer
+                  </Link>
                 </div>
-                <ul className="mt-[16px] space-y-[8px] text-[13px] text-[#697386]">
-                  {(items as string[]).map((item) => (
-                    <li key={item}>· {item}</li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-          </div>
-          <div className="relative mx-auto mt-[56px] max-w-[1180px] overflow-hidden rounded-[18px] bg-[#1b2438] px-[24px] py-[58px] text-center text-white sm:px-[56px]">
-            <Image
-              src="/images/cta-studio-horizon.jpg"
-              alt=""
-              fill
-              sizes="(max-width: 1180px) 100vw, 1180px"
-              className="object-cover opacity-30"
-            />
-            <div className="relative z-10">
-              <p className="text-[13px] font-semibold text-[#91a7ff]">
-                Build. Improve. Tailor. Get noticed.
-              </p>
-              <h2 className="mx-auto mt-[12px] max-w-[760px] text-[36px] font-bold tracking-[-0.04em] sm:text-[48px]">
-                Start building a resume that grows with your career.
-              </h2>
-              <p className="mx-auto mt-[16px] max-w-[720px] text-[15px] leading-7 text-[#c1c8d8]">
-                Launch the Resume Builder right in your browser—edit visually with forms or explore
-                structured CSV control whenever you need it.
-              </p>
-              <div className="mt-[24px] flex flex-col justify-center gap-[10px] sm:flex-row">
-                <Link
-                  href="/editor"
-                  className="rounded-[9px] bg-white px-[18px] py-[14px] text-[14px] font-bold text-[#111827]"
-                >
-                  Create Your Resume Free →
-                </Link>
-                <Link
-                  href="#data-control"
-                  className="rounded-[9px] border border-[#4c5872] px-[18px] py-[14px] text-[14px] font-bold"
-                >
-                  Explore CSV Workspace
-                </Link>
               </div>
             </div>
           </div>
@@ -2866,21 +1728,21 @@ export default function LaunchPage() {
       </main>
 
       <footer className="border-t border-[#edf0f5] bg-white px-[24px] py-[44px] font-[family-name:var(--font-plus-jakarta)] sm:px-[40px]">
-        <div className="mx-auto grid max-w-[1180px] gap-[32px] md:grid-cols-[2fr_repeat(4,1fr)]">
+        <div className="mx-auto grid max-w-[1180px] gap-[32px] md:grid-cols-[2fr_repeat(3,1fr)]">
           <div>
             <Link href="#top" aria-label="Vizify home" className="inline-flex">
               <LandingLogo />
             </Link>
             <p className="mt-[12px] max-w-[260px] text-[13px] leading-6 text-[#697386]">
-              Career &amp; resume workspace built on structured, portable CSV data.
+              A local-first career workspace for building, editing, and exporting resumes—with
+              optional CSV editing and account-based project sync.
             </p>
             <p className="mt-[8px] text-[12px] font-semibold text-[#697386]">vizify.dev</p>
           </div>
           {[
-            ["Product", ["Resume Builder", "CSV Data Model", "AI Content Tools", "ATS Observer"]],
-            ["Workspace", ["Open Editor", "Curated Themes", "CSV Mode", "Career Presets"]],
-            ["Resources", ["How It Works", "Explore Workspace", "FAQ"]],
-            ["Legal", ["Data Ownership", "Browser-Local Privacy", "Terms of Use"]],
+            ["Workspace", ["Resume Builder", "AI Tailor Chat", "ATS Observer", "CSV Mode"]],
+            ["Overview", ["Product Tour", "How It Works", "FAQ"]],
+            ["Resources", ["Privacy", "Terms of Use"]],
           ].map(([title, links]) => (
             <div key={String(title)}>
               <h3 className="text-[13px] font-bold">{title}</h3>
@@ -2888,11 +1750,8 @@ export default function LaunchPage() {
                 {(links as string[]).map((link) => (
                   <Link
                     key={link}
-                    href={
-                      link === "Resume Builder" || link === "Open Editor"
-                        ? "/editor"
-                        : (footerTargets[link] ?? "#top")
-                    }
+                    href={link === "Resume Builder" ? "/editor" : (footerTargets[link] ?? "#top")}
+                    onClick={footerActions[link]}
                   >
                     {link}
                   </Link>
