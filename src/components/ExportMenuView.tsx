@@ -1,7 +1,7 @@
 "use client";
 
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { buttonClass } from "@/components/Button";
+import { buttonClass, type ButtonVariant } from "@/components/Button";
 import { ChevronDownIcon, CopyIcon } from "@/components/Icons";
 
 const ITEM =
@@ -14,6 +14,9 @@ type ExportMenuViewProps = {
   onDownloadCsv: () => void;
   onDownloadPdf: () => void;
   onCopyHtml: () => void;
+  buttonLabel?: string;
+  buttonVariant?: ButtonVariant;
+  buttonClassName?: string;
 };
 
 export default function ExportMenuView({
@@ -23,11 +26,17 @@ export default function ExportMenuView({
   onDownloadCsv,
   onDownloadPdf,
   onCopyHtml,
+  buttonLabel = "Export",
+  buttonVariant = "primary",
+  buttonClassName = "",
 }: ExportMenuViewProps) {
   return (
     <Menu>
-      <MenuButton id="export-menu-button" className={`group ${buttonClass("primary")}`}>
-        Export
+      <MenuButton
+        id="export-menu-button"
+        className={`group ${buttonClass(buttonVariant, buttonClassName)}`}
+      >
+        {buttonLabel}
         <ChevronDownIcon className="size-[16px] transition-transform group-data-open:rotate-180" />
       </MenuButton>
       <MenuItems

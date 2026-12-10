@@ -125,13 +125,13 @@ export default function SignIn() {
         <div className="flex items-center gap-[12px]">
           <Logo />
           <span className="hidden font-mono text-[12px] text-ink3 sm:inline">
-            / data, dressed up.
+            / Build. Preview. Export.
           </span>
         </div>
         <div className="flex items-center gap-[24px] text-[14px]">
-          <span className="hidden text-ink3 md:inline">No account? No problem.</span>
+          <span className="hidden text-ink3 md:inline">No account needed.</span>
           <Link href="/editor" className="font-semibold text-ink hover:text-accent-light">
-            Open the editor ↗
+            Start building
           </Link>
         </div>
       </header>
@@ -139,10 +139,10 @@ export default function SignIn() {
       {/* Hero */}
       <div className="px-[24px] pt-[16px] text-center">
         <h1 className="text-[32px] font-bold tracking-[-0.02em] text-ink md:text-[44px]">
-          A little less raw. A lot more wow.
+          Build a resume that feels like you.
         </h1>
         <p className="mt-[12px] text-[15px] text-ink3">
-          Your data has potential. Let&apos;s give it a place to shine.
+          Add your experience, choose a theme, and export a polished resume.
         </p>
       </div>
 
@@ -165,9 +165,9 @@ export default function SignIn() {
             className="mt-[8px] h-auto w-full max-w-[340px]"
           />
           <div className="mt-[16px]">
-            <p className="text-[20px] font-bold text-ink">Good data. Bad hair day.</p>
+            <p className="text-[20px] font-bold text-ink">Your experience, clearly presented.</p>
             <p className="mt-[6px] text-[13px] text-ink3">
-              Bring your commas. We&apos;ll bring the polish.
+              Start with a resume, then make it your own.
             </p>
           </div>
         </section>
@@ -184,15 +184,15 @@ export default function SignIn() {
             className="rounded-[20px] border border-line bg-surface p-[32px] shadow-xl lg:rounded-tl-none"
           >
             <p className="font-mono text-[11px] tracking-[0.72px] text-accent-light">
-              {mode === "in" ? "WELCOME BACK" : "GET STARTED"}
+              {mode === "in" ? "SIGN IN" : "CREATE ACCOUNT"}
             </p>
             <h2 className="mt-[8px] text-[30px] font-bold tracking-[-0.02em] text-ink">
-              Make room for magic.
+              {mode === "in" ? "Welcome back" : "Create your account"}
             </h2>
             <p className="mt-[8px] text-[15px] text-ink3">
               {mode === "in"
-                ? "Sign in to pick up where you left off."
-                : "Create a free account to save your work."}
+                ? "Sign in to access your saved projects."
+                : "Create an account to save and sync your projects."}
             </p>
 
             <button
@@ -247,10 +247,10 @@ export default function SignIn() {
                 Password
               </label>
               <Link
-                href="/forgot-password"
+                href="mailto:support@vizify.dev?subject=Sign-in%20help"
                 className="text-[13px] text-accent-light hover:underline"
               >
-                Forgot password?
+                Need help signing in?
               </Link>
             </div>
             <div className="relative">
@@ -323,7 +323,7 @@ export default function SignIn() {
           <div className="rotate-[2deg] overflow-hidden rounded-[10px] bg-surface shadow-lg">
             <div className="h-[4px] bg-gradient-to-r from-[#00b8e6] to-[#9d00ff]" />
             <div className="p-[16px]">
-              <p className="text-[15px] font-semibold text-ink">Launch, without the chaos.</p>
+              <p className="text-[15px] font-semibold text-ink">Keep your work organized.</p>
               <p className="mb-[10px] font-mono text-[10px] text-ink3">PROJECT BOARD</p>
               <div className="grid grid-cols-3 gap-[8px] text-[10px]">
                 {[
@@ -379,12 +379,12 @@ export default function SignIn() {
       </main>
 
       <footer className="mx-4 flex flex-col items-center justify-between gap-[8px] border-t border-line py-[20px] font-mono text-[12px] text-ink3 md:mx-[56px] md:flex-row">
-        <span>CSV in. Possibilities out.</span>
-        <span>Tables / Resumes / Boards / Certificates / ID cards</span>
+        <span>Build. Preview. Export.</span>
+        <span>Resume tools · CSV editing · PDF export</span>
         <span className="flex gap-[12px] font-sans">
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
-          <Link href="/help">Help</Link>
+          <a href="mailto:support@vizify.dev">Help</a>
         </span>
       </footer>
     </div>

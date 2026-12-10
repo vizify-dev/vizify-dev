@@ -10,8 +10,8 @@ export default function Page() {
       updated="December 1, 2026"
       intro={
         <p>
-          This policy explains what Vizify collects, how it is used and the choices you have. Vizify
-          is a playground for turning CSV data and CSS into resumes, tables and other documents.
+          Vizify helps you build resumes and other documents from structured data. This policy
+          explains what we collect, how we use it, and the choices you have.
         </p>
       }
       sections={[

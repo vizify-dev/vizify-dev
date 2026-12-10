@@ -2,7 +2,7 @@ export const RESUME_FONT_CATEGORIES = [
   { name: "Sans-serif", fonts: ["Inter", "Roboto", "Lato", "Open Sans"] },
   { name: "Modern", fonts: ["DM Sans", "Manrope", "Outfit", "Plus Jakarta Sans"] },
   { name: "Geometric", fonts: ["Montserrat", "Poppins", "Space Grotesk"] },
-  { name: "Serif", fonts: ["Merriweather", "Lora", "Playfair Display"] },
+  { name: "Serif", fonts: ["Fraunces", "Merriweather", "Lora", "Playfair Display"] },
   { name: "Professional", fonts: ["Source Sans 3", "IBM Plex Sans", "Nunito Sans"] },
   { name: "Traditional", fonts: ["Georgia", "Libre Baskerville", "Source Serif 4"] },
   { name: "System", fonts: ["Arial", "Helvetica Neue"] },
@@ -47,7 +47,7 @@ export const RESUME_TYPOGRAPHY_PRESETS = [
     id: "editorial-pair",
     name: "Editorial",
     category: "Creative",
-    headingFont: "Lora",
+    headingFont: "Fraunces",
     bodyFont: "Source Sans 3",
     description: "Refined and elegant",
   },
@@ -116,6 +116,7 @@ export type ResumeTypography = ResumeTypographyPresetId | LegacyResumeTypography
 
 const SERIF_FONTS = new Set<ResumeFontName>([
   "Georgia",
+  "Fraunces",
   "Libre Baskerville",
   "Merriweather",
   "Lora",
