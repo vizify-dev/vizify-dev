@@ -54,6 +54,7 @@ export default function SimpleResumeForm({
       (preset) => preset.title.toLowerCase() === data.profile.title.trim().toLowerCase(),
     )?.id ||
     "";
+  const activePreset = PROFESSION_PRESETS.find((preset) => preset.id === activeProfession);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -223,6 +224,15 @@ export default function SimpleResumeForm({
               Clear sample
             </button>
           </div>
+          {activePreset && (
+            <div className="mt-3 rounded-lg bg-sunken px-3 py-2.5">
+              <p className="text-[11px] font-semibold text-ink">{activePreset.tagline}</p>
+              <p className="mt-1 text-[11px] leading-5 text-ink3">{activePreset.coachingTip}</p>
+              <p className="mt-1 text-[10px] leading-4 text-ink3">
+                {activePreset.recommendedOrderNote}
+              </p>
+            </div>
+          )}
         </section>
         <AboutSection data={data} onChange={onChange} />
         <ExperienceSection jobs={data.jobs} onChange={(jobs) => onChange({ ...data, jobs })} />

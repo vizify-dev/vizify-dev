@@ -150,6 +150,8 @@ export default function Playground({
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedProjectId = projectId ?? searchParams.get("p");
+  const requestedProfession = searchParams.get("profession");
+  const requestedProfessionApplied = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const { user, loading: userLoading } = useUser();
   const userId = user?.id ?? null;
@@ -831,6 +833,20 @@ export default function Playground({
   const onCsvChange = setCsv;
   const onCssChange = setCss;
 
+  const updateResumeStyle = useCallback(
+    (style: ResumeStyleSettings) => {
+      const normalized = normalizeResumeStyle(style);
+      setResumeStyle(normalized);
+      const scope = requestedProjectId ?? projectIds.current.resume ?? "draft";
+      setResumeModeError(
+        persistResumeStyle(scope, normalized)
+          ? ""
+          : "Your browser could not save this editor preference.",
+      );
+    },
+    [requestedProjectId],
+  );
+
   function isStarterCsv(value: string) {
     return (
       value.trim() === EMPTY_RESUME_CSV.trim() ||
@@ -851,6 +867,16 @@ export default function Playground({
 
     setCandidateIndex(0);
     setCsv(preset.csv);
+    updateResumeStyle({
+      ...resumeStyle,
+      accent: preset.accentColor,
+      typography:
+        preset.defaultStyle === "modern"
+          ? "modern-sans"
+          : preset.defaultStyle === "editorial"
+            ? "editorial-pair"
+            : "minimal",
+    });
     return true;
   }
 
@@ -863,6 +889,58 @@ export default function Playground({
     return true;
   }
 
+  useEffect(() => {
+    if (
+      requestedProfessionApplied.current ||
+      !requestedProfession ||
+      !loaded ||
+      userLoading ||
+      requestedProjectId ||
+      (userId && !cloudReady)
+    ) {
+      return;
+    }
+
+    requestedProfessionApplied.current = true;
+    const preset = PROFESSION_PRESETS.find((item) => item.id === requestedProfession);
+    if (!preset) {
+      router.replace("/editor", { scroll: false });
+      return;
+    }
+
+    const next = {
+      ...dataRef.current,
+      resume: { ...dataRef.current.resume, csv: preset.csv },
+    };
+    dataRef.current = next;
+    setData(next);
+    setCandidateIndex(0);
+    viewRef.current = "resume";
+    setView("resume");
+    setStatus("idle");
+    updateResumeStyle({
+      ...resumeStyle,
+      accent: preset.accentColor,
+      typography:
+        preset.defaultStyle === "modern"
+          ? "modern-sans"
+          : preset.defaultStyle === "editorial"
+            ? "editorial-pair"
+            : "minimal",
+    });
+    router.replace("/editor", { scroll: false });
+  }, [
+    cloudReady,
+    loaded,
+    requestedProfession,
+    requestedProjectId,
+    resumeStyle,
+    router,
+    updateResumeStyle,
+    userId,
+    userLoading,
+  ]);
+
   function chooseResumeTheme(themeId: string) {
     const selected = resumeThemes.find((item) => item.id === themeId);
     if (selected) setCss(selected.css);
@@ -873,17 +951,6 @@ export default function Playground({
     const scope = requestedProjectId ?? projectIds.current.resume ?? "draft";
     setResumeModeError(
       persistResumeMode(scope, mode) ? "" : "Your browser could not save this editor preference.",
-    );
-  }
-
-  function updateResumeStyle(style: ResumeStyleSettings) {
-    const normalized = normalizeResumeStyle(style);
-    setResumeStyle(normalized);
-    const scope = requestedProjectId ?? projectIds.current.resume ?? "draft";
-    setResumeModeError(
-      persistResumeStyle(scope, normalized)
-        ? ""
-        : "Your browser could not save this editor preference.",
     );
   }
 

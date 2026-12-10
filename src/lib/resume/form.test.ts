@@ -224,9 +224,11 @@ Contact,,,,"Portland, OR"`);
     expect(PROFESSION_PRESETS).toHaveLength(5);
     for (const preset of PROFESSION_PRESETS) {
       const resume = parseResume(preset.csv);
-      expect(resume.profile.title).toBe(preset.title);
-      expect(resume.jobs).toHaveLength(1);
+      expect(resume.profile.title.toLowerCase()).toBe(preset.title.toLowerCase());
+      expect(resume.jobs.length).toBeGreaterThan(0);
       expect(resume.skills.length).toBeGreaterThan(0);
+      expect(preset.accentColor).toMatch(/^#[\da-f]{6}$/i);
+      expect(preset.recommendedOrder).toContain("profile");
     }
   });
 
@@ -234,9 +236,22 @@ Contact,,,,"Portland, OR"`);
     expect(PROFESSION_PRESETS.map(({ label }) => label)).toEqual([
       "Software Engineer",
       "Data Analyst",
-      "Business Analyst",
       "Product Manager",
-      "UI/UX Designer",
+      "Growth Marketer",
+      "Campus & Early Career",
     ]);
+  });
+
+  it("keeps the supplied starter profile details in the editor CSV", () => {
+    const engineer = PROFESSION_PRESETS.find((preset) => preset.id === "engineer");
+    expect(engineer).toBeDefined();
+    if (!engineer) throw new Error("Software Engineer starter is missing.");
+    const resume = parseResume(engineer.csv);
+
+    expect(resume.profile.name).toBe("Alex Morgan");
+    expect(resume.jobs).toHaveLength(2);
+    expect(resume.projects[0]?.description).toContain("1,200+ GitHub stars");
+    expect(engineer.csv).toContain("github.com/alexmorgan");
+    expect(engineer.csv).toContain("AWS Certified Developer");
   });
 });
