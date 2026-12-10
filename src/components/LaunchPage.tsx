@@ -3,20 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import type { ProfessionPresetId } from "@/lib/resume/presets";
 
 function LandingLogo() {
-  return (
-    <span className="inline-flex items-center gap-[10px]">
-      <span
-        aria-hidden="true"
-        className="grid size-[32px] place-items-center rounded-[9px] bg-[#18181b] text-[16px] font-bold text-white"
-      >
-        V
-      </span>
-      <span className="text-[16px] font-bold tracking-[-0.03em] text-[#18181b]">Vizify</span>
-    </span>
-  );
+  return <Logo />;
 }
 
 function MenuIcon() {

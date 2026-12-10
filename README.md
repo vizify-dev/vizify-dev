@@ -31,15 +31,13 @@ Inspired by [CSSV (Comma-Separated Styled Values)](https://github.com/rhpaiva/cs
 
 ## Views
 
-| View | Status |
-| --- | --- |
-| **Resume** (Classic, Editorial, Graphic, Boardroom, Ledger, Midnight, Pop, Margin, Plain) | Live |
-| **Table** | Coming soon |
-| **Jira Board** | Coming soon |
-| **ID Cards** | Coming soon |
-| **Certificates** | Coming soon |
-
-
+| View                                                                                      | Status      |
+| ----------------------------------------------------------------------------------------- | ----------- |
+| **Resume** (Classic, Editorial, Graphic, Boardroom, Ledger, Midnight, Pop, Margin, Plain) | Live        |
+| **Table**                                                                                 | Coming soon |
+| **Jira Board**                                                                            | Coming soon |
+| **ID Cards**                                                                              | Coming soon |
+| **Certificates**                                                                          | Coming soon |
 
 ## Features
 
@@ -75,13 +73,13 @@ Supabase keys are only needed for sign-in and cloud sync.
 
 ## Scripts
 
-| Command | Description |
-| --- | --- |
-| `pnpm dev` | Start the dev server |
+| Command                     | Description              |
+| --------------------------- | ------------------------ |
+| `pnpm dev`                  | Start the dev server     |
 | `pnpm build` / `pnpm start` | Production build / serve |
-| `pnpm lint` | Run ESLint |
-| `pnpm typecheck` | Type-check |
-| `pnpm test` | Run Vitest |
+| `pnpm lint`                 | Run ESLint               |
+| `pnpm typecheck`            | Type-check               |
+| `pnpm test`                 | Run Vitest               |
 
 ## Project layout
 
@@ -125,4 +123,3 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and th
 If Vizify saved you time, a ⭐ on the repo helps a lot.
 
 </div>
-
