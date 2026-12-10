@@ -3,8 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import Logo from "@/components/Logo";
 import type { ProfessionPresetId } from "@/lib/resume/presets";
+
+function LandingLogo() {
+  return (
+    <span className="inline-flex items-center gap-[10px]">
+      <span
+        aria-hidden="true"
+        className="grid size-[32px] place-items-center rounded-[9px] bg-[#18181b] text-[16px] font-bold text-white"
+      >
+        V
+      </span>
+      <span className="text-[16px] font-bold tracking-[-0.03em] text-[#18181b]">Vizify</span>
+    </span>
+  );
+}
 
 function MenuIcon() {
   return (
@@ -56,6 +69,102 @@ function CheckIcon() {
   );
 }
 
+function ImprovementIcon({ kind }: { kind: "diff" | "tailor" | "signal" }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={18}
+      height={18}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {kind === "diff" && (
+        <>
+          <path d="M12 3v18M5 8h14M5 16h14" />
+          <path d="m8 5-3 3 3 3M16 13l3 3-3 3" />
+        </>
+      )}
+      {kind === "tailor" && (
+        <>
+          <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" />
+          <path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" />
+        </>
+      )}
+      {kind === "signal" && (
+        <>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="m8.5 12 2.2 2.2 4.8-5M12 3.5v2M20.5 12h-2M12 20.5v-2M3.5 12h2" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function TypingCommand({ command }: { command: string }) {
+  const commandStyle: React.CSSProperties & {
+    "--typing-characters": number;
+    "--typing-width": string;
+    "--typing-duration": string;
+  } = {
+    "--typing-characters": command.length,
+    "--typing-width": `${command.length}ch`,
+    "--typing-duration": `${Math.min(command.length * 10, 650)}ms`,
+  };
+
+  return (
+    <div className="flex items-center gap-[8px] border-b border-[#343437] bg-[#101012] px-[11px] py-[10px]">
+      <span className="font-mono text-[12px] text-[#b5a8ff]">⌘</span>
+      <p
+        aria-label={command}
+        className="vizify-ai-prompt-text min-w-0 truncate font-mono text-[11px] text-[#dedee3]"
+        style={commandStyle}
+      >
+        {command}
+      </p>
+      <span className="vizify-ai-prompt-caret" aria-hidden="true" />
+    </div>
+  );
+}
+
+function ScrollProgressBar() {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    let frame = 0;
+    const updateProgress = () => {
+      frame = 0;
+      const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const nextProgress =
+        scrollableHeight > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollableHeight)) : 0;
+      setProgress(nextProgress);
+    };
+    const scheduleUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateProgress);
+    };
+
+    updateProgress();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    return () => {
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute inset-x-0 bottom-[-1px] h-[2px] origin-left bg-[#3f63ff] will-change-transform motion-safe:transition-transform motion-safe:duration-100 motion-safe:ease-linear"
+      style={{ transform: `scaleX(${progress})` }}
+    />
+  );
+}
+
 function Status({
   children,
   tone = "blue",
@@ -82,28 +191,31 @@ function SectionHeading({
   eyebrow,
   title,
   copy,
+  status,
   inverse = false,
 }: {
   eyebrow: string;
   title: string;
-  copy?: string;
+  copy?: React.ReactNode;
+  status?: string;
   inverse?: boolean;
 }) {
   return (
-    <div className="mx-auto max-w-[760px] text-center">
-      <p
-        className={`text-[12px] font-bold uppercase tracking-[0.16em] ${inverse ? "text-[#a9b8ff]" : "text-[#4b62ff]"}`}
-      >
-        {eyebrow}
-      </p>
+    <div className="mx-auto max-w-[1180px] text-left">
+      <div className="flex flex-wrap items-center gap-[10px]">
+        <p className={`text-[13px] font-semibold ${inverse ? "text-[#a9b8ff]" : "text-[#3155c8]"}`}>
+          {eyebrow}
+        </p>
+        {status && <span className="font-mono text-[11px] text-[#31826b]">{status}</span>}
+      </div>
       <h2
-        className={`mt-[12px] text-[36px] font-bold leading-[1.12] tracking-[-0.04em] sm:text-[48px] ${inverse ? "text-white" : "text-[#101827]"}`}
+        className={`mt-[12px] max-w-[900px] text-[36px] font-bold leading-[1.12] tracking-[-0.04em] sm:text-[44px] ${inverse ? "text-white" : "text-[#101827]"}`}
       >
         {title}
       </h2>
       {copy && (
         <p
-          className={`mt-[18px] text-[16px] leading-7 sm:text-[18px] ${inverse ? "text-[#bbc3d4]" : "text-[#697386]"}`}
+          className={`mt-[18px] max-w-[980px] text-[16px] leading-7 sm:text-[18px] ${inverse ? "text-[#bbc3d4]" : "text-[#697386]"}`}
         >
           {copy}
         </p>
@@ -890,6 +1002,34 @@ const resumeFeatures = [
   },
 ];
 
+function ResumeFeatureIcon({ index }: { index: number }) {
+  const paths = [
+    "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z",
+    "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z",
+    "M12 3a9 9 0 1 0 9 9c0-1.1-.9-2-2-2h-1.4a1.6 1.6 0 0 1-1.3-2.5A2 2 0 0 0 14.7 4H12Z",
+    "M4 4h16v16H4zM8 8h3M8 12h8M8 16h8M14 8h2",
+    "M12 3v12M7 10l5 5 5-5M4 20h16",
+  ];
+
+  return (
+    <span className="grid size-[38px] shrink-0 place-items-center rounded-[9px] border border-[#e4e4e7] bg-white text-[#52525b]">
+      <svg
+        viewBox="0 0 24 24"
+        className="size-[18px]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {index === 1 && <circle cx="12" cy="12" r="2.5" />}
+        <path d={paths[index]} />
+      </svg>
+    </span>
+  );
+}
+
 function ResumeFeatureDemo() {
   const [activeFeature, setActiveFeature] = useState(2);
   const [accent, setAccent] = useState("#2563eb");
@@ -907,15 +1047,18 @@ function ResumeFeatureDemo() {
               role="tab"
               aria-selected={activeFeature === index}
               onClick={() => setActiveFeature(index)}
-              className={`rounded-[10px] border p-[13px] text-left transition-colors ${
+              className={`flex items-start gap-[16px] rounded-[10px] border px-[16px] py-[12px] text-left transition-colors ${
                 activeFeature === index
-                  ? "border-[#cfd8ff] bg-[#f2f5ff]"
-                  : "border-[#e1e6ef] bg-white hover:bg-[#f8f9fc]"
+                  ? "border-[#e4e4e7] bg-[#fafafa]"
+                  : "border-transparent bg-transparent hover:bg-[#f8f9fc]"
               }`}
             >
-              <span className="block text-[14px] font-bold text-[#1f2837]">{feature.title}</span>
-              <span className="mt-[4px] block text-[12px] leading-[1.55] text-[#697386]">
-                {feature.description}
+              <ResumeFeatureIcon index={index} />
+              <span className="min-w-0 pt-[1px]">
+                <span className="block text-[14px] font-bold text-[#1f2837]">{feature.title}</span>
+                <span className="mt-[4px] block text-[13px] leading-[1.55] text-[#697386]">
+                  {feature.description}
+                </span>
               </span>
             </button>
           ))}
@@ -926,25 +1069,32 @@ function ResumeFeatureDemo() {
         </p>
       </div>
 
-      <div className="rounded-[14px] border border-[#e1e6ef] bg-[#f7f9fc] p-[16px]">
-        <div className="flex flex-wrap items-center justify-between gap-[10px]">
+      <div className="vizify-resume-canvas rounded-[14px] border border-[#e1e6ef] p-[16px]">
+        <div className="flex flex-col gap-[7px]">
           <div className="flex flex-wrap items-center gap-[7px]">
             <span className="text-[11px] font-semibold text-[#697386]">Theme:</span>
             {[
               ["Blue", "#2563eb"],
               ["Indigo", "#4f46e5"],
               ["Emerald", "#059669"],
-              ["Crimson", "#dc2626"],
               ["Obsidian", "#334155"],
+              ["Crimson", "#dc2626"],
             ].map(([label, color]) => (
               <button
                 key={label}
                 type="button"
                 aria-label={`Apply ${label} theme`}
+                aria-pressed={accent === color}
                 onClick={() => setAccent(color)}
-                className={`size-[20px] rounded-full border-[3px] ${accent === color ? "border-[#1f2837]" : "border-white"}`}
-                style={{ backgroundColor: color }}
-              />
+                className={`inline-flex items-center gap-[6px] rounded-full border px-[9px] py-[6px] text-[10px] font-semibold ${
+                  accent === color
+                    ? "border-[#d4d4d8] bg-[#202023] text-white"
+                    : "border-[#e4e4e7] bg-white text-[#52525b] hover:bg-[#f8f9fc]"
+                }`}
+              >
+                <span className="size-[8px] rounded-full" style={{ backgroundColor: color }} />
+                {label}
+              </button>
             ))}
           </div>
           <div className="flex gap-[6px]">
@@ -964,15 +1114,6 @@ function ResumeFeatureDemo() {
             ))}
           </div>
         </div>
-
-        <p
-          role="status"
-          aria-live="polite"
-          className="mt-[10px] rounded-[8px] bg-white px-[10px] py-[8px] text-[10px] leading-5 text-[#697386]"
-        >
-          <strong className="text-[#1f2837]">{resumeFeatures[activeFeature].title}:</strong>{" "}
-          {resumeFeatures[activeFeature].description}
-        </p>
 
         <div className="mt-[12px] flex flex-wrap items-center justify-between gap-[8px] rounded-[8px] bg-white px-[10px] py-[8px]">
           <span className="text-[10px] text-[#697386]">
@@ -1353,6 +1494,12 @@ const improvementExamples = [
   },
 ];
 
+const improvementDemoStages = [
+  { example: 0, target: "Frontend SWE", trimmed: false, durationMs: 2000 },
+  { example: 1, target: "Data Analyst", trimmed: false, durationMs: 4000 },
+  { example: 2, target: null, trimmed: true, durationMs: 3000 },
+] as const;
+
 const csvCareerRows = [
   {
     role: "Frontend Engineer",
@@ -1442,16 +1589,16 @@ const footerTargets: Record<string, string> = {
 export default function LaunchPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [heroAccent, setHeroAccent] = useState("#2563eb");
-  const [scrollProgress, setScrollProgress] = useState(0);
   const [activeCareerStage, setActiveCareerStage] = useState(0);
   const [activeCareerEntry, setActiveCareerEntry] = useState(0);
-  const [activeFaq, setActiveFaq] = useState<number | null>(null);
+  const [activeFaq, setActiveFaq] = useState<number | null>(0);
   const [activeImprovement, setActiveImprovement] = useState(0);
-  const [activeTailorTarget, setActiveTailorTarget] = useState<"Frontend SWE" | "Data Analyst">(
-    "Frontend SWE",
-  );
+  const [activeTailorTarget, setActiveTailorTarget] = useState<
+    "Frontend SWE" | "Data Analyst" | null
+  >("Frontend SWE");
+  const [activeDemoStep, setActiveDemoStep] = useState(0);
   const [isBulletTrimmed, setIsBulletTrimmed] = useState(false);
-  const [comparisonView, setComparisonView] = useState<"Flat CV" | "Elevated">("Flat CV");
+  const [comparisonView, setComparisonView] = useState<"Flat CV" | "Elevated">("Elevated");
   const [demoPlaying, setDemoPlaying] = useState(true);
   const [activeJobDescription, setActiveJobDescription] = useState<"Frontend" | "Analyst">(
     "Frontend",
@@ -1464,25 +1611,25 @@ export default function LaunchPage() {
   const [activeWorkflowStep, setActiveWorkflowStep] = useState(0);
 
   useEffect(() => {
-    function updateProgress() {
-      const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
-      setScrollProgress(scrollableHeight > 0 ? (window.scrollY / scrollableHeight) * 100 : 0);
-    }
+    if (!demoPlaying) return;
 
-    updateProgress();
-    window.addEventListener("scroll", updateProgress, { passive: true });
-    window.addEventListener("resize", updateProgress);
-    return () => {
-      window.removeEventListener("scroll", updateProgress);
-      window.removeEventListener("resize", updateProgress);
-    };
-  }, []);
+    const timer = window.setTimeout(() => {
+      const nextStep = (activeDemoStep + 1) % improvementDemoStages.length;
+      const stage = improvementDemoStages[nextStep];
+      setActiveDemoStep(nextStep);
+      setActiveImprovement(stage.example);
+      setActiveTailorTarget(stage.target);
+      setIsBulletTrimmed(stage.trimmed);
+    }, improvementDemoStages[activeDemoStep].durationMs);
+
+    return () => window.clearTimeout(timer);
+  }, [activeDemoStep, demoPlaying]);
 
   return (
     <div id="top" className="relative min-h-screen overflow-x-clip bg-paper text-ink">
       <header className="sticky top-0 z-30 flex h-[64px] items-center justify-between border-b border-[#edf0f5] bg-white/90 px-[16px] font-[family-name:var(--font-plus-jakarta)] backdrop-blur-md sm:px-[40px]">
         <Link href="/" aria-label="Vizify home" className="relative z-10">
-          <Logo />
+          <LandingLogo />
         </Link>
 
         <nav
@@ -1566,11 +1713,7 @@ export default function LaunchPage() {
             </div>
           </nav>
         )}
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-[-1px] h-[2px] origin-left bg-[#3f63ff]"
-          style={{ transform: `scaleX(${scrollProgress / 100})` }}
-        />
+        <ScrollProgressBar />
       </header>
 
       <main className="font-[family-name:var(--font-plus-jakarta)]">
@@ -1742,9 +1885,12 @@ export default function LaunchPage() {
           <div className="mx-auto max-w-[1180px]">
             <div className="flex flex-col items-start justify-between gap-[24px] sm:flex-row sm:items-end">
               <div>
-                <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#4b62ff]">
-                  Clean structure that stays intact
-                </p>
+                <div className="flex flex-wrap items-center gap-[10px]">
+                  <p className="text-[13px] font-semibold text-[#3155c8]">
+                    Clean structure that stays intact
+                  </p>
+                  <span className="font-mono text-[11px] text-[#31826b]">Available Now</span>
+                </div>
                 <h2 className="mt-[14px] text-[38px] font-bold leading-[1.12] tracking-[-0.04em] sm:text-[52px]">
                   Your experience. Your style. Your resume.
                 </h2>
@@ -1766,208 +1912,274 @@ export default function LaunchPage() {
 
         <section
           id="improve"
-          className="relative overflow-hidden bg-[#18181b] px-[24px] py-[112px] text-white sm:px-[40px]"
+          className="vizify-ai-improvement bg-[#0d0d0f] px-[24px] py-[88px] text-white sm:px-[40px] sm:py-[104px]"
         >
-          <Image
-            src="/images/ai-obsidian-prism.jpg"
-            alt=""
-            fill
-            sizes="100vw"
-            className="object-cover opacity-20"
-          />
-          <div className="relative z-10 mx-auto grid max-w-[1180px] gap-[48px] lg:grid-cols-[0.72fr_1.28fr]">
-            <div>
-              <div className="flex items-center gap-[10px]">
-                <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#839cff]">
-                  AI-Powered Improvement
-                </span>
-                <Status tone="blue">In Development</Status>
+          <div className="mx-auto max-w-[1180px]">
+            <header className="flex flex-col justify-between gap-[22px] lg:flex-row lg:items-end">
+              <div className="max-w-[860px]">
+                <div className="flex flex-wrap items-center gap-[10px]">
+                  <span className="text-[13px] font-semibold text-[#9b8cff]">
+                    AI-Powered Improvement
+                  </span>
+                  <span className="font-mono text-[11px] text-[#9da8bd]">In Development</span>
+                </div>
+                <h2 className="mt-[14px] text-[36px] font-bold leading-[1.08] tracking-[-0.04em] sm:text-[48px]">
+                  Don&apos;t just write your resume. Make it stronger.
+                </h2>
+                <p className="mt-[14px] max-w-[800px] text-[15px] leading-7 text-[#b8b8c0] sm:text-[16px]">
+                  No generic chatbot bubbles. Vizify&apos;s upcoming AI tools run like Raycast-speed
+                  command diffs—sharpening what you actually built while keeping every fact
+                  verifiable.
+                </p>
               </div>
-              <h2 className="mt-[16px] text-[42px] font-bold leading-[1.08] tracking-[-0.04em] sm:text-[54px]">
-                Don&apos;t just write your resume. Make it stronger.
-              </h2>
-              <p className="mt-[20px] text-[17px] leading-7 text-[#bbc3d4]">
-                No generic chatbot bubbles. Vizify&apos;s upcoming AI tools run like Raycast-speed
-                command diffs—sharpening what you actually built while keeping every fact
-                verifiable.
-              </p>
               <button
                 type="button"
                 aria-pressed={demoPlaying}
                 onClick={() => setDemoPlaying((playing) => !playing)}
-                className="mt-[22px] rounded-[8px] border border-[#56617a] px-[13px] py-[9px] text-[12px] font-semibold text-white hover:bg-[#252f49]"
+                className="shrink-0 rounded-[9px] border border-[#3b3b40] bg-[#161618] px-[14px] py-[10px] text-[12px] font-semibold text-white transition-colors hover:bg-[#202023]"
               >
                 {demoPlaying ? "Pause Live Demo" : "Play Live Demo"}
               </button>
-            </div>
-            <div className="grid gap-[14px]">
-              <article className="rounded-[12px] border border-[#3d4760] bg-[#252f49] p-[18px]">
-                <div className="flex items-center justify-between gap-[8px]">
-                  <div>
+            </header>
+            <div className="mt-[30px] grid gap-[16px] lg:grid-cols-3">
+              <article className="flex min-w-0 flex-col rounded-[14px] border border-[#343437] bg-[#171719] p-[20px] sm:p-[22px]">
+                <div className="flex items-center justify-between gap-[8px] border-b border-[#343437] pb-[15px]">
+                  <div className="flex min-w-0 items-center gap-[10px]">
+                    <span className="text-[#9b8cff]">
+                      <ImprovementIcon kind="diff" />
+                    </span>
                     <h3 className="text-[16px] font-bold">AI Content Diff</h3>
-                    <p className="mt-[5px] text-[12px] leading-5 text-[#c1c8d8]">
-                      Turn vague one-liners into concrete, impact-driven bullets with transparent
-                      before-and-after diffs.
-                    </p>
                   </div>
-                  <Status tone="blue">In Development</Status>
+                  <span className="shrink-0 font-mono text-[10px] text-[#9da8bd]">
+                    In Development
+                  </span>
                 </div>
-                <div className="mt-[12px] flex flex-wrap gap-[6px]">
+                <p className="mt-[16px] text-[13px] leading-6 text-[#c2c2c8]">
+                  Turn vague one-liners into concrete, impact-driven bullets with transparent
+                  before-and-after diffs.
+                </p>
+                <div className="mt-[16px] flex flex-wrap gap-[7px]">
                   {improvementExamples.map((example, index) => (
                     <button
                       key={example.label}
                       type="button"
                       aria-pressed={activeImprovement === index}
                       onClick={() => setActiveImprovement(index)}
-                      className={`rounded-full border px-[10px] py-[6px] text-[10px] font-semibold ${
+                      className={`rounded-[8px] border px-[10px] py-[7px] text-[11px] font-semibold transition-colors ${
                         activeImprovement === index
-                          ? "border-[#9eafff] bg-[#dfe5ff] text-[#202940]"
-                          : "border-[#59647c] text-[#e2e7f2]"
+                          ? "border-[#6249ef] bg-[#5b3cf0] text-white"
+                          : "border-[#37373b] bg-[#202023] text-[#d0d0d5] hover:bg-[#29292d]"
                       }`}
                     >
                       {example.label}
                     </button>
                   ))}
                 </div>
-                <div className="mt-[10px] grid gap-[8px] md:grid-cols-2">
-                  <div className="rounded-[8px] border border-[#46516a] bg-[#202940] p-[10px]">
-                    <p className="text-[10px] font-bold text-[#9da8bd]">Before</p>
-                    <p className="mt-[5px] text-[12px]">
-                      − {improvementExamples[activeImprovement].before}
-                    </p>
-                  </div>
-                  <div className="rounded-[8px] border border-[#50608d] bg-[#303b58] p-[10px]">
-                    <p className="text-[10px] font-bold text-[#aebcff]">Proposed After</p>
-                    <p className="mt-[5px] text-[12px]">
-                      + {improvementExamples[activeImprovement].after}
-                    </p>
-                    <p className="mt-[5px] text-[10px] text-[#c1c8d8]">
+                <div className="mt-[16px] grid gap-[8px]">
+                  <div
+                    role="group"
+                    aria-label="AI content diff preview"
+                    data-demo-playing={demoPlaying}
+                    className="vizify-ai-diff-preview overflow-hidden rounded-[9px] border border-[#333337] bg-[#101012]"
+                  >
+                    <div className="border-b border-[#333337] px-[13px] py-[12px]">
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#a0a0a8]">
+                        Before
+                      </p>
+                      <p
+                        key={`before-${activeImprovement}`}
+                        className="vizify-demo-content mt-[7px] text-[12px] leading-5 text-[#e47c83] line-through decoration-[#b54f59]"
+                      >
+                        − {improvementExamples[activeImprovement].before}
+                      </p>
+                    </div>
+                    <div className="bg-[#17151d] px-[13px] py-[12px]">
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#b5a8ff]">
+                        Proposed After
+                      </p>
+                      <p
+                        key={`after-${activeImprovement}`}
+                        className="vizify-demo-content mt-[7px] font-mono text-[12px] leading-5 text-[#6cd8b2]"
+                      >
+                        + {improvementExamples[activeImprovement].after}
+                      </p>
+                    </div>
+                    <p
+                      key={`reason-${activeImprovement}`}
+                      className="vizify-demo-content border-t border-[#333337] bg-[#101012] px-[13px] py-[10px] text-[11px] leading-5 text-[#b8b8c0]"
+                    >
                       {improvementExamples[activeImprovement].reason}
                     </p>
                   </div>
                 </div>
               </article>
 
-              <article className="rounded-[12px] border border-[#3d4760] bg-[#252f49] p-[18px]">
-                <div className="flex items-center justify-between gap-[8px]">
-                  <h3 className="text-[16px] font-bold">AI Tailor Chat</h3>
-                  <Status tone="blue">In Development</Status>
+              <article className="flex min-w-0 flex-col rounded-[14px] border border-[#343437] bg-[#171719] p-[20px] sm:p-[22px]">
+                <div className="flex items-center justify-between gap-[8px] border-b border-[#343437] pb-[15px]">
+                  <div className="flex min-w-0 items-center gap-[10px]">
+                    <span className="text-[#9b8cff]">
+                      <ImprovementIcon kind="tailor" />
+                    </span>
+                    <h3 className="text-[16px] font-bold">AI Tailor Chat</h3>
+                  </div>
+                  <span className="shrink-0 font-mono text-[10px] text-[#9da8bd]">
+                    In Development
+                  </span>
                 </div>
-                <p className="mt-[8px] text-[12px] leading-5 text-[#c1c8d8]">
+                <p className="mt-[16px] text-[13px] leading-6 text-[#c2c2c8]">
                   Issue focused refinement commands to reshape experience entries for a specific
                   target role—without losing your voice.
                 </p>
-                <div className="mt-[10px] flex flex-wrap items-center gap-[6px]">
-                  <span className="mr-[2px] text-[10px] text-[#aeb8ca]">Target role:</span>
-                  {(["Frontend SWE", "Data Analyst"] as const).map((target) => (
+                <div
+                  role="group"
+                  aria-label="AI tailor demo"
+                  className="mt-[16px] overflow-hidden rounded-[9px] border border-[#343437] bg-[#101012]"
+                >
+                  <TypingCommand
+                    key={activeTailorTarget ?? "one-line-trim"}
+                    command={
+                      activeTailorTarget === "Frontend SWE"
+                        ? "Tailor experience bullet for Frontend Engineer JD"
+                        : activeTailorTarget === "Data Analyst"
+                          ? "Reframe project highlight for Product Data Analyst role"
+                          : "Tighten bullet to fit"
+                    }
+                  />
+                  <div className="flex flex-wrap gap-[7px] border-b border-[#343437] px-[11px] py-[9px]">
+                    {(["Frontend SWE", "Data Analyst"] as const).map((target) => (
+                      <button
+                        key={target}
+                        type="button"
+                        aria-pressed={activeTailorTarget === target}
+                        onClick={() => {
+                          setActiveTailorTarget(target);
+                          setIsBulletTrimmed(false);
+                        }}
+                        className={`rounded-[8px] border px-[10px] py-[7px] text-[11px] font-semibold transition-colors ${
+                          activeTailorTarget === target
+                            ? "border-[#6249ef] bg-[#5b3cf0] text-white"
+                            : "border-[#37373b] bg-[#202023] text-[#d0d0d5] hover:bg-[#29292d]"
+                        }`}
+                      >
+                        {target}
+                      </button>
+                    ))}
                     <button
-                      key={target}
                       type="button"
-                      aria-pressed={activeTailorTarget === target}
-                      onClick={() => {
-                        setActiveTailorTarget(target);
-                        setIsBulletTrimmed(false);
-                      }}
-                      className={`rounded-full border px-[10px] py-[6px] text-[10px] font-semibold ${
-                        activeTailorTarget === target
-                          ? "border-[#9eafff] bg-[#dfe5ff] text-[#202940]"
-                          : "border-[#59647c] text-[#e2e7f2]"
+                      aria-pressed={isBulletTrimmed}
+                      onClick={() => setIsBulletTrimmed((trimmed) => !trimmed)}
+                      className={`rounded-[8px] border px-[10px] py-[7px] text-[11px] font-semibold transition-colors ${
+                        isBulletTrimmed
+                          ? "border-[#6249ef] bg-[#5b3cf0] text-white"
+                          : "border-[#37373b] bg-[#202023] text-[#d0d0d5] hover:bg-[#29292d]"
                       }`}
                     >
-                      {target}
+                      One-Line Trim
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    aria-pressed={isBulletTrimmed}
-                    onClick={() => setIsBulletTrimmed((trimmed) => !trimmed)}
-                    className={`rounded-full border px-[10px] py-[6px] text-[10px] font-semibold ${
-                      isBulletTrimmed
-                        ? "border-[#9eafff] bg-[#dfe5ff] text-[#202940]"
-                        : "border-[#59647c] text-[#e2e7f2]"
-                    }`}
-                  >
-                    One-Line Trim
-                  </button>
-                </div>
-                <p className="mt-[10px] text-[10px] text-[#aeb8ca]">
-                  {activeTailorTarget === "Frontend SWE"
-                    ? "Tailor experience bullet for Frontend Engineer JD"
-                    : "Reframe project highlight for Product Data Analyst role"}
-                </p>
-                <div className="mt-[6px] rounded-[8px] border border-[#50608d] bg-[#303b58] p-[10px]">
-                  <p className="text-[10px] font-bold text-[#aebcff]">Proposed Entry Output</p>
-                  <p className="mt-[5px] text-[12px]">
-                    {activeTailorTarget === "Frontend SWE"
-                      ? isBulletTrimmed
-                        ? "Built 18 accessible React + TypeScript form primitives, reducing mobile layout shift."
-                        : "Built 18 accessible React + TypeScript form primitives with keyboard navigation and zero layout shift across mobile viewports."
-                      : isBulletTrimmed
-                        ? "Instrumented SQL cohorts across 1,200+ signups to find 28% checkout drop-off."
-                        : "Instrumented event tracking and SQL cohort queries across 1,200+ student signups to identify a 28% drop-off at ticket checkout."}
-                  </p>
-                  <p className="mt-[5px] text-[10px] text-[#c1c8d8]">
-                    {activeTailorTarget === "Frontend SWE"
-                      ? "Prioritizes React, TypeScript, and accessibility signals from the posting."
-                      : "Elevates SQL instrumentation and funnel insight over UI implementation."}
-                  </p>
+                  </div>
+                  <div className="bg-[#101012] px-[13px] py-[12px]">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#b5a8ff]">
+                      Proposed Entry Output
+                    </p>
+                    <p
+                      key={`entry-${activeTailorTarget}-${isBulletTrimmed}`}
+                      className="vizify-demo-content mt-[8px] text-[12px] leading-5 text-[#ededf0]"
+                    >
+                      {activeTailorTarget === null
+                        ? isBulletTrimmed
+                          ? "Shipped React + PostgreSQL campus event portal used by 1,200+ students across 14 clubs."
+                          : "Engineered a full-stack campus event portal in React and PostgreSQL, streamlining registration for 1,200+ students across 14 clubs."
+                        : activeTailorTarget === "Frontend SWE"
+                          ? isBulletTrimmed
+                            ? "Built 18 accessible React + TypeScript form primitives, reducing mobile layout shift."
+                            : "Built 18 accessible React + TypeScript form primitives with keyboard navigation and zero layout shift across mobile viewports."
+                          : isBulletTrimmed
+                            ? "Instrumented SQL cohorts across 1,200+ signups to find 28% checkout drop-off."
+                            : "Instrumented event tracking and SQL cohort queries across 1,200+ student signups to identify a 28% drop-off at ticket checkout."}
+                    </p>
+                    <p
+                      key={`entry-reason-${activeTailorTarget}-${isBulletTrimmed}`}
+                      className="vizify-demo-content mt-[10px] border-t border-[#343039] pt-[8px] text-[11px] leading-5 text-[#b8b8c0]"
+                    >
+                      {activeTailorTarget === null
+                        ? isBulletTrimmed
+                          ? "Reduces word count by 32% while preserving every verifiable fact."
+                          : "Keeps the strongest project outcome while preserving the original facts."
+                        : activeTailorTarget === "Frontend SWE"
+                          ? "Prioritizes React, TypeScript, and accessibility signals from the posting."
+                          : "Elevates SQL instrumentation and funnel insight over UI implementation."}
+                    </p>
+                  </div>
                 </div>
               </article>
 
-              <article className="rounded-[12px] border border-[#3d4760] bg-[#252f49] p-[18px]">
-                <div className="flex items-center justify-between gap-[8px]">
-                  <div>
+              <article className="flex min-w-0 flex-col rounded-[14px] border border-[#343437] bg-[#171719] p-[20px] sm:p-[22px]">
+                <div className="flex items-center justify-between gap-[8px] border-b border-[#343437] pb-[15px]">
+                  <div className="flex min-w-0 items-center gap-[10px]">
+                    <span className="text-[#9b8cff]">
+                      <ImprovementIcon kind="signal" />
+                    </span>
                     <h3 className="text-[16px] font-bold">Resume Differentiator</h3>
-                    <p className="mt-[5px] text-[12px] leading-5 text-[#c1c8d8]">
-                      A flat list of job titles hides what makes you worth interviewing. Surface the
-                      shipped work and rare combinations that set you apart.
-                    </p>
                   </div>
-                  <Status tone="blue">In Development</Status>
+                  <span className="shrink-0 font-mono text-[10px] text-[#9da8bd]">
+                    In Development
+                  </span>
                 </div>
-                <div className="mt-[10px] flex items-center gap-[6px]">
-                  <span className="mr-[2px] text-[10px] text-[#aeb8ca]">Compare View</span>
-                  {(["Flat CV", "Elevated"] as const).map((view) => (
-                    <button
-                      key={view}
-                      type="button"
-                      aria-pressed={comparisonView === view}
-                      onClick={() => setComparisonView(view)}
-                      className={`rounded-full border px-[10px] py-[6px] text-[10px] font-semibold ${
-                        comparisonView === view
-                          ? "border-[#9eafff] bg-[#dfe5ff] text-[#202940]"
-                          : "border-[#59647c] text-[#e2e7f2]"
-                      }`}
-                    >
-                      {view}
-                    </button>
-                  ))}
+                <p className="mt-[16px] text-[13px] leading-6 text-[#c2c2c8]">
+                  A flat list of job titles hides what makes you worth interviewing. Surface the
+                  shipped work and rare combinations that set you apart.
+                </p>
+                <div className="mt-[16px] flex items-center justify-between gap-[8px] rounded-t-[9px] border border-[#343437] bg-[#101012] px-[12px] py-[10px]">
+                  <span className="text-[11px] text-[#a6a6af]">Compare View</span>
+                  <div className="flex gap-[5px]">
+                    {(["Flat CV", "Elevated"] as const).map((view) => (
+                      <button
+                        key={view}
+                        type="button"
+                        aria-pressed={comparisonView === view}
+                        onClick={() => setComparisonView(view)}
+                        className={`rounded-[7px] border px-[9px] py-[5px] text-[10px] font-semibold transition-colors ${
+                          comparisonView === view
+                            ? "border-[#6249ef] bg-[#5b3cf0] text-white"
+                            : "border-[#37373b] bg-[#202023] text-[#d0d0d5] hover:bg-[#29292d]"
+                        }`}
+                      >
+                        {view}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 {comparisonView === "Flat CV" ? (
-                  <div className="mt-[8px] rounded-[8px] border border-[#46516a] bg-[#202940] p-[10px]">
-                    <p className="text-[10px] font-bold text-[#9da8bd]">Generic CV Summary</p>
-                    <p className="mt-[5px] text-[12px]">
+                  <div className="rounded-b-[9px] border border-t-0 border-[#343437] bg-[#101012] p-[13px]">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#a0a0a8]">
+                      Generic CV Summary
+                    </p>
+                    <p className="mt-[8px] text-[12px] leading-5 text-[#dedee3]">
                       “Hardworking computer science graduate proficient in React, JavaScript, and
                       teamwork. Seeking a challenging role in software development.”
                     </p>
-                    <p className="mt-[5px] text-[10px] text-[#c1c8d8]">
+                    <p className="mt-[10px] border-t border-[#303034] pt-[8px] text-[11px] leading-5 text-[#a9a9b1]">
                       Blends in with hundreds of identical applications—buries real shipped work.
                     </p>
                   </div>
                 ) : (
-                  <div className="mt-[8px] rounded-[8px] border border-[#50608d] bg-[#303b58] p-[10px]">
-                    <p className="text-[10px] font-bold text-[#aebcff]">
+                  <div className="rounded-b-[9px] border border-t-0 border-[#343437] bg-[#101012] p-[13px]">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#b5a8ff]">
                       Distinctive Signal Surfaced
                     </p>
-                    <p className="mt-[5px] text-[13px] font-semibold">
+                    <p className="mt-[8px] text-[14px] font-semibold leading-5 text-white">
                       Systems engineer who ships user-facing developer tools
                     </p>
-                    <p className="mt-[5px] text-[11px]">
-                      Proof 01 · Maintained open-source CSV parser used by 840+ developers.
-                    </p>
-                    <p className="mt-[3px] text-[11px]">
-                      Proof 02 · Bridged design systems + SQL query tuning on one squad.
-                    </p>
+                    <div className="mt-[11px] grid gap-[7px]">
+                      <p className="rounded-[8px] border border-[#303034] bg-[#19191c] p-[10px] text-[11px] leading-5 text-[#d0d0d5]">
+                        <span className="font-mono font-bold text-[#6cd8b2]">Proof 01 · </span>
+                        Maintained open-source CSV parser used by 840+ developers.
+                      </p>
+                      <p className="rounded-[8px] border border-[#303034] bg-[#19191c] p-[10px] text-[11px] leading-5 text-[#d0d0d5]">
+                        <span className="font-mono font-bold text-[#6cd8b2]">Proof 02 · </span>
+                        Bridged design systems + SQL query tuning on one squad.
+                      </p>
+                    </div>
                   </div>
                 )}
               </article>
@@ -2083,9 +2295,7 @@ export default function LaunchPage() {
               </div>
             </div>
             <div>
-              <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#4b62ff]">
-                Prepare for Opportunities
-              </p>
+              <p className="text-[13px] font-semibold text-[#3155c8]">Prepare for Opportunities</p>
               <h2 className="mt-[12px] text-[38px] font-bold leading-[1.12] tracking-[-0.04em] sm:text-[48px]">
                 Make every application count.
               </h2>
@@ -2130,141 +2340,158 @@ export default function LaunchPage() {
 
         <section
           id="data-control"
-          className="relative overflow-hidden bg-[#fafafa] px-[24px] py-[96px] text-[#101827] sm:px-[40px]"
+          className="vizify-dot-field relative overflow-hidden px-[24px] py-[96px] text-[#101827] sm:px-[40px]"
         >
-          <Image
-            src="/images/csv-glass-layers.jpg"
-            alt=""
-            fill
-            sizes="100vw"
-            className="object-cover opacity-[0.09]"
-          />
           <div className="relative z-10 mx-auto max-w-[1180px]">
             <SectionHeading
               eyebrow="Write once, tailor everywhere"
               title="Your resume shouldn't be locked into one format."
-              copy="Maintain one master career profile instead of juggling Resume_Final_v7_SWE.pdf copies. Edit visually when you want simplicity, or work in CSV when you want total portability—without compiling raw code."
+              status="Available Now"
+              copy={
+                <>
+                  Maintain one master career profile instead of juggling{" "}
+                  <code className="rounded-[4px] bg-white/80 px-[4px] py-[1px] font-mono text-[0.9em]">
+                    Resume_Final_v7_SWE.pdf
+                  </code>{" "}
+                  copies. Edit visually when you want simplicity, or work in CSV when you want total
+                  portability—without compiling raw code.
+                </>
+              }
             />
-            <div className="mt-[48px] grid items-stretch gap-[16px] lg:grid-cols-[0.9fr_1.1fr_0.9fr]">
-              <article className="rounded-[12px] border border-[#e1e6ef] bg-white p-[18px]">
-                <p className="text-[12px] font-bold text-[#3155c8]">1. Form Editor</p>
-                <p className="mt-[16px] text-[12px] text-[#697386]">
-                  Select a CSV row to inspect it visually:
-                </p>
-                <p className="mt-[12px] text-[11px] text-[#697386]">Role</p>
-                <p className="mt-[3px] text-[14px] font-semibold">
-                  {csvCareerRows[selectedCsvRow].role}
-                </p>
-                <p className="mt-[10px] text-[11px] text-[#697386]">Organization</p>
-                <p className="mt-[3px] text-[14px] font-semibold">
-                  {csvCareerRows[selectedCsvRow].organization}
-                </p>
-                <p className="mt-[10px] text-[11px] text-[#697386]">Highlight</p>
-                <p className="mt-[3px] text-[12px]">{csvCareerRows[selectedCsvRow].highlight}</p>
-              </article>
-              <article className="overflow-hidden rounded-[12px] border border-[#e1e6ef] bg-white">
-                <div className="border-b border-[#e1e6ef] p-[14px]">
-                  <p className="text-[12px] font-bold text-[#3155c8]">
-                    2. Structured CSV Data{" "}
-                    <span className="float-right text-[#697386]">master_career.csv</span>
+            <div className="mt-[36px] overflow-hidden rounded-[16px] border border-[#e1e6ef] bg-white p-[16px] sm:p-[20px]">
+              <div className="grid items-stretch gap-[12px] lg:grid-cols-[0.9fr_auto_1.4fr_auto_0.9fr]">
+                <article className="rounded-[12px] border border-[#e1e6ef] bg-white p-[18px]">
+                  <p className="text-[12px] font-bold text-[#3155c8]">1. Form Editor</p>
+                  <p className="mt-[16px] text-[12px] text-[#697386]">
+                    Select a CSV row to inspect it visually:
                   </p>
-                </div>
-                <p className="px-[12px] pt-[10px] text-[10px] text-[#697386]">
-                  Toggle rows for{" "}
-                  <strong className="text-[#1f2837]">
-                    {careerVersions[activeCareerVersion].name}
-                  </strong>{" "}
-                  ({enabledCsvRows.length} selected):
-                </p>
-                <table className="w-full text-left text-[10px]">
-                  <thead className="bg-[#f2f5fa] text-[#697386]">
-                    <tr>
-                      <th className="p-[8px]">use</th>
-                      <th className="p-[10px]">role</th>
-                      <th className="p-[10px]">org</th>
-                      <th className="p-[10px]">highlight</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {csvCareerRows.map((row, index) => (
-                      <tr
-                        key={row.role}
-                        className={`border-t border-[#e1e6ef] ${
-                          selectedCsvRow === index ? "bg-[#f2f5ff]" : ""
-                        }`}
-                      >
-                        <td className="p-[8px]">
-                          <input
-                            type="checkbox"
-                            aria-label={`Include ${row.role} in version`}
-                            checked={enabledCsvRows.includes(row.role)}
-                            onChange={(event) => {
-                              setSelectedCsvRow(index);
-                              setEnabledCsvRows((current) =>
-                                event.target.checked
-                                  ? [...current, row.role]
-                                  : current.filter((role) => role !== row.role),
-                              );
-                            }}
-                          />
-                        </td>
-                        <td className="p-[8px]">
-                          <button
-                            type="button"
-                            aria-pressed={selectedCsvRow === index}
-                            onClick={() => setSelectedCsvRow(index)}
-                            className="text-left font-semibold hover:text-[#3155c8]"
-                          >
-                            {row.role}
-                          </button>
-                        </td>
-                        <td className="p-[8px]">{row.organization}</td>
-                        <td className="p-[8px]">{row.highlight}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </article>
-              <article className="rounded-[12px] border border-[#e1e6ef] bg-white p-[18px]">
-                <p className="text-[12px] font-bold text-[#3155c8]">3. Versions</p>
-                {careerVersions.map((version, index) => (
-                  <button
-                    key={version.name}
-                    type="button"
-                    aria-pressed={activeCareerVersion === index}
-                    onClick={() => {
-                      setActiveCareerVersion(index);
-                      setEnabledCsvRows(version.rows);
-                      const firstIncludedRow = csvCareerRows.findIndex((row) =>
-                        version.rows.includes(row.role),
-                      );
-                      setSelectedCsvRow(Math.max(firstIncludedRow, 0));
-                    }}
-                    className={`mt-[10px] block w-full rounded-[8px] border p-[10px] text-left text-[12px] ${
-                      activeCareerVersion === index
-                        ? "border-[#b9c8ff] bg-[#f3f5ff]"
-                        : "border-[#e1e6ef] hover:bg-[#f8f9fc]"
-                    }`}
-                  >
-                    <span className="flex justify-between gap-[6px]">
-                      <span className="font-semibold">{version.name}</span>
-                      <span className="text-[#697386]">{version.rows.length} rows</span>
-                    </span>
-                    <span className="mt-[3px] block text-[10px] text-[#697386]">
-                      {version.focus}
-                    </span>
-                    <span className="mt-[5px] block font-mono text-[9px] text-[#697386]">
-                      {version.filename}
-                    </span>
-                  </button>
-                ))}
-                <Link
-                  href="/editor"
-                  className="mt-[10px] inline-flex items-center gap-[5px] text-[11px] font-bold text-[#3155c8]"
+                  <p className="mt-[12px] text-[11px] text-[#697386]">Role</p>
+                  <p className="mt-[3px] text-[14px] font-semibold">
+                    {csvCareerRows[selectedCsvRow].role}
+                  </p>
+                  <p className="mt-[10px] text-[11px] text-[#697386]">Organization</p>
+                  <p className="mt-[3px] text-[14px] font-semibold">
+                    {csvCareerRows[selectedCsvRow].organization}
+                  </p>
+                  <p className="mt-[10px] text-[11px] text-[#697386]">Highlight</p>
+                  <p className="mt-[3px] text-[12px]">{csvCareerRows[selectedCsvRow].highlight}</p>
+                </article>
+                <span
+                  aria-hidden="true"
+                  className="hidden items-center justify-center text-[#8794aa] lg:flex"
                 >
-                  Open CSV <ArrowIcon />
-                </Link>
-              </article>
+                  <ArrowIcon />
+                </span>
+                <article className="overflow-hidden rounded-[12px] border border-[#e1e6ef] bg-white">
+                  <div className="border-b border-[#e1e6ef] p-[14px]">
+                    <p className="text-[12px] font-bold text-[#3155c8]">
+                      2. Structured CSV Data{" "}
+                      <span className="float-right text-[#697386]">master_career.csv</span>
+                    </p>
+                  </div>
+                  <p className="px-[12px] pt-[10px] text-[10px] text-[#697386]">
+                    Toggle rows for{" "}
+                    <strong className="text-[#1f2837]">
+                      {careerVersions[activeCareerVersion].name}
+                    </strong>{" "}
+                    ({enabledCsvRows.length} selected):
+                  </p>
+                  <table className="w-full text-left text-[10px]">
+                    <thead className="bg-[#f2f5fa] text-[#697386]">
+                      <tr>
+                        <th className="p-[8px]">use</th>
+                        <th className="p-[10px]">role</th>
+                        <th className="p-[10px]">org</th>
+                        <th className="p-[10px]">highlight</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {csvCareerRows.map((row, index) => (
+                        <tr
+                          key={row.role}
+                          className={`border-t border-[#e1e6ef] ${
+                            selectedCsvRow === index ? "bg-[#f2f5ff]" : ""
+                          }`}
+                        >
+                          <td className="p-[8px]">
+                            <input
+                              type="checkbox"
+                              aria-label={`Include ${row.role} in version`}
+                              checked={enabledCsvRows.includes(row.role)}
+                              onChange={(event) => {
+                                setSelectedCsvRow(index);
+                                setEnabledCsvRows((current) =>
+                                  event.target.checked
+                                    ? [...current, row.role]
+                                    : current.filter((role) => role !== row.role),
+                                );
+                              }}
+                            />
+                          </td>
+                          <td className="p-[8px]">
+                            <button
+                              type="button"
+                              aria-pressed={selectedCsvRow === index}
+                              onClick={() => setSelectedCsvRow(index)}
+                              className="text-left font-semibold hover:text-[#3155c8]"
+                            >
+                              {row.role}
+                            </button>
+                          </td>
+                          <td className="p-[8px]">{row.organization}</td>
+                          <td className="p-[8px]">{row.highlight}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </article>
+                <span
+                  aria-hidden="true"
+                  className="hidden items-center justify-center text-[#8794aa] lg:flex"
+                >
+                  <ArrowIcon />
+                </span>
+                <article className="rounded-[12px] border border-[#e1e6ef] bg-white p-[18px]">
+                  <p className="text-[12px] font-bold text-[#3155c8]">3. Versions</p>
+                  {careerVersions.map((version, index) => (
+                    <button
+                      key={version.name}
+                      type="button"
+                      aria-pressed={activeCareerVersion === index}
+                      onClick={() => {
+                        setActiveCareerVersion(index);
+                        setEnabledCsvRows(version.rows);
+                        const firstIncludedRow = csvCareerRows.findIndex((row) =>
+                          version.rows.includes(row.role),
+                        );
+                        setSelectedCsvRow(Math.max(firstIncludedRow, 0));
+                      }}
+                      className={`mt-[10px] block w-full rounded-[8px] border p-[10px] text-left text-[12px] ${
+                        activeCareerVersion === index
+                          ? "border-[#b9c8ff] bg-[#f3f5ff]"
+                          : "border-[#e1e6ef] hover:bg-[#f8f9fc]"
+                      }`}
+                    >
+                      <span className="flex justify-between gap-[6px]">
+                        <span className="font-semibold">{version.name}</span>
+                        <span className="text-[#697386]">{version.rows.length} rows</span>
+                      </span>
+                      <span className="mt-[3px] block text-[10px] text-[#697386]">
+                        {version.focus}
+                      </span>
+                      <span className="mt-[5px] block font-mono text-[9px] text-[#697386]">
+                        {version.filename}
+                      </span>
+                    </button>
+                  ))}
+                  <Link
+                    href="/editor"
+                    className="mt-[10px] inline-flex items-center gap-[5px] text-[11px] font-bold text-[#3155c8]"
+                  >
+                    Open CSV <ArrowIcon />
+                  </Link>
+                </article>
+              </div>
             </div>
           </div>
         </section>
@@ -2273,10 +2500,8 @@ export default function LaunchPage() {
           <div className="mx-auto max-w-[1180px]">
             <div className="flex flex-col items-end justify-between gap-[20px] sm:flex-row">
               <div>
-                <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#4b62ff]">
-                  How Vizify Works
-                </p>
-                <h2 className="mt-[10px] text-[38px] font-bold tracking-[-0.04em] sm:text-[48px]">
+                <p className="text-[13px] font-semibold text-[#3155c8]">How Vizify Works</p>
+                <h2 className="mt-[10px] text-[38px] font-bold leading-[1.12] tracking-[-0.04em] sm:text-[42px]">
                   From blank page to targeted application.
                 </h2>
               </div>
@@ -2290,44 +2515,62 @@ export default function LaunchPage() {
                         ? "#optimize"
                         : "/editor"
                 }
-                className="rounded-[9px] border border-[#dde4ef] px-[16px] py-[12px] text-[13px] font-bold"
+                className="rounded-[9px] py-[8px] text-[14px] font-semibold transition-colors hover:text-[#3155c8]"
               >
                 {activeWorkflowStep === 0
                   ? "Start at Step 01 now →"
                   : `Explore Step ${workflowSteps[activeWorkflowStep].number} →`}
               </Link>
             </div>
-            <div className="mt-[42px] grid gap-[12px] md:grid-cols-2 lg:grid-cols-4">
-              {workflowSteps.map((step, index) => (
-                <button
-                  key={step.number}
-                  type="button"
-                  aria-pressed={activeWorkflowStep === index}
-                  onClick={() => setActiveWorkflowStep(index)}
-                  className={`rounded-[12px] border p-[18px] text-left transition-colors ${
-                    activeWorkflowStep === index
-                      ? "border-[#bdcaff] bg-[#f5f7ff]"
-                      : "border-[#e1e6ef] hover:bg-[#fafbfc]"
-                  }`}
-                >
-                  <div className="flex justify-between">
-                    <span className="text-[12px] font-bold text-[#4b62ff]">{step.number}</span>
-                    <Status
-                      tone={
-                        step.status === "Available Now"
-                          ? "green"
-                          : step.status === "In Development"
-                            ? "blue"
-                            : "gray"
-                      }
+            <div className="relative mt-[42px]">
+              <span
+                aria-hidden="true"
+                className="absolute left-[24px] right-[24px] top-[23px] hidden h-px bg-[#d4d4d8] lg:block"
+              />
+              <div className="grid gap-[12px] md:grid-cols-2 lg:grid-cols-4">
+                {workflowSteps.map((step, index) => (
+                  <button
+                    key={step.number}
+                    type="button"
+                    aria-pressed={activeWorkflowStep === index}
+                    onClick={() => setActiveWorkflowStep(index)}
+                    className="group relative min-w-0 text-left"
+                  >
+                    <div className="relative z-10 flex min-h-[48px] items-center gap-[10px]">
+                      <span
+                        className={`grid size-[46px] shrink-0 place-items-center rounded-[14px] border font-mono text-[13px] transition-colors ${
+                          activeWorkflowStep === index
+                            ? "border-[#18181b] bg-[#18181b] font-bold text-white"
+                            : "border-[#d4d4d8] bg-white text-[#52525b] group-hover:border-[#18181b]"
+                        }`}
+                      >
+                        {step.number}
+                      </span>
+                      <span
+                        className={`text-[11px] font-mono ${
+                          step.status === "Available Now"
+                            ? "text-[#31826b]"
+                            : step.status === "In Development"
+                              ? "text-[#4f67b7]"
+                              : "text-[#71717a]"
+                        }`}
+                      >
+                        {step.status}
+                      </span>
+                    </div>
+                    <div
+                      className={`mt-[12px] min-h-[184px] rounded-[12px] border px-[18px] py-[22px] transition-colors ${
+                        activeWorkflowStep === index
+                          ? "border-[#d4d4d8] bg-[#fafafa]"
+                          : "border-[#e1e6ef] bg-white group-hover:bg-[#fafbfc]"
+                      }`}
                     >
-                      {step.status}
-                    </Status>
-                  </div>
-                  <h3 className="mt-[20px] text-[18px] font-bold">{step.title}</h3>
-                  <p className="mt-[8px] text-[13px] leading-6 text-[#697386]">{step.copy}</p>
-                </button>
-              ))}
+                      <h3 className="text-[18px] font-bold">{step.title}</h3>
+                      <p className="mt-[8px] text-[13px] leading-6 text-[#697386]">{step.copy}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -2341,7 +2584,7 @@ export default function LaunchPage() {
           <div
             role="tablist"
             aria-label="Career stages"
-            className="mx-auto mt-[32px] flex max-w-[1180px] flex-wrap justify-center gap-[8px]"
+            className="mx-auto mt-[32px] flex max-w-[1180px] flex-wrap justify-start gap-[8px]"
           >
             {careerStages.map((stage, index) => (
               <button
@@ -2369,9 +2612,9 @@ export default function LaunchPage() {
             id="career-stage-panel"
             role="tabpanel"
             aria-labelledby={`career-tab-${activeCareerStage}`}
-            className="mx-auto mt-[28px] grid max-w-[1180px] gap-[24px] rounded-[16px] border border-[#e1e6ef] bg-white p-[24px] lg:grid-cols-[1fr_0.8fr]"
+            className="mx-auto mt-[28px] grid max-w-[1180px] overflow-hidden rounded-[16px] border border-[#e1e6ef] bg-white lg:grid-cols-[1fr_0.8fr]"
           >
-            <div>
+            <div className="p-[24px] sm:p-[32px]">
               <p className="text-[12px] font-bold text-[#697386]">
                 {careerStages[activeCareerStage].label} · {careerStages[activeCareerStage].layout}
               </p>
@@ -2383,7 +2626,12 @@ export default function LaunchPage() {
               </p>
               <ul className="mt-[16px] space-y-[10px] text-[14px] leading-6 text-[#697386]">
                 {careerStages[activeCareerStage].points.map((point) => (
-                  <li key={point}>✓ {point}</li>
+                  <li key={point} className="flex items-start gap-[9px]">
+                    <span className="mt-[4px] shrink-0 text-[#31826b]">
+                      <CheckIcon />
+                    </span>
+                    <span>{point}</span>
+                  </li>
                 ))}
               </ul>
               <Link
@@ -2393,7 +2641,7 @@ export default function LaunchPage() {
                 Start with {careerStages[activeCareerStage].label} Preset <ArrowIcon />
               </Link>
             </div>
-            <div className="rounded-[12px] bg-[#edf3ff] p-[18px]">
+            <div className="vizify-dot-field border-t border-[#e1e6ef] p-[16px] sm:p-[24px] lg:border-l lg:border-t-0">
               <div className="flex items-center justify-between gap-[8px]">
                 <p className="text-[11px] font-bold text-[#697386]">
                   Click entries to preview role tailoring
@@ -2402,57 +2650,71 @@ export default function LaunchPage() {
                   Live focus card
                 </span>
               </div>
-              <p className="mt-[12px] text-[18px] font-bold">
-                {careerStages[activeCareerStage].name}
-              </p>
-              <p className="mt-[5px] text-[12px] text-[#697386]">
-                {careerStages[activeCareerStage].role}
-              </p>
-              <p className="mt-[5px] text-[10px] leading-5 text-[#697386]">
-                {careerStages[activeCareerStage].contact}
-              </p>
-              <p className="mt-[14px] text-[11px] font-bold uppercase tracking-[0.08em] text-[#3155c8]">
-                {careerStages[activeCareerStage].section}
-              </p>
-              <div className="mt-[8px] grid gap-[7px]">
-                {careerStages[activeCareerStage].entries.map((entry, index) => (
-                  <button
-                    key={entry.title}
-                    type="button"
-                    aria-pressed={activeCareerEntry === index}
-                    onClick={() => setActiveCareerEntry(index)}
-                    className={`rounded-[8px] border p-[9px] text-left ${
-                      activeCareerEntry === index
-                        ? "border-[#a9bdf1] bg-white"
-                        : "border-transparent bg-white/60 hover:bg-white"
-                    }`}
-                  >
-                    <span className="flex justify-between gap-[8px] text-[11px] font-bold">
-                      <span>{entry.title}</span>
-                      <span className="shrink-0 font-medium text-[#697386]">{entry.date}</span>
-                    </span>
-                    <span className="mt-[3px] block text-[10px] text-[#697386]">
-                      {entry.organization}
-                    </span>
-                    {activeCareerEntry === index && (
-                      <span className="mt-[6px] block text-[11px] leading-5">
+              <div className="mt-[12px] rounded-[12px] border border-[#e1e6ef] bg-white p-[16px] sm:p-[20px]">
+                <div className="flex items-start justify-between gap-[8px]">
+                  <div>
+                    <p className="text-[18px] font-bold">{careerStages[activeCareerStage].name}</p>
+                    <p className="mt-[5px] text-[12px] text-[#697386]">
+                      {careerStages[activeCareerStage].role}
+                    </p>
+                    <p className="mt-[5px] text-[10px] leading-5 text-[#697386]">
+                      {careerStages[activeCareerStage].contact}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-[11px] font-semibold text-[#3155c8]">
+                    {careerStages[activeCareerStage].layout}
+                  </span>
+                </div>
+                <div className="mt-[14px] h-[2px] bg-[#3155c8]" />
+                <p className="mt-[14px] text-[11px] font-bold uppercase tracking-[0.08em] text-[#3155c8]">
+                  {careerStages[activeCareerStage].section}
+                </p>
+                <div className="mt-[8px] grid gap-[7px]">
+                  {careerStages[activeCareerStage].entries.map((entry, index) => (
+                    <button
+                      key={entry.title}
+                      type="button"
+                      aria-pressed={activeCareerEntry === index}
+                      onClick={() => setActiveCareerEntry(index)}
+                      className={`rounded-[8px] border p-[9px] text-left transition-colors ${
+                        activeCareerEntry === index
+                          ? "border-[#e1e6ef] bg-[#fafafa]"
+                          : "border-transparent bg-white hover:bg-[#f8f9fc]"
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-[8px] text-[11px] font-bold">
+                        <span className="flex min-w-0 items-center gap-[8px]">
+                          <span
+                            aria-hidden="true"
+                            className="grid size-[17px] shrink-0 place-items-center rounded-[4px] border border-[#2563eb] bg-[#2563eb] text-white"
+                          >
+                            <CheckIcon />
+                          </span>
+                          <span>{entry.title}</span>
+                        </span>
+                        <span className="shrink-0 font-medium text-[#697386]">{entry.date}</span>
+                      </span>
+                      <span className="mt-[3px] block pl-[25px] text-[10px] text-[#697386]">
+                        {entry.organization}
+                      </span>
+                      <span className="mt-[6px] block pl-[25px] text-[11px] leading-5">
                         {entry.highlight}
                       </span>
-                    )}
-                  </button>
-                ))}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-[10px] text-[10px] leading-5 text-[#697386]">
+                  Key focus: {careerStages[activeCareerStage].focus}
+                </p>
               </div>
-              <p className="mt-[10px] text-[10px] leading-5 text-[#697386]">
-                Key focus: {careerStages[activeCareerStage].focus}
-              </p>
             </div>
           </div>
         </section>
 
         <section id="faq" className="px-[24px] py-[96px] sm:px-[40px]">
-          <div className="mx-auto max-w-[1180px]">
+          <div className="mx-auto max-w-[1028px]">
             <SectionHeading eyebrow="Questions & Answers" title="Straight answers about Vizify." />
-            <div className="mx-auto mt-[36px] max-w-[820px] divide-y divide-[#e1e6ef] border-y border-[#e1e6ef]">
+            <div className="mt-[36px] max-w-[1028px] overflow-hidden rounded-[18px] border border-[#e1e6ef] bg-white">
               {[
                 [
                   "Do I need to know CSV or coding to use Vizify?",
@@ -2475,23 +2737,38 @@ export default function LaunchPage() {
                   "Right now, your workspace saves directly in your browser so you can build, customize, and export immediately without creating an account. Optional cloud sync across devices is on our upcoming roadmap.",
                 ],
               ].map(([question, answer], i) => (
-                <div key={question} className="py-[18px]">
+                <div
+                  key={question}
+                  className={`border-b border-[#e1e6ef] last:border-b-0 ${
+                    activeFaq === i ? "bg-[#fafafa]" : "bg-white"
+                  }`}
+                >
                   <button
                     type="button"
                     aria-expanded={activeFaq === i}
                     onClick={() => setActiveFaq(activeFaq === i ? null : i)}
-                    className="w-full cursor-pointer text-left text-[16px] font-bold"
+                    className={`flex w-full cursor-pointer items-center justify-between gap-[16px] px-[22px] py-[19px] text-left text-[16px] font-bold transition-colors hover:text-[#3155c8] ${
+                      activeFaq === i ? "text-[#3155c8]" : "text-[#18181b]"
+                    }`}
                   >
                     {question}
-                    <span
+                    <svg
                       aria-hidden="true"
-                      className={`float-right text-[20px] text-[#697386] transition-transform ${activeFaq === i ? "rotate-45" : ""}`}
+                      viewBox="0 0 20 20"
+                      className={`size-[16px] shrink-0 text-[#71717a] transition-transform duration-200 ${
+                        activeFaq === i ? "rotate-180" : ""
+                      }`}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     >
-                      +
-                    </span>
+                      <path d="m5 7.5 5 5 5-5" />
+                    </svg>
                   </button>
                   {activeFaq === i && (
-                    <p className="mt-[12px] max-w-[760px] text-[14px] leading-7 text-[#697386]">
+                    <p className="max-w-[980px] px-[22px] pb-[22px] text-[14px] leading-7 text-[#697386]">
                       {answer}
                     </p>
                   )}
@@ -2600,8 +2877,8 @@ export default function LaunchPage() {
       <footer className="border-t border-[#edf0f5] bg-white px-[24px] py-[44px] font-[family-name:var(--font-plus-jakarta)] sm:px-[40px]">
         <div className="mx-auto grid max-w-[1180px] gap-[32px] md:grid-cols-[2fr_repeat(4,1fr)]">
           <div>
-            <Link href="#top" className="inline-flex font-[family-name:var(--font-geist)]">
-              <Logo />
+            <Link href="#top" aria-label="Vizify home" className="inline-flex">
+              <LandingLogo />
             </Link>
             <p className="mt-[12px] max-w-[260px] text-[13px] leading-6 text-[#697386]">
               Career &amp; resume workspace built on structured, portable CSV data.

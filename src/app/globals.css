@@ -64,6 +64,109 @@ body {
     48px 48px;
 }
 
+.vizify-ai-improvement {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 1.8%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 1.8%) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.vizify-dot-field {
+  background-color: #fafafa;
+  background-image: radial-gradient(circle, rgb(99 115 150 / 13%) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.vizify-resume-canvas {
+  background-color: #f8fafc;
+  background-image: radial-gradient(circle, rgb(99 115 150 / 9%) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.vizify-ai-diff-preview {
+  position: relative;
+  isolation: isolate;
+}
+
+.vizify-ai-diff-preview::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 38%;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #566fff 32%, #a9c5ff 68%, transparent);
+  box-shadow: 0 0 10px 1px rgb(83 113 255 / 55%);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-110%);
+  animation: vizify-ai-diff-sweep 4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.vizify-ai-diff-preview[data-demo-playing="false"]::before {
+  animation-play-state: paused;
+}
+
+@keyframes vizify-ai-diff-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-110%);
+  }
+  12%,
+  82% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(390%);
+  }
+}
+
+.vizify-ai-prompt-caret {
+  width: 3px;
+  height: 12px;
+  flex: none;
+  border-radius: 1px;
+  background: #8497ff;
+  box-shadow: 0 0 8px rgb(102 126 255 / 70%);
+  animation: vizify-ai-prompt-caret 1s steps(2, start) infinite;
+}
+
+.vizify-ai-prompt-text {
+  max-width: calc(100% - 48px);
+  width: 0;
+  animation: vizify-ai-prompt-type var(--typing-duration) steps(var(--typing-characters), end) both;
+}
+
+@keyframes vizify-ai-prompt-type {
+  to {
+    width: var(--typing-width);
+  }
+}
+
+.vizify-demo-content {
+  animation: vizify-demo-content-enter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes vizify-demo-content-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vizify-ai-prompt-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
 .vizify-workspace:hover {
   animation: vizify-flag-wave 2.4s ease-in-out infinite;
 }
@@ -184,6 +287,24 @@ body {
   }
 
   .vizify-tab-panel {
+    animation: none;
+  }
+
+  .vizify-ai-diff-preview::before {
+    animation: none;
+  }
+
+  .vizify-ai-prompt-caret {
+    animation: none;
+  }
+
+  .vizify-ai-prompt-text {
+    animation: none;
+    max-width: none;
+    width: auto;
+  }
+
+  .vizify-demo-content {
     animation: none;
   }
 }

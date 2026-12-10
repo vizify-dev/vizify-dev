@@ -23,6 +23,10 @@ export default function SimpleResumeForm({
   onResetStyle,
   customCss,
   themes,
+  activeTab: activeTabProp,
+  showTabs = true,
+  styleView = "all",
+  showSectionGuide = false,
 }: {
   data: ResumeData;
   onChange: (data: ResumeData) => void;
@@ -35,9 +39,13 @@ export default function SimpleResumeForm({
   onResetStyle: () => void;
   customCss: boolean;
   themes: Array<{ id: string; name: string; hint?: string }>;
+  activeTab?: "content" | "design";
+  showTabs?: boolean;
+  styleView?: "all" | "design" | "layout";
+  showSectionGuide?: boolean;
 }) {
   const [selectedProfession, setSelectedProfession] = useState("");
-  const [activeTab, setActiveTab] = useState<"content" | "design">("content");
+  const [localActiveTab, setLocalActiveTab] = useState<"content" | "design">("content");
   const [searchOpen, setSearchOpen] = useState(false);
   const [replaceOpen, setReplaceOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
@@ -55,6 +63,13 @@ export default function SimpleResumeForm({
     )?.id ||
     "";
   const activePreset = PROFESSION_PRESETS.find((preset) => preset.id === activeProfession);
+  const activeTab = activeTabProp ?? localActiveTab;
+
+  function focusResumeSection(section: string) {
+    formRef.current
+      ?.querySelector<HTMLElement>(`[data-resume-section="${section}"]`)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -147,50 +162,76 @@ export default function SimpleResumeForm({
       ref={formRef}
       className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-white"
     >
-      <div
-        role="tablist"
-        aria-label="Resume details"
-        className="flex h-[44px] shrink-0 items-stretch border-b border-line px-4"
-      >
-        <button
-          type="button"
-          role="tab"
-          id="simple-content-tab"
-          aria-selected={activeTab === "content"}
-          aria-controls="simple-content-panel"
-          onClick={() => setActiveTab("content")}
-          className={`relative min-w-0 flex-1 text-[13px] ${
-            activeTab === "content" ? "font-semibold text-ink" : "font-medium text-ink3"
-          }`}
+      {showTabs && (
+        <div
+          role="tablist"
+          aria-label="Resume details"
+          className="flex h-[44px] shrink-0 items-stretch border-b border-line px-4"
         >
-          Your content
-          {activeTab === "content" && (
-            <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#284c3e]" />
-          )}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="simple-design-tab"
-          aria-selected={activeTab === "design"}
-          aria-controls="simple-design-panel"
-          onClick={() => setActiveTab("design")}
-          className={`relative min-w-0 flex-1 text-[13px] ${
-            activeTab === "design" ? "font-semibold text-ink" : "font-medium text-ink3"
-          }`}
-        >
-          Design &amp; layout
-          {activeTab === "design" && (
-            <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#284c3e]" />
-          )}
-        </button>
-      </div>
+          <button
+            type="button"
+            role="tab"
+            id="simple-content-tab"
+            aria-selected={activeTab === "content"}
+            aria-controls="simple-content-panel"
+            onClick={() => setLocalActiveTab("content")}
+            className={`relative min-w-0 flex-1 text-[13px] ${
+              activeTab === "content" ? "font-semibold text-ink" : "font-medium text-ink3"
+            }`}
+          >
+            Your content
+            {activeTab === "content" && (
+              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#284c3e]" />
+            )}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="simple-design-tab"
+            aria-selected={activeTab === "design"}
+            aria-controls="simple-design-panel"
+            onClick={() => setLocalActiveTab("design")}
+            className={`relative min-w-0 flex-1 text-[13px] ${
+              activeTab === "design" ? "font-semibold text-ink" : "font-medium text-ink3"
+            }`}
+          >
+            Design &amp; layout
+            {activeTab === "design" && (
+              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#284c3e]" />
+            )}
+          </button>
+        </div>
+      )}
       <div
         id="simple-content-panel"
         role="tabpanel"
-        aria-labelledby="simple-content-tab"
+        aria-label={showTabs ? undefined : showSectionGuide ? "Sections" : "Your content"}
+        aria-labelledby={showTabs ? "simple-content-tab" : undefined}
         className={`min-h-0 flex-1 overflow-y-auto ${activeTab === "content" ? "block" : "hidden"}`}
       >
+        {showSectionGuide && (
+          <nav
+            aria-label="Resume content sections"
+            className="flex flex-wrap gap-2 border-b border-line bg-[#f8f9f6] p-3"
+          >
+            {[
+              ["about", "About you"],
+              ["experience", "Experience"],
+              ["skills", "Skills"],
+              ["projects", "Projects"],
+              ["education", "Education"],
+            ].map(([section, label]) => (
+              <button
+                key={section}
+                type="button"
+                onClick={() => focusResumeSection(section)}
+                className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-[#284c3e] hover:text-[#284c3e] focus-visible:outline-2 focus-visible:outline-[#284c3e]"
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
         <section className="border-b border-line p-4">
           <div className="grid items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_142px]">
             <div className="min-w-0">
@@ -234,22 +275,36 @@ export default function SimpleResumeForm({
             </div>
           )}
         </section>
-        <AboutSection data={data} onChange={onChange} />
-        <ExperienceSection jobs={data.jobs} onChange={(jobs) => onChange({ ...data, jobs })} />
-        <SkillsSection skills={data.skills} onChange={(skills) => onChange({ ...data, skills })} />
-        <ProjectsSection
-          projects={data.projects}
-          onChange={(projects) => onChange({ ...data, projects })}
-        />
-        <EducationSection
-          education={data.education}
-          onChange={(education) => onChange({ ...data, education })}
-        />
+        <div data-resume-section="about">
+          <AboutSection data={data} onChange={onChange} />
+        </div>
+        <div data-resume-section="experience">
+          <ExperienceSection jobs={data.jobs} onChange={(jobs) => onChange({ ...data, jobs })} />
+        </div>
+        <div data-resume-section="skills">
+          <SkillsSection
+            skills={data.skills}
+            onChange={(skills) => onChange({ ...data, skills })}
+          />
+        </div>
+        <div data-resume-section="projects">
+          <ProjectsSection
+            projects={data.projects}
+            onChange={(projects) => onChange({ ...data, projects })}
+          />
+        </div>
+        <div data-resume-section="education">
+          <EducationSection
+            education={data.education}
+            onChange={(education) => onChange({ ...data, education })}
+          />
+        </div>
       </div>
       <div
         id="simple-design-panel"
         role="tabpanel"
-        aria-labelledby="simple-design-tab"
+        aria-label={showTabs ? undefined : styleView === "layout" ? "Layout" : "Design Studio"}
+        aria-labelledby={showTabs ? "simple-design-tab" : undefined}
         className={`min-h-0 flex-1 overflow-y-auto ${activeTab === "design" ? "block" : "hidden"}`}
       >
         <StyleSection
@@ -260,6 +315,7 @@ export default function SimpleResumeForm({
           onResetStyle={onResetStyle}
           customCss={customCss}
           themes={themes}
+          mode={styleView}
         />
       </div>
       <Dialog open={searchOpen} onClose={() => setSearchOpen(false)} className="relative z-50">
