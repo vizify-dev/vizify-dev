@@ -101,6 +101,73 @@ type ConflictSave = {
   expectedUpdatedAt: string;
 };
 
+type ResumeBuilderSection = "content" | "design" | "layout" | "sections" | "advanced" | "ai";
+
+const resumeBuilderSections: Array<{
+  id: ResumeBuilderSection;
+  label: string;
+  icon: React.ReactNode;
+}> = [
+  {
+    id: "content",
+    label: "Your content",
+    icon: <path d="m3 11 7.8-7.8a2.1 2.1 0 0 1 3 3L6 14H3v-3Z M9.5 4.5l3 3" />,
+  },
+  {
+    id: "design",
+    label: "Design Studio",
+    icon: (
+      <>
+        <path d="M8 2.5a5.5 5.5 0 1 0 0 11h.7a1.8 1.8 0 0 0 1.4-2.9l-.5-.6a.8.8 0 0 1 .6-1.3h1.3A2.5 2.5 0 0 0 14 6.2 5.5 5.5 0 0 0 8 2.5Z" />
+        <circle cx="4.8" cy="7" r=".7" />
+        <circle cx="7.5" cy="4.7" r=".7" />
+        <circle cx="10.6" cy="5.1" r=".7" />
+      </>
+    ),
+  },
+  {
+    id: "layout",
+    label: "Layout",
+    icon: (
+      <>
+        <rect x="2.5" y="2.5" width="4.5" height="4.5" rx=".7" />
+        <rect x="9" y="2.5" width="4.5" height="4.5" rx=".7" />
+        <rect x="2.5" y="9" width="4.5" height="4.5" rx=".7" />
+        <rect x="9" y="9" width="4.5" height="4.5" rx=".7" />
+      </>
+    ),
+  },
+  {
+    id: "sections",
+    label: "Sections",
+    icon: (
+      <>
+        <path d="M6 4h7M6 8h7M6 12h7" />
+        <path d="M2.5 3.5h1v1h-1zM2.5 7.5h1v1h-1zM2.5 11.5h1v1h-1z" />
+      </>
+    ),
+  },
+  {
+    id: "advanced",
+    label: "Advanced",
+    icon: (
+      <>
+        <path d="m5.5 4-3 4 3 4M10.5 4l3 4-3 4M9 2.5 7 13.5" />
+      </>
+    ),
+  },
+  {
+    id: "ai",
+    label: "AI Tailor",
+    icon: (
+      <>
+        <path d="M8 1.8 9.6 6.4 14.2 8l-4.6 1.6L8 14.2l-1.6-4.6L1.8 8l4.6-1.6L8 1.8Z" />
+        <path d="m12.2 11.8.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6.6-1.6Z" />
+      </>
+    ),
+  },
+];
+
 export default function Playground({
   themes,
   resumeThemes,
@@ -138,6 +205,7 @@ export default function Playground({
   const [cssCollapsed, setCssCollapsed] = useState(false);
   const [resumeMode, setResumeMode] = useState<ResumeEditorMode>(() => restoreResumeMode("draft"));
   const [resumeModeError, setResumeModeError] = useState("");
+  const [builderSection, setBuilderSection] = useState<ResumeBuilderSection>("content");
   const [resumeStyle, setResumeStyle] = useState<ResumeStyleSettings>(() =>
     restoreResumeStyle("draft"),
   );
@@ -691,9 +759,12 @@ export default function Playground({
     flushPendingSaveRef.current = flushPendingSave;
   });
 
-  async function leaveEditor(event: React.MouseEvent<HTMLAnchorElement>) {
+  async function leaveEditor(
+    event: React.MouseEvent<HTMLAnchorElement>,
+    destination = "/dashboard",
+  ) {
     event.preventDefault();
-    if (await flushPendingSave()) router.push("/dashboard");
+    if (await flushPendingSave()) router.push(destination);
   }
 
   useEffect(() => {
@@ -954,6 +1025,15 @@ export default function Playground({
     );
   }
 
+  function chooseBuilderSection(section: ResumeBuilderSection) {
+    setBuilderSection(section);
+    if (section === "advanced") {
+      chooseResumeMode("advanced");
+    } else if (resumeMode !== "simple") {
+      chooseResumeMode("simple");
+    }
+  }
+
   function resetResumeStyle() {
     const defaultTheme = resumeThemes.find((item) => item.id === DEFAULT_RESUME_THEME_ID);
     if (defaultTheme) chooseResumeTheme(defaultTheme.id);
@@ -1061,6 +1141,7 @@ export default function Playground({
                 );
 
   const simpleResumeMode = view === "resume" && resumeMode === "simple";
+  const activeBuilderSection = resumeMode === "advanced" ? "advanced" : builderSection;
   const simplePreviewDocument = useMemo(
     () => buildResumePreviewDocument(resumePreviewCss, resumeLayout),
     [resumePreviewCss, resumeLayout],
@@ -1302,7 +1383,7 @@ export default function Playground({
                 key={mode}
                 type="button"
                 aria-pressed={resumeMode === mode}
-                onClick={() => chooseResumeMode(mode)}
+                onClick={() => chooseBuilderSection(mode === "advanced" ? "advanced" : "content")}
                 className={`rounded-[6px] px-[10px] py-[6px] text-[12px] font-semibold capitalize ${
                   resumeMode === mode ? "bg-white text-ink shadow-sm" : "text-ink3"
                 }`}
@@ -1399,6 +1480,74 @@ export default function Playground({
         </div>
       </Dialog>
 
+      {view === "resume" && (
+        <section className="shrink-0 bg-[#f8f9f5] px-4 pt-4 lg:px-8" aria-label="Resume builder">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="font-serif text-[24px] leading-tight text-[#17211c] sm:text-[28px]">
+                Your story, beautifully told.
+              </h1>
+              <p className="mt-1 text-sm text-ink3">
+                Start with your experience. We&apos;ll handle the structure.
+              </p>
+            </div>
+            <Link
+              href="/"
+              onClick={projectId ? (event) => void leaveEditor(event, "/") : undefined}
+              className="inline-flex shrink-0 items-center gap-2 text-sm font-medium text-ink3 transition-colors hover:text-ink"
+            >
+              <span aria-hidden="true">←</span>
+              <span className="hidden sm:inline">Back to landing page</span>
+              <span className="sm:hidden">Back</span>
+            </Link>
+          </div>
+          <nav
+            aria-label="Resume builder sections"
+            role="tablist"
+            className="mt-5 flex min-w-0 gap-1 overflow-x-auto rounded-t-xl border border-[#e2e0d6] bg-[#eeede5] p-1.5"
+          >
+            {resumeBuilderSections.map(({ id, label, icon }) => {
+              const selected =
+                id === "advanced"
+                  ? resumeMode === "advanced"
+                  : resumeMode === "simple" && builderSection === id;
+
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  id={`resume-builder-tab-${id}`}
+                  role="tab"
+                  aria-controls="resume-builder-panel"
+                  aria-selected={selected}
+                  onClick={() => chooseBuilderSection(id)}
+                  className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#284c3e] ${
+                    selected
+                      ? "bg-white font-semibold text-ink shadow-sm"
+                      : "font-medium text-ink3 hover:bg-white/70 hover:text-ink"
+                  }`}
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    width={18}
+                    height={18}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    {icon}
+                  </svg>
+                  {label}
+                </button>
+              );
+            })}
+          </nav>
+        </section>
+      )}
+
       <main
         className={
           simpleResumeMode
@@ -1406,21 +1555,7 @@ export default function Playground({
             : "flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden"
         }
       >
-        {simpleResumeMode && (
-          <div className="flex shrink-0 items-center justify-between gap-4">
-            <div className="min-w-0">
-              <h1 className="font-serif text-[24px] leading-tight text-[#284c3e]">
-                Make room for your next chapter.
-              </h1>
-              <p className="mt-1 text-xs text-ink3">
-                Tell your story. We&apos;ll take care of the layout.
-              </p>
-            </div>
-            <span className="hidden shrink-0 rounded-full bg-[#e8eee4] px-4 py-[6px] text-[10px] font-semibold tracking-wide text-[#284c3e] sm:block">
-              SIMPLE MODE
-            </span>
-          </div>
-        )}
+        {simpleResumeMode && <span className="sr-only">Simple resume editor</span>}
         <div
           className={
             simpleResumeMode
@@ -1458,13 +1593,19 @@ export default function Playground({
           )}
           <div
             style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties}
+            id={view === "resume" ? "resume-builder-panel" : undefined}
+            role={view === "resume" ? "tabpanel" : undefined}
+            aria-labelledby={
+              view === "resume" ? `resume-builder-tab-${activeBuilderSection}` : undefined
+            }
+            tabIndex={view === "resume" ? 0 : undefined}
             className={
               simpleResumeMode
                 ? `min-h-0 min-w-0 flex flex-col overflow-hidden ${simpleMobilePreview ? "hidden lg:flex" : "flex"}`
                 : "flex min-h-[480px] w-full shrink-0 flex-col gap-[8px] sm:min-h-[560px] lg:min-h-0 lg:w-(--sidebar-w) lg:flex-none"
             }
           >
-            {view === "resume" && resumeMode === "simple" ? (
+            {view === "resume" && resumeMode === "simple" && builderSection !== "ai" ? (
               parsedResume?.data ? (
                 <SimpleResumeForm
                   data={parsedResume.data}
@@ -1478,6 +1619,20 @@ export default function Playground({
                   onResetStyle={resetResumeStyle}
                   customCss={!theme}
                   themes={resumeThemes.map(({ id, name, hint }) => ({ id, name, hint }))}
+                  activeTab={
+                    builderSection === "design" || builderSection === "layout"
+                      ? "design"
+                      : "content"
+                  }
+                  showTabs={false}
+                  styleView={
+                    builderSection === "layout"
+                      ? "layout"
+                      : builderSection === "design"
+                        ? "design"
+                        : "all"
+                  }
+                  showSectionGuide={builderSection === "sections"}
                 />
               ) : (
                 <section className="rounded-[12px] border border-line bg-white p-[20px]">
@@ -1494,6 +1649,26 @@ export default function Playground({
                   </button>
                 </section>
               )
+            ) : view === "resume" && resumeMode === "simple" && builderSection === "ai" ? (
+              <section className="m-4 rounded-xl border border-[#e1e6dc] bg-white p-5 sm:p-6">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#284c3e]">
+                  AI Tailor
+                </p>
+                <h2 className="mt-2 text-lg font-semibold text-ink">
+                  Job-specific tailoring is in development
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-ink3">
+                  This workspace does not yet include the AI Tailor flow shown in the reference.
+                  Your resume and preview remain available while this feature is being built.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => chooseBuilderSection("content")}
+                  className="mt-4 rounded-lg bg-[#284c3e] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#203c31]"
+                >
+                  Return to your content
+                </button>
+              </section>
             ) : (
               <>
                 <EditorPane
