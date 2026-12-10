@@ -90,12 +90,15 @@ export default function AboutSection({
     .map((value) => value.trim())
     .filter(Boolean)
     .join(" · ");
+  const complete = [profile.name, profile.title, profile.email, profile.location].every((value) =>
+    value.trim(),
+  );
   const updateProfile = (field: keyof ResumeData["profile"], value: string) => {
     onChange({ ...data, profile: { ...profile, [field]: value } });
   };
 
   return (
-    <SectionCard title="About you" summary={summary} defaultOpen>
+    <SectionCard title="About you" summary={summary} status={complete ? "Complete" : "In progress"}>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className={labelClass}>
           Full name

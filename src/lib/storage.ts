@@ -3,6 +3,7 @@ import {
   DEFAULT_RESUME_STYLE,
   normalizeResumeStyle,
   type ResumeEditorMode,
+  type NormalizedResumeStyleSettings,
   type ResumeStyleSettings,
 } from "@/lib/resume/form";
 
@@ -60,7 +61,7 @@ export function persistResumeStyle(scope: string, style: ResumeStyleSettings): b
   }
 }
 
-export function restoreResumeStyle(scope: string): ResumeStyleSettings {
+export function restoreResumeStyle(scope: string): NormalizedResumeStyleSettings {
   try {
     const saved =
       localStorage.getItem(`${RESUME_STYLE_PREFIX}${scope}`) ??

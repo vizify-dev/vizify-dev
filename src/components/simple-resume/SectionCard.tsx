@@ -4,11 +4,13 @@ import { ChevronDownIcon } from "@/components/Icons";
 export default function SectionCard({
   title,
   summary,
+  status,
   children,
   defaultOpen = false,
 }: {
   title: string;
   summary: string;
+  status?: string;
   children: ReactNode;
   defaultOpen?: boolean;
 }) {
@@ -27,6 +29,7 @@ export default function SectionCard({
           </span>
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-3 group-open:hidden">
+          {status && <span className="text-[11px] text-ink3">{status}</span>}
           <ChevronDownIcon className="size-[14px] text-ink3" />
         </span>
       </summary>

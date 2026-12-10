@@ -136,4 +136,36 @@ describe("Simple resume style section", () => {
       bodyFont: "IBM Plex Sans",
     });
   });
+
+  it("applies page and column settings from the layout panel", () => {
+    const onStyleChange = vi.fn();
+
+    render(
+      <StyleSection
+        style={DEFAULT_RESUME_STYLE}
+        onStyleChange={onStyleChange}
+        themeId="resume-plain"
+        onThemeChange={vi.fn()}
+        onResetStyle={vi.fn()}
+        customCss={false}
+        themes={[]}
+        mode="layout"
+      />,
+    );
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Page size" }), {
+      target: { value: "Letter" },
+    });
+    expect(onStyleChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      paperSize: "Letter",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Two columns Room for a skills sidebar" }));
+    expect(onStyleChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      columns: "two",
+    });
+    expect(screen.queryByText("Choose your style")).not.toBeInTheDocument();
+  });
 });

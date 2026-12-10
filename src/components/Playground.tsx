@@ -28,6 +28,9 @@ import AuthButton from "@/components/AuthButton";
 import SaveStatus, { type SaveState } from "@/components/SaveStatus";
 import Dashboard from "@/components/Dashboard";
 import SimpleResumeForm from "@/components/SimpleResumeForm";
+import SectionsPanel from "@/components/simple-resume/SectionsPanel";
+import { AiTailorPanel, AtsObserverPanel } from "@/components/simple-resume/ResumeToolsPanels";
+import AdvancedPanel from "@/components/simple-resume/AdvancedPanel";
 import { useUser } from "@/app/hooks/useUser";
 import { DEFAULT_CSV } from "@/lib/table/defaults";
 import { fileToPhoto } from "@/lib/resume/photo";
@@ -43,6 +46,7 @@ import {
   DEFAULT_RESUME_STYLE,
   normalizeResumeStyle,
   type ResumeEditorMode,
+  type NormalizedResumeStyleSettings,
   type ResumeStyleSettings,
 } from "@/lib/resume/form";
 import { PROFESSION_PRESETS } from "@/lib/resume/presets";
@@ -109,7 +113,8 @@ type ConflictSave = {
   expectedUpdatedAt: string;
 };
 
-type ResumeBuilderSection = "content" | "design" | "layout" | "sections" | "advanced" | "ai";
+type ResumeBuilderSection =
+  "content" | "design" | "layout" | "sections" | "advanced" | "ai" | "ats";
 
 const resumeBuilderSections: Array<{
   id: ResumeBuilderSection;
@@ -174,7 +179,48 @@ const resumeBuilderSections: Array<{
       </>
     ),
   },
+  {
+    id: "ats",
+    label: "ATS Observer",
+    icon: (
+      <>
+        <path d="M8 1.8 13 3.7v3.7c0 3.1-2 5.8-5 6.8-3-1-5-3.7-5-6.8V3.7l5-1.9Z" />
+        <path d="m5.8 7.7 1.4 1.4 3-3.1" />
+      </>
+    ),
+  },
 ];
+
+const resumeBuilderCopy: Record<ResumeBuilderSection, { title: string; description: string }> = {
+  content: {
+    title: "Your story, beautifully told.",
+    description: "Start with your experience. We'll handle the structure.",
+  },
+  design: {
+    title: "A little more you.",
+    description: "Refine the look. Your story stays front and center.",
+  },
+  layout: {
+    title: "Give your story space.",
+    description: "Fine-tune the page, not the content.",
+  },
+  sections: {
+    title: "The right order. Your story.",
+    description: "Choose what to show, then drag sections into place.",
+  },
+  advanced: {
+    title: "The finishing touches.",
+    description: "For the details that make this resume unmistakably yours.",
+  },
+  ai: {
+    title: "Every job. With receipts.",
+    description: "Paste a role description. Approve every single line.",
+  },
+  ats: {
+    title: "See what parsers actually read.",
+    description: "Audit structure, headings, metrics, and job keyword alignment live.",
+  },
+};
 
 export default function Playground({
   themes,
@@ -215,12 +261,13 @@ export default function Playground({
   const [resumeMode, setResumeMode] = useState<ResumeEditorMode>(() => restoreResumeMode("draft"));
   const [resumeModeError, setResumeModeError] = useState("");
   const [builderSection, setBuilderSection] = useState<ResumeBuilderSection>("content");
-  const [resumeStyle, setResumeStyle] = useState<ResumeStyleSettings>(() =>
+  const [resumeStyle, setResumeStyle] = useState<NormalizedResumeStyleSettings>(() =>
     restoreResumeStyle("draft"),
   );
   const [simpleMobilePreview, setSimpleMobilePreview] = useState(false);
-  const [simplePreviewZoom, setSimplePreviewZoom] = useState(90);
   const [simplePreviewHeight, setSimplePreviewHeight] = useState(1123);
+  const [simplePreviewGrid, setSimplePreviewGrid] = useState(false);
+  const [simplePreviewTilt, setSimplePreviewTilt] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
@@ -1036,9 +1083,7 @@ export default function Playground({
 
   function chooseBuilderSection(section: ResumeBuilderSection) {
     setBuilderSection(section);
-    if (section === "advanced") {
-      chooseResumeMode("advanced");
-    } else if (resumeMode !== "simple") {
+    if (resumeMode !== "simple") {
       chooseResumeMode("simple");
     }
   }
@@ -1151,6 +1196,7 @@ export default function Playground({
 
   const simpleResumeMode = view === "resume" && resumeMode === "simple";
   const activeBuilderSection = resumeMode === "advanced" ? "advanced" : builderSection;
+  const activeBuilderContent = resumeBuilderCopy[activeBuilderSection];
   const simplePreviewDocument = useMemo(
     () => buildResumePreviewDocument(resumePreviewCss, resumeLayout),
     [resumePreviewCss, resumeLayout],
@@ -1342,177 +1388,197 @@ export default function Playground({
   }
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-sunken">
-      <header className="flex min-h-[60px] shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-[#183a2d] px-4 py-2 text-white shadow-sm">
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-          <Link
-            href="/"
-            aria-label="Vizify home"
-            className="shrink-0 rounded-md bg-white px-2 py-1"
-          >
-            <Logo />
-          </Link>
-          <span aria-hidden="true" className="text-white/45">
-            /
-          </span>
-          {projectId ? (
-            <Link
-              href="/dashboard"
-              onClick={(event) => void leaveEditor(event)}
-              className="shrink-0 text-[13px] font-medium text-white/75 hover:text-white"
-            >
-              My resumes
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#f1efe7]">
+      <header className="flex min-h-[64px] shrink-0 items-center bg-[#172820] px-4 text-white shadow-sm sm:px-8 lg:px-6">
+        <div className="mx-auto flex w-full max-w-[1406px] flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+            <Link href="/" aria-label="Vizify home" className="shrink-0 rounded-md">
+              <Logo onDark />
             </Link>
-          ) : userId ? (
-            <button
-              type="button"
-              onClick={() => setProjectManagerOpen(true)}
-              className="shrink-0 text-[13px] font-medium text-white/75 hover:text-white"
-            >
-              My resumes
-            </button>
-          ) : (
-            <Link
-              href="/sign-in?next=%2Fdashboard"
-              className="shrink-0 text-[13px] font-medium text-white/75 hover:text-white"
-            >
-              My resumes
-            </Link>
-          )}
-          <span aria-hidden="true" className="text-white/45">
-            /
-          </span>
-          {projectId ? (
-            <input
-              aria-label="Resume title"
-              value={nameDraft}
-              onChange={(event) => setNameDraft(event.target.value)}
-              onBlur={() => void saveProjectName()}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") event.currentTarget.blur();
-                if (event.key === "Escape") {
-                  setNameDraft(projectName);
-                  event.currentTarget.blur();
-                }
-              }}
-              disabled={!cloudReady || renaming}
-              maxLength={100}
-              className="min-w-0 max-w-[220px] border-b border-transparent bg-transparent px-1 text-[14px] font-semibold text-white outline-none placeholder:text-white/60 focus:border-white/70"
-            />
-          ) : (
-            <span className="truncate text-[14px] font-semibold">
-              {view === "resume" ? parsedResume?.data?.profile.title || "Resume" : view}
+            <span aria-hidden="true" className="text-white/45">
+              {simpleResumeMode ? "›" : "/"}
             </span>
-          )}
-          <ViewSwitch value={view} onChange={changeView} />
-          <SaveStatus
-            state={status}
-            retryable={retryableFailure}
-            savedLabel={projectId ? "✓ Saved" : "✓ Saved locally"}
-            dark
-            onRetry={() => (status === "conflict" ? setConflictOpen(true) : void retrySave())}
-          />
-        </div>
+            {projectId ? (
+              <Link
+                href="/dashboard"
+                onClick={(event) => void leaveEditor(event)}
+                className="shrink-0 text-[13px] font-medium text-white/75 hover:text-white"
+              >
+                My resumes
+              </Link>
+            ) : userId ? (
+              <button
+                type="button"
+                onClick={() => setProjectManagerOpen(true)}
+                className="shrink-0 text-[13px] font-medium text-white/75 hover:text-white"
+              >
+                My resumes
+              </button>
+            ) : (
+              <Link
+                href="/sign-in?next=%2Fdashboard"
+                className="shrink-0 text-[13px] font-medium text-white/75 hover:text-white"
+              >
+                My resumes
+              </Link>
+            )}
+            <span aria-hidden="true" className="text-white/45">
+              /
+            </span>
+            {projectId ? (
+              <input
+                aria-label="Resume title"
+                value={nameDraft}
+                onChange={(event) => setNameDraft(event.target.value)}
+                onBlur={() => void saveProjectName()}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.currentTarget.blur();
+                  if (event.key === "Escape") {
+                    setNameDraft(projectName);
+                    event.currentTarget.blur();
+                  }
+                }}
+                disabled={!cloudReady || renaming}
+                maxLength={100}
+                className="min-w-0 max-w-[220px] border-b border-transparent bg-transparent px-1 text-[14px] font-semibold text-white outline-none placeholder:text-white/60 focus:border-white/70"
+              />
+            ) : (
+              <span className="truncate text-[14px] font-semibold">
+                {view === "resume" ? parsedResume?.data?.profile.title || "Resume" : view}
+              </span>
+            )}
+            <ViewSwitch value={view} onChange={changeView} />
+            {!simpleResumeMode && (
+              <SaveStatus
+                state={status}
+                retryable={retryableFailure}
+                savedLabel={projectId ? "✓ Saved" : "✓ Saved locally"}
+                dark
+                onRetry={() => (status === "conflict" ? setConflictOpen(true) : void retrySave())}
+              />
+            )}
+          </div>
 
-        <input ref={fileInput} type="file" accept={CSV_ACCEPT} hidden onChange={onUpload} />
-        <div className="flex w-full shrink-0 items-center justify-end gap-1 overflow-x-auto sm:w-auto sm:gap-2">
-          {view === "resume" && (
+          <input ref={fileInput} type="file" accept={CSV_ACCEPT} hidden onChange={onUpload} />
+          <div className="flex w-full shrink-0 items-center justify-end gap-1 overflow-x-auto sm:w-auto sm:gap-2">
+            {simpleResumeMode && (
+              <SaveStatus
+                state={status}
+                retryable={retryableFailure}
+                savedLabel={projectId ? "✓ Saved" : "✓ Saved locally"}
+                dark
+                onRetry={() => (status === "conflict" ? setConflictOpen(true) : void retrySave())}
+              />
+            )}
+            {view === "resume" && (
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] border border-white/15 px-3 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <span aria-hidden="true">◉</span>
+                Preview
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setPreviewOpen(true)}
-              className="h-9 shrink-0 rounded-md px-3 text-[13px] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+              onClick={() =>
+                download(staticDoc(), "text/html;charset=utf-8", `vizify-${view}.html`)
+              }
+              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] border border-white/15 px-3 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/10 hover:text-white"
             >
-              Preview
+              <span aria-hidden="true">▧</span>
+              HTML
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => download(staticDoc(), "text/html;charset=utf-8", `vizify-${view}.html`)}
-            className="h-9 shrink-0 rounded-md px-3 text-[13px] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            HTML
-          </button>
-          <Button
-            variant="primary"
-            className="h-9 shrink-0 rounded-md !bg-[#d7e8d9] px-3 text-[13px] !text-[#183a2d] hover:!bg-[#c7ddca]"
-            onClick={() =>
-              printHtml(staticDoc(), {
-                fitResumeToPage: view === "resume",
-                fitTableWidth: view === "table",
-              })
-            }
-          >
-            Export PDF
-          </Button>
-          <ExportMenu
-            view={view}
-            html={doc}
-            csv={csv}
-            staticHtml={staticDoc()}
-            buttonLabel="More"
-            buttonVariant="ghost"
-            buttonClassName="!text-white hover:bg-white/10"
-          />
-          <Menu>
-            <MenuButton className="inline-flex h-9 shrink-0 items-center gap-1 rounded-md px-3 text-[13px] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white">
-              Tools
-              <ChevronDownIcon className="size-4" />
-            </MenuButton>
-            <MenuItems
-              anchor="bottom end"
-              className="z-50 w-[220px] rounded-[10px] border border-line bg-surface p-1.5 shadow-xl [--anchor-gap:6px] focus:outline-none"
+            <Button
+              variant="primary"
+              className="h-9 shrink-0 rounded-[8px] !bg-[#d8e78f] px-4 text-[13px] !text-[#172820] hover:!bg-[#c8d878]"
+              onClick={() =>
+                printHtml(staticDoc(), {
+                  fitResumeToPage: view === "resume",
+                  fitTableWidth: view === "table",
+                })
+              }
             >
-              <MenuItem>
-                <button
-                  type="button"
-                  onClick={() => fileInput.current?.click()}
-                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-[13px] text-ink data-focus:bg-sunken"
-                >
-                  <UploadIcon />
-                  Upload CSV
-                </button>
-              </MenuItem>
-              {view === "resume" && (
-                <MenuItem>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      download(DEFAULT_RESUME_CSV, "text/csv;charset=utf-8", "resume-template.csv")
-                    }
-                    className="w-full rounded-md px-3 py-2 text-left text-[13px] text-ink data-focus:bg-sunken"
+              Export PDF
+            </Button>
+            {!simpleResumeMode && (
+              <>
+                <ExportMenu
+                  view={view}
+                  html={doc}
+                  csv={csv}
+                  staticHtml={staticDoc()}
+                  buttonLabel="More"
+                  buttonVariant="ghost"
+                  buttonClassName="!text-white hover:bg-white/10"
+                />
+                <Menu>
+                  <MenuButton className="inline-flex h-9 shrink-0 items-center gap-1 rounded-md px-3 text-[13px] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white">
+                    Tools
+                    <ChevronDownIcon className="size-4" />
+                  </MenuButton>
+                  <MenuItems
+                    anchor="bottom end"
+                    className="z-50 w-[220px] rounded-[10px] border border-line bg-surface p-1.5 shadow-xl [--anchor-gap:6px] focus:outline-none"
                   >
-                    Download template
-                  </button>
-                </MenuItem>
-              )}
-              {!userId && (
-                <MenuItem>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const saved = persist(view, csv, css, themeId ?? "");
-                      setRetryableFailure(!saved);
-                      setStatus(saved ? "saved" : "failed");
-                    }}
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-[13px] text-ink data-focus:bg-sunken"
+                    <MenuItem>
+                      <button
+                        type="button"
+                        onClick={() => fileInput.current?.click()}
+                        className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-[13px] text-ink data-focus:bg-sunken"
+                      >
+                        <UploadIcon />
+                        Upload CSV
+                      </button>
+                    </MenuItem>
+                    {view === "resume" && (
+                      <MenuItem>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            download(
+                              DEFAULT_RESUME_CSV,
+                              "text/csv;charset=utf-8",
+                              "resume-template.csv",
+                            )
+                          }
+                          className="w-full rounded-md px-3 py-2 text-left text-[13px] text-ink data-focus:bg-sunken"
+                        >
+                          Download template
+                        </button>
+                      </MenuItem>
+                    )}
+                    {!userId && (
+                      <MenuItem>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const saved = persist(view, csv, css, themeId ?? "");
+                            setRetryableFailure(!saved);
+                            setStatus(saved ? "saved" : "failed");
+                          }}
+                          className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-[13px] text-ink data-focus:bg-sunken"
+                        >
+                          <SaveIcon />
+                          Save now
+                        </button>
+                      </MenuItem>
+                    )}
+                  </MenuItems>
+                </Menu>
+                {!userId && (
+                  <Link
+                    href="/sign-in?next=%2Feditor"
+                    className="inline-flex h-9 shrink-0 items-center rounded-md border border-white/25 px-3 text-[13px] font-medium text-white transition-colors hover:bg-white/10"
                   >
-                    <SaveIcon />
-                    Save now
-                  </button>
-                </MenuItem>
-              )}
-            </MenuItems>
-          </Menu>
-          {user ? (
-            <AuthButton user={user} onSignOut={handleSignOut} />
-          ) : (
-            <Link
-              href="/sign-in?next=%2Feditor"
-              className="inline-flex h-9 shrink-0 items-center rounded-md border border-white/25 px-3 text-[13px] font-medium text-white transition-colors hover:bg-white/10"
-            >
-              Sign in
-            </Link>
-          )}
+                    Sign in
+                  </Link>
+                )}
+                {user && <AuthButton user={user} onSignOut={handleSignOut} />}
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -1566,14 +1632,17 @@ export default function Playground({
       </Dialog>
 
       {view === "resume" && (
-        <section className="shrink-0 bg-[#f8f9f5] px-4 pt-4 lg:px-8" aria-label="Resume builder">
+        <section
+          className="mx-auto w-full max-w-[1406px] shrink-0 bg-[#f1efe7] px-4 pt-6 sm:px-8 lg:px-0"
+          aria-label="Resume builder"
+        >
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
-              <h1 className="font-serif text-[24px] leading-tight text-[#17211c] sm:text-[28px]">
-                Build your resume.
+              <h1 className="font-[family-name:var(--font-fraunces)] text-[32px] leading-[1.12] tracking-[-0.04em] text-[#17211c] sm:text-[40px]">
+                {activeBuilderContent.title}
               </h1>
-              <p className="mt-1 text-sm text-ink3">
-                Add your experience, choose a style, and preview as you go.
+              <p className="mt-2 text-[14px] text-[#68716b] sm:text-[15px]">
+                {activeBuilderContent.description}
               </p>
             </div>
             <Link
@@ -1582,14 +1651,14 @@ export default function Playground({
               className="inline-flex shrink-0 items-center gap-2 text-sm font-medium text-ink3 transition-colors hover:text-ink"
             >
               <span aria-hidden="true">←</span>
-              <span className="hidden sm:inline">Back to home</span>
+              <span className="hidden sm:inline">Back to landing page</span>
               <span className="sm:hidden">Back</span>
             </Link>
           </div>
           <nav
             aria-label="Resume builder sections"
             role="tablist"
-            className="mt-5 flex min-w-0 gap-1 overflow-x-auto rounded-t-xl border border-[#e2e0d6] bg-[#eeede5] p-1.5"
+            className="mt-6 flex w-fit max-w-full min-w-0 gap-1 overflow-x-auto rounded-xl border border-[#e2e0d6] bg-[#eeede5] p-1"
           >
             {resumeBuilderSections.map(({ id, label, icon }) => {
               const selected =
@@ -1606,7 +1675,7 @@ export default function Playground({
                   aria-controls="resume-builder-panel"
                   aria-selected={selected}
                   onClick={() => chooseBuilderSection(id)}
-                  className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#284c3e] ${
+                  className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#284c3e] sm:px-4 ${
                     selected
                       ? "bg-white font-semibold text-ink shadow-sm"
                       : "font-medium text-ink3 hover:bg-white/70 hover:text-ink"
@@ -1636,7 +1705,7 @@ export default function Playground({
       <main
         className={
           simpleResumeMode
-            ? "flex min-h-0 flex-1 flex-col gap-3 overflow-hidden bg-[#f8f9f5] px-4 py-3 lg:px-8"
+            ? "flex min-h-0 flex-1 flex-col gap-3 overflow-hidden bg-[#f1efe7] px-4 py-4 sm:px-8 lg:px-6"
             : "flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden"
         }
       >
@@ -1644,7 +1713,7 @@ export default function Playground({
         <div
           className={
             simpleResumeMode
-              ? "simple-resume-layout grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-4 overflow-hidden"
+              ? "simple-resume-layout mx-auto grid min-h-0 min-w-0 w-full max-w-[1406px] flex-1 grid-cols-1 gap-4 overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6"
               : "flex min-h-0 min-w-0 flex-1 flex-col gap-[8px] overflow-y-auto lg:flex-row lg:gap-0 lg:overflow-hidden"
           }
         >
@@ -1686,11 +1755,16 @@ export default function Playground({
             tabIndex={view === "resume" ? 0 : undefined}
             className={
               simpleResumeMode
-                ? `min-h-0 min-w-0 flex flex-col overflow-hidden ${simpleMobilePreview ? "hidden lg:flex" : "flex"}`
+                ? `min-h-0 min-w-0 flex flex-col overflow-hidden lg:order-2 ${simpleMobilePreview ? "hidden lg:flex" : "flex"}`
                 : "flex min-h-[480px] w-full shrink-0 flex-col gap-[8px] sm:min-h-[560px] lg:min-h-0 lg:w-(--sidebar-w) lg:flex-none"
             }
           >
-            {view === "resume" && resumeMode === "simple" && builderSection !== "ai" ? (
+            {view === "resume" &&
+            resumeMode === "simple" &&
+            builderSection !== "ai" &&
+            builderSection !== "ats" &&
+            builderSection !== "sections" &&
+            builderSection !== "advanced" ? (
               parsedResume?.data ? (
                 <SimpleResumeForm
                   data={parsedResume.data}
@@ -1717,7 +1791,6 @@ export default function Playground({
                         ? "design"
                         : "all"
                   }
-                  showSectionGuide={builderSection === "sections"}
                 />
               ) : (
                 <section className="rounded-[12px] border border-line bg-white p-[20px]">
@@ -1734,24 +1807,42 @@ export default function Playground({
                   </button>
                 </section>
               )
-            ) : view === "resume" && resumeMode === "simple" && builderSection === "ai" ? (
-              <section className="m-4 rounded-xl border border-[#e1e6dc] bg-white p-5 sm:p-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#284c3e]">
-                  AI Tailor
-                </p>
-                <h2 className="mt-2 text-lg font-semibold text-ink">AI Tailor is in development</h2>
-                <p className="mt-2 text-sm leading-6 text-ink3">
-                  AI-assisted tailoring is still in development. Keep editing and previewing your
-                  resume here.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => chooseBuilderSection("content")}
-                  className="mt-4 rounded-lg bg-[#284c3e] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#203c31]"
-                >
-                  Return to your content
-                </button>
-              </section>
+            ) : view === "resume" && resumeMode === "simple" && builderSection === "sections" ? (
+              parsedResume?.data ? (
+                <SectionsPanel
+                  data={parsedResume.data}
+                  style={resumeStyle}
+                  onStyleChange={updateResumeStyle}
+                  onDataChange={(next) => setCsv(toCsv(next))}
+                />
+              ) : (
+                <section className="m-4 rounded-xl border border-[#e1e6dc] bg-white p-5">
+                  <h2 className="text-lg font-semibold text-ink">Sections are unavailable</h2>
+                  <p role="alert" className="mt-2 text-sm text-red-700">
+                    {parsedResume?.error ?? "The resume CSV could not be read."}
+                  </p>
+                </section>
+              )
+            ) : view === "resume" &&
+              resumeMode === "simple" &&
+              (builderSection === "ai" || builderSection === "ats") ? (
+              builderSection === "ai" ? (
+                <AiTailorPanel csv={csv} signedIn={Boolean(userId)} onApply={setCsv} />
+              ) : (
+                <AtsObserverPanel
+                  csv={csv}
+                  style={resumeStyle}
+                  onCsvChange={setCsv}
+                  onOpenAITailor={() => chooseBuilderSection("ai")}
+                />
+              )
+            ) : view === "resume" && resumeMode === "simple" && builderSection === "advanced" ? (
+              <AdvancedPanel
+                csv={csv}
+                style={resumeStyle}
+                onStyleChange={updateResumeStyle}
+                onCsvChange={setCsv}
+              />
             ) : (
               <>
                 <EditorPane
@@ -1840,61 +1931,128 @@ export default function Playground({
           <section
             className={`${
               simpleResumeMode
-                ? `min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#edf1e8] ${simpleMobilePreview ? "flex" : "hidden lg:flex"}`
+                ? `min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#edf1e8] lg:order-1 ${simpleMobilePreview ? "flex" : "hidden lg:flex"}`
                 : "flex min-h-[65vh] min-w-px shrink-0 flex-col overflow-clip rounded-[12px] bg-surface lg:min-h-0 lg:flex-1"
             }`}
           >
-            <div className="flex h-[40px] shrink-0 items-center justify-between gap-[12px] border-b border-line bg-paper px-[16px] font-mono text-[12px] text-ink3">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="font-medium tracking-[0.72px]">
-                  {simpleResumeMode ? "LIVE PREVIEW" : "PREVIEW"}
-                </span>
-                {simpleResumeMode && (
-                  <span className="hidden text-[9px] sm:inline">A4 · 1 page</span>
-                )}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {simpleResumeMode && (
-                  <>
+            <div
+              className={`flex shrink-0 items-center justify-between gap-3 border-b border-[#e5e2d9] bg-[#faf9f5] px-4 ${
+                simpleResumeMode ? "min-h-[56px]" : "h-[40px] font-mono text-[12px] text-ink3"
+              }`}
+            >
+              {simpleResumeMode ? (
+                <>
+                  <div className="flex min-w-0 items-center gap-2 overflow-x-auto">
                     <button
                       type="button"
-                      aria-label="Zoom out"
-                      disabled={simplePreviewZoom <= 40}
-                      className="text-[14px] disabled:opacity-40"
-                      onClick={() => setSimplePreviewZoom((zoom) => Math.max(40, zoom - 5))}
+                      title="ATS scan is coming soon"
+                      onClick={() => chooseBuilderSection("ats")}
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[#e1dfd6] bg-white px-2.5 text-[11px] font-medium text-[#425148] hover:bg-[#f3f4ee]"
                     >
-                      −
-                    </button>
-                    <span className="text-[9px]">{simplePreviewZoom}%</span>
-                    <button
-                      type="button"
-                      aria-label="Zoom in"
-                      disabled={simplePreviewZoom >= 100}
-                      className="text-[14px] disabled:opacity-40"
-                      onClick={() => setSimplePreviewZoom((zoom) => Math.min(100, zoom + 5))}
-                    >
-                      +
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className="size-3.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.4"
+                      >
+                        <circle cx="8" cy="8" r="4.5" />
+                        <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2" />
+                      </svg>
+                      6s Scan
                     </button>
                     <button
                       type="button"
-                      className="hidden rounded border border-line bg-white px-2 py-1 font-sans text-[9px] font-semibold text-ink sm:block"
-                      onClick={() => setSimplePreviewZoom(90)}
+                      aria-pressed={simplePreviewGrid}
+                      onClick={() => setSimplePreviewGrid((enabled) => !enabled)}
+                      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-medium ${
+                        simplePreviewGrid
+                          ? "border-[#b8cdb5] bg-[#e8efe5] text-[#284c3e]"
+                          : "border-[#e1dfd6] bg-white text-[#425148] hover:bg-[#f3f4ee]"
+                      }`}
                     >
-                      Fit page
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className="size-3.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.3"
+                      >
+                        <rect x="2" y="2" width="4.5" height="4.5" rx=".7" />
+                        <rect x="9.5" y="2" width="4.5" height="4.5" rx=".7" />
+                        <rect x="2" y="9.5" width="4.5" height="4.5" rx=".7" />
+                        <rect x="9.5" y="9.5" width="4.5" height="4.5" rx=".7" />
+                      </svg>
+                      Grid
                     </button>
-                  </>
-                )}
-                <span className="flex items-center gap-[6px]">
-                  <Image src={liveDot} alt="" width={6} height={6} />
-                  Live
-                </span>
-              </div>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOpen(true)}
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[#e1dfd6] bg-white px-2.5 text-[11px] font-medium text-[#425148] hover:bg-[#f3f4ee]"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className="size-3.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.3"
+                      >
+                        <rect x="2" y="2.5" width="5" height="11" rx=".7" />
+                        <rect x="9" y="2.5" width="5" height="11" rx=".7" />
+                      </svg>
+                      Compare
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={simplePreviewTilt}
+                      onClick={() => setSimplePreviewTilt((enabled) => !enabled)}
+                      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-medium ${
+                        simplePreviewTilt
+                          ? "border-[#b8cdb5] bg-[#e8efe5] text-[#284c3e]"
+                          : "border-[#e1dfd6] bg-white text-[#425148] hover:bg-[#f3f4ee]"
+                      }`}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className="size-3.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.3"
+                      >
+                        <path d="m2 5 8.8-2.5L14 5v7.5L5.2 15 2 12.5V5Z" />
+                        <path d="m2 5 3.2 2.5L14 5M5.2 7.5V15" />
+                      </svg>
+                      3D Tilt
+                    </button>
+                  </div>
+                  <span className="hidden shrink-0 text-[12px] text-[#68716b] sm:inline">
+                    A4 <span className="px-1 text-[#a3aaa4]">·</span>{" "}
+                    <span className="text-[#284c3e]">ATS-friendly</span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="font-medium tracking-[0.72px]">PREVIEW</span>
+                  <span className="flex items-center gap-[6px]">
+                    <Image src={liveDot} alt="" width={6} height={6} />
+                    Live
+                  </span>
+                </>
+              )}
             </div>
 
             <div
               className={
                 simpleResumeMode
-                  ? "flex min-h-0 flex-1 justify-center overflow-auto bg-[#edf1e8] p-4"
+                  ? `flex min-h-0 flex-1 justify-center overflow-auto p-4 ${
+                      simplePreviewGrid
+                        ? "bg-[#edf1e8] [background-image:radial-gradient(circle,_rgba(91,106,88,0.16)_1px,_transparent_1px)] [background-size:16px_16px]"
+                        : "bg-[#edf1e8]"
+                    }`
                   : "flex min-h-0 flex-1"
               }
             >
@@ -1922,7 +2080,11 @@ export default function Playground({
                     ? {
                         width: "100%",
                         height: `${simplePreviewHeight}px`,
-                        zoom: simplePreviewZoom / 100,
+                        zoom: 0.9,
+                        transform: simplePreviewTilt
+                          ? "perspective(1400px) rotateY(-2deg) rotateX(1deg)"
+                          : undefined,
+                        transformOrigin: "top center",
                       }
                     : undefined
                 }
@@ -1952,7 +2114,7 @@ export default function Playground({
           }}
         />
       )}
-      <LegalFooter />
+      {!simpleResumeMode && <LegalFooter />}
     </div>
   );
 }

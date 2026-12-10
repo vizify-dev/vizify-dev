@@ -5,6 +5,7 @@ export const RESUME_FONT_CATEGORIES = [
   { name: "Serif", fonts: ["Fraunces", "Merriweather", "Lora", "Playfair Display"] },
   { name: "Professional", fonts: ["Source Sans 3", "IBM Plex Sans", "Nunito Sans"] },
   { name: "Traditional", fonts: ["Georgia", "Libre Baskerville", "Source Serif 4"] },
+  { name: "Monospace", fonts: ["IBM Plex Mono"] },
   { name: "System", fonts: ["Arial", "Helvetica Neue"] },
 ] as const;
 
@@ -123,6 +124,7 @@ const SERIF_FONTS = new Set<ResumeFontName>([
   "Playfair Display",
   "Source Serif 4",
 ]);
+const MONOSPACE_FONTS = new Set<ResumeFontName>(["IBM Plex Mono"]);
 
 export function isResumeFontName(value: string): value is ResumeFontName {
   return RESUME_FONT_CATEGORIES.some(({ fonts }) => fonts.some((font) => font === value));
@@ -132,5 +134,5 @@ export function resumeFontStack(font: ResumeFontName): string {
   if (font === "Arial") return '"Arial", "Helvetica Neue", sans-serif';
   if (font === "Helvetica Neue") return '"Helvetica Neue", Arial, sans-serif';
   if (font === "Georgia") return '"Georgia", "Times New Roman", serif';
-  return `"${font}", ${SERIF_FONTS.has(font) ? "serif" : "sans-serif"}`;
+  return `"${font}", ${MONOSPACE_FONTS.has(font) ? "monospace" : SERIF_FONTS.has(font) ? "serif" : "sans-serif"}`;
 }

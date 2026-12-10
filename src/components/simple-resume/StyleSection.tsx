@@ -1,4 +1,4 @@
-import type { ResumeStyleSettings } from "@/lib/resume/form";
+import type { NormalizedResumeStyleSettings } from "@/lib/resume/form";
 import {
   isResumeFontName,
   LEGACY_RESUME_TYPOGRAPHIES,
@@ -46,8 +46,8 @@ export default function StyleSection({
   themes,
   mode = "all",
 }: {
-  style: ResumeStyleSettings;
-  onStyleChange: (style: ResumeStyleSettings) => void;
+  style: NormalizedResumeStyleSettings;
+  onStyleChange: (style: NormalizedResumeStyleSettings) => void;
   themeId?: string;
   onThemeChange: (themeId: string) => void;
   onResetStyle: () => void;
@@ -62,232 +62,374 @@ export default function StyleSection({
 
   return (
     <section className="p-4">
-      <h2 className="text-base font-semibold text-ink">
-        {mode === "layout" ? "Choose your layout." : "A little more you."}
-      </h2>
-      <p className="mt-1 text-xs text-ink3">
-        {mode === "layout"
-          ? "Pick a resume structure that fits your story."
-          : "A polished look, without the formatting work."}
-      </p>
-      {mode !== "design" && (
-        <div className="mt-5">
-          <p className={labelClass}>Choose your style</p>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {themes.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                title={
-                  customCss
-                    ? "Custom styles are kept while this stylesheet is active."
-                    : item.hint
-                      ? `${themeDescriptions[item.id] ?? item.name} ${item.hint}`
-                      : (themeDescriptions[item.id] ?? item.name)
-                }
-                aria-pressed={themeId === item.id}
-                aria-disabled={customCss}
-                onClick={() => {
-                  if (!customCss) onThemeChange(item.id);
-                }}
-                className={`min-w-0 rounded-lg border p-2 text-left transition-colors ${
-                  themeId === item.id
-                    ? "border-[#284c3e] bg-[#eef2eb] text-ink"
-                    : "border-line bg-[#f8f9f6] text-ink hover:border-[#284c3e]"
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className="mx-auto flex h-[68px] w-full flex-col rounded-[3px] border border-line/80 bg-white p-[7px] shadow-sm"
-                >
-                  <span
-                    className={`h-[4px] w-3/4 ${item.id === "resume-classic" ? "mx-auto" : ""}`}
-                    style={{ backgroundColor: style.accent }}
-                  />
-                  <span
-                    className={`mt-[5px] h-[2px] w-1/2 bg-ink/70 ${item.id === "resume-classic" ? "mx-auto" : ""}`}
-                  />
-                  <span className="mt-[7px] h-px w-full bg-line" />
-                  <span className="mt-[5px] h-[3px] w-2/5 bg-ink/50" />
-                  <span className="mt-[4px] h-px w-full bg-line" />
-                  <span className="mt-[5px] h-[3px] w-1/3 bg-ink/50" />
-                  <span className="mt-[4px] h-px w-4/5 bg-line" />
-                </span>
-                <span className="mt-2 flex items-center justify-between gap-1 text-xs font-semibold">
-                  <span className="truncate">{item.name}</span>
-                  {themeId === item.id && <span aria-label="Selected">✓</span>}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {mode !== "layout" && (
         <>
-          <div className="mt-5">
-            <div className="flex items-center justify-between gap-3">
-              <span className={labelClass}>Accent color</span>
-              <span className="text-xs text-ink3">{accentName}</span>
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              {accentColors.map(({ color, name }) => (
-                <button
-                  key={color}
-                  type="button"
-                  aria-label={`Set accent color ${name}`}
-                  aria-pressed={style.accent === color}
-                  onClick={() => onStyleChange({ ...style, accent: color })}
-                  className={`size-6 shrink-0 rounded-full border-2 ${
-                    style.accent === color
-                      ? "border-white ring-2 ring-[#284c3e]"
-                      : "border-white shadow"
-                  }`}
-                  style={{ backgroundColor: color }}
-                />
-              ))}
-              <label className="relative grid size-6 shrink-0 cursor-pointer place-items-center rounded-full border border-line text-ink3 transition-colors hover:border-ink3 hover:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent-light">
-                <span aria-hidden="true" className="text-[18px] leading-none">
-                  +
-                </span>
-                <input
-                  aria-label="Choose custom accent color"
-                  type="color"
-                  value={style.accent}
-                  onChange={(event) => onStyleChange({ ...style, accent: event.target.value })}
-                  className="absolute inset-0 size-full cursor-pointer opacity-0"
-                />
+          <h2 className="text-base font-semibold text-ink">A little more you.</h2>
+          <p className="mt-1 text-xs text-ink3">A polished look, without the formatting work.</p>
+        </>
+      )}
+      {mode === "layout" ? (
+        <div className="space-y-5">
+          <section>
+            <h2 className="text-sm font-semibold text-ink">Page setup</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <label className={labelClass}>
+                Page size
+                <select
+                  aria-label="Page size"
+                  className={`${fieldClass} mt-2`}
+                  value={style.paperSize}
+                  onChange={(event) =>
+                    onStyleChange({
+                      ...style,
+                      paperSize: event.target.value === "Letter" ? "Letter" : "A4",
+                    })
+                  }
+                >
+                  <option value="A4">A4 · 210 × 297 mm</option>
+                  <option value="Letter">US Letter · 8.5 × 11 in</option>
+                </select>
+              </label>
+              <label className={labelClass}>
+                Orientation
+                <select
+                  aria-label="Orientation"
+                  className={`${fieldClass} mt-2`}
+                  value={style.orientation}
+                  onChange={(event) =>
+                    onStyleChange({
+                      ...style,
+                      orientation: event.target.value === "landscape" ? "landscape" : "portrait",
+                    })
+                  }
+                >
+                  <option value="portrait">Portrait</option>
+                  <option value="landscape">Landscape</option>
+                </select>
               </label>
             </div>
-          </div>
-
-          <div className="mt-5 border-t border-line pt-4">
-            <label className={labelClass}>
-              Font pairing
-              <select
-                aria-label="Font pairing"
-                className={`${fieldClass} mt-2`}
-                value={style.typography}
-                onChange={(event) => {
-                  const preset = RESUME_TYPOGRAPHY_PRESETS.find(
-                    ({ id }) => id === event.target.value,
-                  );
-                  if (preset) {
-                    onStyleChange({
-                      ...style,
-                      typography: preset.id,
-                      headingFont: preset.headingFont,
-                      bodyFont: preset.bodyFont,
-                    });
-                    return;
+          </section>
+          <section className="border-t border-line pt-4">
+            <h2 className="text-sm font-semibold text-ink">Column structure</h2>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {[
+                { id: "single", label: "Single column", detail: "Simple and ATS-friendly" },
+                { id: "two", label: "Two columns", detail: "Room for a skills sidebar" },
+              ].map(({ id, label, detail }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-label={`${label} ${detail}`}
+                  aria-pressed={style.columns === id}
+                  onClick={() =>
+                    onStyleChange({ ...style, columns: id === "two" ? "two" : "single" })
                   }
-
-                  const legacy = LEGACY_RESUME_TYPOGRAPHIES.find(
-                    ({ id }) => id === event.target.value,
-                  );
-                  if (legacy) {
-                    onStyleChange({
-                      ...style,
-                      typography: legacy.id,
-                      headingFont: legacy.headingFont,
-                      bodyFont: legacy.bodyFont,
-                    });
-                  }
-                }}
-              >
-                {style.typography === "custom" && <option value="custom">Custom pairing</option>}
-                <optgroup label="Font pairings">
-                  {RESUME_TYPOGRAPHY_PRESETS.map((preset) => (
-                    <option key={preset.id} value={preset.id}>
-                      {preset.name} — {preset.headingFont} + {preset.bodyFont}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Previous styles">
-                  {LEGACY_RESUME_TYPOGRAPHIES.map((legacy) => (
-                    <option key={legacy.id} value={legacy.id}>
-                      {legacy.id[0].toUpperCase() + legacy.id.slice(1)} — {legacy.headingFont} +{" "}
-                      {legacy.bodyFont}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-              {selectedPreset && (
-                <span className="mt-2 block text-xs text-ink3">
-                  <strong>{selectedPreset.category}.</strong> {selectedPreset.description}
+                  className={`rounded-lg border p-3 text-left ${
+                    style.columns === id
+                      ? "border-[#284c3e] bg-[#eef2eb]"
+                      : "border-line hover:border-[#284c3e]"
+                  }`}
+                >
+                  <span className="block text-xs font-semibold text-ink">{label}</span>
+                  <span className="mt-1 block text-[11px] leading-4 text-ink3">{detail}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="border-t border-line pt-4">
+            <h2 className="text-sm font-semibold text-ink">Spacing &amp; margins</h2>
+            {(
+              [
+                ["pageMargin", "Page margins", 10, 32, 1, " mm"],
+                ["sectionSpacing", "Section spacing", 8, 32, 1, " px"],
+                ["lineHeight", "Line height", 1.2, 1.8, 0.05, ""],
+              ] as const
+            ).map(([key, title, min, max, step, unit]) => (
+              <label key={key} className={`${labelClass} block`}>
+                <span className="flex justify-between">
+                  <span>{title}</span>
+                  <span className="text-ink">
+                    {style[key]}
+                    {unit}
+                  </span>
                 </span>
-              )}
-            </label>
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {(["headingFont", "bodyFont"] as const).map((field) => (
-                <label key={field} className={labelClass}>
-                  {field === "headingFont" ? "Heading font" : "Body font"}
+                <input
+                  aria-label={title}
+                  className="mt-3 w-full accent-[#284c3e]"
+                  type="range"
+                  min={min}
+                  max={max}
+                  step={step}
+                  value={style[key]}
+                  onChange={(event) =>
+                    onStyleChange({ ...style, [key]: Number(event.target.value) })
+                  }
+                />
+              </label>
+            ))}
+          </section>
+          <label className="flex items-start gap-3 border-t border-line pt-4 text-sm text-ink">
+            <input
+              type="checkbox"
+              checked={style.keepSectionsTogether}
+              onChange={(event) =>
+                onStyleChange({ ...style, keepSectionsTogether: event.target.checked })
+              }
+              className="mt-0.5 size-4 accent-[#284c3e]"
+            />
+            <span>
+              <span className="block font-semibold">Keep sections together</span>
+              <span className="mt-1 block text-xs text-ink3">
+                Avoid headings stranded at the bottom of a printed page.
+              </span>
+            </span>
+          </label>
+        </div>
+      ) : (
+        <>
+          {(mode === "all" || mode === "design") && (
+            <div className="mt-5">
+              <p className={labelClass}>Choose your style</p>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {themes.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    title={
+                      customCss
+                        ? "Custom styles are kept while this stylesheet is active."
+                        : item.hint
+                          ? `${themeDescriptions[item.id] ?? item.name} ${item.hint}`
+                          : (themeDescriptions[item.id] ?? item.name)
+                    }
+                    aria-pressed={themeId === item.id}
+                    aria-disabled={customCss}
+                    onClick={() => {
+                      if (!customCss) onThemeChange(item.id);
+                    }}
+                    className={`min-w-0 rounded-lg border p-2 text-left transition-colors ${
+                      themeId === item.id
+                        ? "border-[#284c3e] bg-[#eef2eb] text-ink"
+                        : "border-line bg-[#f8f9f6] text-ink hover:border-[#284c3e]"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="mx-auto flex h-[68px] w-full flex-col rounded-[3px] border border-line/80 bg-white p-[7px] shadow-sm"
+                    >
+                      <span
+                        className={`h-[4px] w-3/4 ${item.id === "resume-classic" ? "mx-auto" : ""}`}
+                        style={{ backgroundColor: style.accent }}
+                      />
+                      <span
+                        className={`mt-[5px] h-[2px] w-1/2 bg-ink/70 ${item.id === "resume-classic" ? "mx-auto" : ""}`}
+                      />
+                      <span className="mt-[7px] h-px w-full bg-line" />
+                      <span className="mt-[5px] h-[3px] w-2/5 bg-ink/50" />
+                      <span className="mt-[4px] h-px w-full bg-line" />
+                      <span className="mt-[5px] h-[3px] w-1/3 bg-ink/50" />
+                      <span className="mt-[4px] h-px w-4/5 bg-line" />
+                    </span>
+                    <span className="mt-2 flex items-center justify-between gap-1 text-xs font-semibold">
+                      <span className="truncate">{item.name}</span>
+                      {themeId === item.id && <span aria-label="Selected">✓</span>}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(mode === "all" || mode === "design") && (
+            <>
+              <div className="mt-5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className={labelClass}>Accent color</span>
+                  <span className="text-xs text-ink3">{accentName}</span>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  {accentColors.map(({ color, name }) => (
+                    <button
+                      key={color}
+                      type="button"
+                      aria-label={`Set accent color ${name}`}
+                      aria-pressed={style.accent === color}
+                      onClick={() => onStyleChange({ ...style, accent: color })}
+                      className={`size-6 shrink-0 rounded-full border-2 ${
+                        style.accent === color
+                          ? "border-white ring-2 ring-[#284c3e]"
+                          : "border-white shadow"
+                      }`}
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+                  <label className="relative grid size-6 shrink-0 cursor-pointer place-items-center rounded-full border border-line text-ink3 transition-colors hover:border-ink3 hover:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent-light">
+                    <span aria-hidden="true" className="text-[18px] leading-none">
+                      +
+                    </span>
+                    <input
+                      aria-label="Choose custom accent color"
+                      type="color"
+                      value={style.accent}
+                      onChange={(event) => onStyleChange({ ...style, accent: event.target.value })}
+                      className="absolute inset-0 size-full cursor-pointer opacity-0"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="mt-5 border-t border-line pt-4">
+                <label className={labelClass}>
+                  Font pairing
                   <select
-                    aria-label={field === "headingFont" ? "Heading font" : "Body font"}
+                    aria-label="Font pairing"
                     className={`${fieldClass} mt-2`}
-                    value={style[field] ?? "Inter"}
+                    value={style.typography}
                     onChange={(event) => {
-                      if (isResumeFontName(event.target.value)) {
+                      const preset = RESUME_TYPOGRAPHY_PRESETS.find(
+                        ({ id }) => id === event.target.value,
+                      );
+                      if (preset) {
                         onStyleChange({
                           ...style,
-                          typography: "custom",
-                          [field]: event.target.value,
+                          typography: preset.id,
+                          headingFont: preset.headingFont,
+                          bodyFont: preset.bodyFont,
+                        });
+                        return;
+                      }
+
+                      const legacy = LEGACY_RESUME_TYPOGRAPHIES.find(
+                        ({ id }) => id === event.target.value,
+                      );
+                      if (legacy) {
+                        onStyleChange({
+                          ...style,
+                          typography: legacy.id,
+                          headingFont: legacy.headingFont,
+                          bodyFont: legacy.bodyFont,
                         });
                       }
                     }}
                   >
-                    {RESUME_FONT_CATEGORIES.map(({ name, fonts }) => (
-                      <optgroup key={name} label={name}>
-                        {fonts.map((font) => (
-                          <option key={font} value={font}>
-                            {font}
-                          </option>
+                    {style.typography === "custom" && (
+                      <option value="custom">Custom pairing</option>
+                    )}
+                    <optgroup label="Font pairings">
+                      {RESUME_TYPOGRAPHY_PRESETS.map((preset) => (
+                        <option key={preset.id} value={preset.id}>
+                          {preset.name} — {preset.headingFont} + {preset.bodyFont}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Previous styles">
+                      {LEGACY_RESUME_TYPOGRAPHIES.map((legacy) => (
+                        <option key={legacy.id} value={legacy.id}>
+                          {legacy.id[0].toUpperCase() + legacy.id.slice(1)} — {legacy.headingFont} +{" "}
+                          {legacy.bodyFont}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                  {selectedPreset && (
+                    <span className="mt-2 block text-xs text-ink3">
+                      <strong>{selectedPreset.category}.</strong> {selectedPreset.description}
+                    </span>
+                  )}
+                </label>
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {(["headingFont", "bodyFont"] as const).map((field) => (
+                    <label key={field} className={labelClass}>
+                      {field === "headingFont" ? "Heading font" : "Body font"}
+                      <select
+                        aria-label={field === "headingFont" ? "Heading font" : "Body font"}
+                        className={`${fieldClass} mt-2`}
+                        value={style[field] ?? "Inter"}
+                        onChange={(event) => {
+                          if (isResumeFontName(event.target.value)) {
+                            onStyleChange({
+                              ...style,
+                              typography: "custom",
+                              [field]: event.target.value,
+                            });
+                          }
+                        }}
+                      >
+                        {RESUME_FONT_CATEGORIES.map(({ name, fonts }) => (
+                          <optgroup key={name} label={name}>
+                            {fonts.map((font) => (
+                              <option key={font} value={font}>
+                                {font}
+                              </option>
+                            ))}
+                          </optgroup>
                         ))}
-                      </optgroup>
-                    ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+                <label className={`${labelClass} mt-5`}>
+                  <span className="flex justify-between">
+                    <span>Text size</span>
+                    <span className="text-ink">{style.textSize} pt</span>
+                  </span>
+                  <input
+                    aria-label="Text size in points"
+                    className="mt-3 w-full accent-[#284c3e]"
+                    type="range"
+                    min="10"
+                    max="14"
+                    step="1"
+                    value={style.textSize}
+                    onChange={(event) =>
+                      onStyleChange({ ...style, textSize: Number(event.target.value) })
+                    }
+                  />
+                  <span className="mt-1 flex justify-between text-[11px] text-ink3">
+                    <span>10 pt</span>
+                    <span>14 pt</span>
+                  </span>
+                </label>
+                <label className={`${labelClass} mt-5 block`}>
+                  Font weight
+                  <select
+                    aria-label="Font weight"
+                    className={`${fieldClass} mt-2`}
+                    value={style.fontWeight}
+                    onChange={(event) =>
+                      onStyleChange({
+                        ...style,
+                        fontWeight:
+                          event.target.value === "regular" || event.target.value === "bold"
+                            ? event.target.value
+                            : "medium",
+                      })
+                    }
+                  >
+                    <option value="regular">Regular</option>
+                    <option value="medium">Medium</option>
+                    <option value="bold">Bold</option>
                   </select>
                 </label>
-              ))}
-            </div>
-            <label className={`${labelClass} mt-5`}>
-              <span className="flex justify-between">
-                <span>Text size</span>
-                <span className="text-ink">{style.textSize} pt</span>
-              </span>
-              <input
-                aria-label="Text size in points"
-                className="mt-3 w-full accent-[#284c3e]"
-                type="range"
-                min="10"
-                max="14"
-                step="1"
-                value={style.textSize}
-                onChange={(event) =>
-                  onStyleChange({ ...style, textSize: Number(event.target.value) })
-                }
-              />
-              <span className="mt-1 flex justify-between text-[11px] text-ink3">
-                <span>10 pt</span>
-                <span>14 pt</span>
-              </span>
-            </label>
-          </div>
+              </div>
 
-          <div className="mt-5 rounded-lg bg-[#eef2eb] p-3">
-            <p className="text-xs font-semibold text-ink">✓ &nbsp;Made to read beautifully</p>
-            <p className="mt-1 text-[11px] text-ink3">
-              Every style keeps your resume print-ready and ATS-friendly.
-            </p>
-          </div>
+              <div className="mt-5 rounded-lg bg-[#eef2eb] p-3">
+                <p className="text-xs font-semibold text-ink">✓ &nbsp;Made to read beautifully</p>
+                <p className="mt-1 text-[11px] text-ink3">
+                  Every style keeps your resume print-ready and ATS-friendly.
+                </p>
+              </div>
+            </>
+          )}
+          <button
+            type="button"
+            className="mt-4 text-xs font-medium text-ink hover:underline"
+            onClick={onResetStyle}
+          >
+            Reset to default style
+          </button>
         </>
       )}
-      <button
-        type="button"
-        className="mt-4 text-xs font-medium text-ink hover:underline"
-        onClick={onResetStyle}
-      >
-        Reset to default style
-      </button>
     </section>
   );
 }
