@@ -13,7 +13,10 @@ export default function SkillsSection({
 }) {
   const [draft, setDraft] = useState("");
   const [formOpen, setFormOpen] = useState(false);
-  const summary = skills.slice(0, 3).join(" · ");
+  const preview = skills.slice(0, 3).join(", ");
+  const summary = `${skills.length} ${skills.length === 1 ? "skill" : "skills"}${
+    preview ? ` · ${preview}` : ""
+  }`;
 
   function addSkill() {
     const skill = draft.trim();

@@ -1,4 +1,5 @@
-import { LEGACY_SAMPLE_UIUX, SAMPLE_EXECUTIVE, SAMPLE_UIUX } from "./resume-samples";
+import { LEGACY_SAMPLE_UIUX, SAMPLE_EXECUTIVE } from "./resume-samples";
+import { PROFESSION_PRESETS } from "./presets";
 
 /** `sample` is the demo data shown when this theme is picked and the editor still holds a sample. */
 export type ThemeOption = {
@@ -12,7 +13,7 @@ export type ThemeOption = {
 };
 export type ThemeDefinition = Omit<ThemeOption, "css"> & { directory: string };
 
-export const DEFAULT_RESUME_CSV = `section,title,subtitle,date,details
+const LEGACY_DEFAULT_BASE_CSV = `section,title,subtitle,date,details
 Name,Daniel Gallego,UX Designer,,
 Contact,,,,+123-456-7890
 Contact,,,,hello@reallygreatsite.com
@@ -29,8 +30,10 @@ References,Harper Lin,Borcelle Studio / Director,,Phone: +123-456-7890|Email: ha
 Additional Information,,,,"Certifications: Professional Design Engineer (PDE) License, Project Management Tech (PMT).|Awards/Activities: Most Innovative Employer of the Year (2021), Overall Best Employee Division Two (2024), Onboarding Project Lead (2023)."
 `;
 
+export const DEFAULT_RESUME_CSV = PROFESSION_PRESETS[0]!.csv;
+
 const D = DEFAULT_RESUME_CSV;
-export const LEGACY_DEFAULT_RESUME_CSV = D.replace(
+export const LEGACY_DEFAULT_RESUME_CSV = LEGACY_DEFAULT_BASE_CSV.replace(
   'About Me,,,,"UX designer focused on user research, interaction design, and accessible interfaces. Turns complex workflows into clear, useful experiences."',
   'About Me,,,,"UX Designer dedicated to achieving meaningful outcomes, enthusiastic about embracing dynamic challenges and utilizing creativity to create intuitive user experiences. Proven expertise in project management, user-focused problem-solving, and effective collaboration across teams. Proficient in employing cutting-edge tools and methodologies to enhance processes and boost user satisfaction."',
 )
@@ -45,7 +48,6 @@ export const LEGACY_DEFAULT_RESUME_CSV = D.replace(
 
 /** Dropdown order. Plain is the default (see DEFAULT_RESUME_THEME_ID). */
 export const RESUME_THEME_DEFS: ThemeDefinition[] = [
-  { id: "resume-pop", name: "Pop", directory: "pop", sample: SAMPLE_UIUX },
   { id: "resume-ledger", name: "Ledger", directory: "ledger", sample: D },
   { id: "resume-margin", name: "Margin", directory: "margin", sample: D },
   {
@@ -65,7 +67,7 @@ export function resolveResumeThemeCss(
   themeId: string | null,
   fallbackCss: string,
 ): string {
-  if (themeId === "resume-studio") {
+  if (themeId === "resume-studio" || themeId === "resume-pop") {
     return themes.find((theme) => theme.id === DEFAULT_RESUME_THEME_ID)?.css ?? fallbackCss;
   }
   return themes.find((theme) => theme.id === themeId)?.css ?? fallbackCss;
@@ -74,5 +76,6 @@ export function resolveResumeThemeCss(
 /** True while the editor still holds one of our demo datasets (so swapping in another one is safe). */
 export const isResumeSample = (csv: string) =>
   csv === LEGACY_SAMPLE_UIUX ||
+  csv === LEGACY_DEFAULT_BASE_CSV ||
   csv === LEGACY_DEFAULT_RESUME_CSV ||
   RESUME_THEME_DEFS.some((theme) => theme.sample === csv);

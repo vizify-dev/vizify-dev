@@ -11,12 +11,13 @@ Work Experience,Senior Designer,Acme,2021 - Present,Improved onboarding`);
 
 function renderForm() {
   const onChange = vi.fn();
+  const onManageSections = vi.fn();
   render(
     <SimpleResumeForm
       data={DATA}
       onChange={onChange}
       onProfessionChange={() => true}
-      onClearSample={() => true}
+      onManageSections={onManageSections}
       style={DEFAULT_RESUME_STYLE}
       onStyleChange={vi.fn()}
       onThemeChange={vi.fn()}
@@ -25,13 +26,13 @@ function renderForm() {
       themes={[]}
     />,
   );
-  return onChange;
+  return { onChange, onManageSections };
 }
 
 describe("Simple resume keyboard shortcuts", () => {
   it("opens Find and Replace with Ctrl+H and replaces text across resume fields", async () => {
     const user = userEvent.setup();
-    const onChange = renderForm();
+    const { onChange } = renderForm();
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Full name" }), {
       key: "h",
       ctrlKey: true,
@@ -65,5 +66,14 @@ describe("Simple resume keyboard shortcuts", () => {
     expect((name as HTMLInputElement).selectionStart).toBe(0);
     expect((name as HTMLInputElement).selectionEnd).toBe(6);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens section management from the content panel", async () => {
+    const user = userEvent.setup();
+    const { onManageSections } = renderForm();
+
+    await user.click(screen.getByRole("button", { name: "Manage sections" }));
+
+    expect(onManageSections).toHaveBeenCalledOnce();
   });
 });

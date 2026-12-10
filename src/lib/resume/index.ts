@@ -42,6 +42,8 @@ const RESUME_PREVIEW_SCRIPT = `<script>
 var content = document.getElementById("resume-content");
 function reportHeight() {
   requestAnimationFrame(function() {
+    var page = content ? content.querySelector(".resume") : null;
+    var pageHeight = page ? Math.ceil(page.getBoundingClientRect().height) : 0;
     var bottom = content ? content.getBoundingClientRect().bottom + window.scrollY : 0;
     var paddingBottom = parseFloat(window.getComputedStyle(document.body).paddingBottom) || 0;
     var documentOverflow =
@@ -51,7 +53,7 @@ function reportHeight() {
     var bodyOverflow =
       document.body.scrollHeight > document.body.clientHeight ? document.body.scrollHeight : 0;
     var height = Math.ceil(Math.max(
-      1123,
+      pageHeight,
       bottom + paddingBottom,
       content ? content.scrollHeight : 0,
       documentOverflow,
@@ -70,6 +72,12 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(reportHeig
 window.addEventListener("message", function(event) {
   if (event.source !== window.parent || !event.data || event.data.type !== "vizify:resume-preview" || typeof event.data.html !== "string") return;
   if (!content) return;
+  var styleElement = document.getElementById("resume-styles");
+  if (styleElement && typeof event.data.css === "string") {
+    styleElement.textContent = event.data.css + "\\n@media (prefers-reduced-motion: no-preference) { .resume, .resume * { transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, font-size 180ms ease, line-height 180ms ease; } }";
+  }
+  if (typeof event.data.layout === "string") document.body.dataset.layout = event.data.layout;
+  else delete document.body.dataset.layout;
   var template = document.createElement("template");
   template.innerHTML = event.data.html;
   function patch(parent, current, next) {

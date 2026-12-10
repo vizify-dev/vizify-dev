@@ -86,7 +86,7 @@ export default function AboutSection({
 }) {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const { profile } = data;
-  const summary = [profile.name, profile.title, profile.email, profile.location, profile.phone]
+  const summary = [profile.name, profile.title, profile.location]
     .map((value) => value.trim())
     .filter(Boolean)
     .join(" · ");

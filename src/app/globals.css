@@ -39,6 +39,52 @@ body {
   font-family: var(--font-sans);
 }
 
+.resume-layout-range {
+  height: 16px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.resume-layout-range:focus-visible {
+  border-radius: 9999px;
+  outline: 2px solid #68716b;
+  outline-offset: 3px;
+}
+
+.resume-layout-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: #e5e5e5;
+}
+
+.resume-layout-range::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: #1f2937;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+}
+
+.resume-layout-range::-moz-range-track,
+.resume-layout-range::-moz-range-progress {
+  height: 3px;
+  border-radius: 9999px;
+  background: #e5e5e5;
+}
+
+.resume-layout-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #1f2937;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+}
+
 .vizify-landing :where(a, button) {
   transition-property:
     color, background-color, border-color, opacity, box-shadow, transform, translate, scale, rotate;
@@ -285,7 +331,7 @@ body {
 
 @media (min-width: 1024px) {
   .simple-resume-layout {
-    grid-template-columns: minmax(380px, 0.82fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.15fr) minmax(380px, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
 }

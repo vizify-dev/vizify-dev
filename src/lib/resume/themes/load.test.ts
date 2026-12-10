@@ -5,7 +5,6 @@ import { loadResumeThemes } from "./load";
 describe("resume theme registry", () => {
   it("loads only the requested resume themes in dropdown order", () => {
     expect(loadResumeThemes().map(({ id, name, hint }) => [id, name, hint])).toEqual([
-      ["resume-pop", "Pop", undefined],
       ["resume-ledger", "Ledger", undefined],
       ["resume-margin", "Margin", undefined],
       ["resume-boardroom", "Boardroom", "ATS-friendly"],
@@ -13,9 +12,9 @@ describe("resume theme registry", () => {
     ]);
   });
 
-  it("restores registered CSS and replaces the retired Studio theme with Plain", () => {
+  it("restores registered CSS and replaces retired themes with Plain", () => {
     const themes = [
-      { id: "resume-pop", css: ".resume--pop {}" },
+      { id: "resume-ledger", css: ".resume--ledger {}" },
       { id: "resume-plain", css: ".resume--plain {}" },
     ];
 
@@ -23,6 +22,7 @@ describe("resume theme registry", () => {
     expect(resolveResumeThemeCss(themes, "resume-studio", ".legacy-studio {}")).toBe(
       ".resume--plain {}",
     );
+    expect(resolveResumeThemeCss(themes, "resume-pop", ".legacy-pop {}")).toBe(".resume--plain {}");
     expect(resolveResumeThemeCss(themes, null, ".custom {}")).toBe(".custom {}");
   });
 

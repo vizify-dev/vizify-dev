@@ -24,7 +24,7 @@ vi.mock("./templates.html", () => ({
     <template data-template="icon-phone">phone:</template>
     <template data-template="icon-pin">pin:</template>
     <template data-template="icon-web">web:</template>
-    <template data-template="document"><!doctype html><html><head><style><!-- RESUME_CSS --></style></head><body data-layout="<!-- LAYOUT -->"><div id="resume-content"><!-- RESUME --></div><!-- PREVIEW_SCRIPT --></body></html></template>
+    <template data-template="document"><!doctype html><html><head><style id="resume-styles"><!-- RESUME_CSS --></style></head><body data-layout="<!-- LAYOUT -->"><div id="resume-content"><!-- RESUME --></div><!-- PREVIEW_SCRIPT --></body></html></template>
     <template data-template="section"><!-- KIND --><!-- NAME --><!-- BODY --></template>
     <template data-template="paragraph"><!-- VALUE --></template>
   `,
@@ -33,6 +33,27 @@ vi.mock("./templates.html", () => ({
 import { buildResumeDocument, buildResumePreviewDocument, resumeToHtml } from "./index";
 
 describe("resume themes", () => {
+  it("starts with the Software Engineer profession template", () => {
+    const rows = parseCsv(DEFAULT_RESUME_CSV);
+
+    expect(rows.find(([section]) => section === "Name")).toEqual([
+      "Name",
+      "Alex Morgan",
+      "SOFTWARE ENGINEER",
+      "",
+      "",
+    ]);
+    expect(
+      rows.some(
+        ([section, role, company]) =>
+          section.toLowerCase().includes("experience") &&
+          role === "Software Engineer" &&
+          company === "Linear",
+      ),
+    ).toBe(true);
+    expect(isResumeSample(DEFAULT_RESUME_CSV)).toBe(true);
+  });
+
   it("recognizes the previous default sample so existing drafts can still switch themes", () => {
     expect(LEGACY_DEFAULT_RESUME_CSV).not.toBe(DEFAULT_RESUME_CSV);
     expect(isResumeSample(LEGACY_DEFAULT_RESUME_CSV)).toBe(true);
@@ -42,11 +63,15 @@ describe("resume themes", () => {
     const document = buildResumePreviewDocument(".resume { color: red; }", "uiux");
 
     expect(document).toContain('id="resume-content"');
+    expect(document).toContain('id="resume-styles"');
     expect(document).toContain('data-layout="uiux"');
     expect(document).toContain('window.addEventListener("message"');
     expect(document).toContain('event.data.type !== "vizify:resume-preview"');
+    expect(document).toContain('typeof event.data.css === "string"');
+    expect(document).toContain("prefers-reduced-motion: no-preference");
     expect(document).toContain('type: "vizify:resume-preview-height"');
     expect(document).toContain("ResizeObserver(reportHeight)");
+    expect(document).toContain('content.querySelector(".resume")');
     expect(document).toContain("document.documentElement.scrollHeight");
     expect(document).toContain("document.documentElement.clientHeight");
     expect(document).toContain(".resume { color: red; }");
@@ -64,7 +89,7 @@ describe("resume themes", () => {
 });
 
 describe("resume sample photos", () => {
-  it("includes the bundled photo in the Midnight and Pop sample data", () => {
+  it("includes the bundled photo in the sidebar and legacy sample data", () => {
     for (const sample of [SAMPLE_SIDEBAR, SAMPLE_UIUX]) {
       expect(parseCsv(sample).find(([section]) => section === "Photo")).toEqual([
         "Photo",

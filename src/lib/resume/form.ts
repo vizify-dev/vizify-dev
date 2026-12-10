@@ -476,10 +476,10 @@ export function toCsv(data: ResumeData): string {
 }
 
 export const DEFAULT_RESUME_STYLE: NormalizedResumeStyleSettings = {
-  accent: "#284c3e",
+  accent: "#1d2733",
   typography: "modern-sans",
-  headingFont: "Inter",
-  bodyFont: "Inter",
+  headingFont: "Plus Jakarta Sans",
+  bodyFont: "Plus Jakarta Sans",
   textSize: 11,
   textSizeUnit: "pt",
   paperSize: "A4",
@@ -498,11 +498,16 @@ export const DEFAULT_RESUME_STYLE: NormalizedResumeStyleSettings = {
 
 const ACCENT_PATTERN = /^#[\da-f]{6}$/i;
 const LEGACY_ACCENT_COLORS: Record<string, string> = {
-  "#2563eb": "#6d87a8",
-  "#0f766e": "#284c3e",
-  "#be123c": "#a77990",
-  "#7c3aed": "#6d87a8",
-  "#d97706": "#b5814a",
+  "#284c3e": "#1d2733",
+  "#1e2935": "#1d2733",
+  "#2c6a57": "#2f6652",
+  "#2d5ea8": "#2b5b9e",
+  "#995033": "#945134",
+  "#85476d": "#884b6e",
+  "#0f766e": "#2f6652",
+  "#be123c": "#884b6e",
+  "#7c3aed": "#2b5b9e",
+  "#d97706": "#945134",
 };
 
 export function normalizeResumeStyle(value: unknown): NormalizedResumeStyleSettings {
@@ -520,6 +525,8 @@ export function normalizeResumeStyle(value: unknown): NormalizedResumeStyleSetti
         ? "custom"
         : DEFAULT_RESUME_STYLE.typography;
   const fallbackFonts = preset ?? legacy ?? RESUME_TYPOGRAPHY_PRESETS[0];
+  const migrateModernSans =
+    preset?.id === "modern-sans" && style.headingFont === "Inter" && style.bodyFont === "Inter";
   const accent = typeof style.accent === "string" ? style.accent.toLowerCase() : "";
   const textSize =
     typeof style.textSize === "number" && Number.isFinite(style.textSize)
@@ -555,10 +562,16 @@ export function normalizeResumeStyle(value: unknown): NormalizedResumeStyleSetti
       ? (LEGACY_ACCENT_COLORS[accent] ?? accent)
       : DEFAULT_RESUME_STYLE.accent,
     typography,
-    headingFont: isResumeFontName(style.headingFont ?? "")
-      ? style.headingFont
-      : fallbackFonts.headingFont,
-    bodyFont: isResumeFontName(style.bodyFont ?? "") ? style.bodyFont : fallbackFonts.bodyFont,
+    headingFont: migrateModernSans
+      ? "Plus Jakarta Sans"
+      : isResumeFontName(style.headingFont ?? "")
+        ? style.headingFont
+        : fallbackFonts.headingFont,
+    bodyFont: migrateModernSans
+      ? "Plus Jakarta Sans"
+      : isResumeFontName(style.bodyFont ?? "")
+        ? style.bodyFont
+        : fallbackFonts.bodyFont,
     textSize: Math.min(14, Math.max(10, textSize)),
     textSizeUnit: "pt",
     paperSize: style.paperSize === "Letter" ? "Letter" : "A4",
@@ -599,7 +612,20 @@ export function applyResumeStyle(css: string, value: ResumeStyleSettings): strin
     cotton: "#fffefb",
     rag: "#fbf7ef",
     linen: "#f8f6ef",
-    vellum: "#fdfaf2",
+    vellum: "#f4f7fb",
+  } as const;
+  const paperTextures = {
+    cotton: "none",
+    rag: "radial-gradient(#e8dfd0 0.55px, transparent 0.7px)",
+    linen: "repeating-linear-gradient(0deg, #e8e5dc 0 1px, transparent 1px 4px)",
+    vellum:
+      "linear-gradient(#dce5ef 1px, transparent 1px), linear-gradient(90deg, #dce5ef 1px, transparent 1px)",
+  } as const;
+  const paperTextureSizes = {
+    cotton: "auto",
+    rag: "8px 8px",
+    linen: "auto",
+    vellum: "20px 20px",
   } as const;
   const sectionOrderCss = style.sectionOrder
     .map((id, index) => `.resume .r-sec[data-s="${id}"] { order: ${index + 1} !important; }`)
@@ -609,8 +635,8 @@ export function applyResumeStyle(css: string, value: ResumeStyleSettings): strin
     .join("\n");
   const columnCss =
     style.columns === "two"
-      ? ".resume:not(.resume--graphic):not(.resume--executive):not(.resume--uiux) .r-body { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }"
-      : "";
+      ? ".resume .r-body { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }"
+      : ".resume .r-body { display: flex !important; flex-direction: column !important; }";
 
   return `${css}
 @page {
@@ -628,8 +654,11 @@ export function applyResumeStyle(css: string, value: ResumeStyleSettings): strin
 }
 .resume {
   width: ${paperDimensions[0]} !important;
+  max-width: ${paperDimensions[0]} !important;
   min-height: ${paperDimensions[1]} !important;
   background-color: ${paperColors[style.paperStock]} !important;
+  background-image: ${paperTextures[style.paperStock]} !important;
+  background-size: ${paperTextureSizes[style.paperStock]} !important;
   font-family: var(--body-font) !important;
   font-size: var(--resume-text-size) !important;
   line-height: var(--resume-line-height) !important;
@@ -707,6 +736,14 @@ html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executiv
 html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-list li,
 html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-skills li {
   font-size: var(--resume-text-size) !important;
+  line-height: var(--resume-line-height) !important;
+}
+html body .resume--executive .r-text,
+html body .resume--executive .r-sub,
+html body .resume--executive .r-bullets li,
+html body .resume--executive .r-list li,
+html body .resume--executive .r-skills li {
+  line-height: var(--resume-line-height) !important;
 }
 html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-title {
   font-size: calc(var(--resume-text-size) * 1.04) !important;

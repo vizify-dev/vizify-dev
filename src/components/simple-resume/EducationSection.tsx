@@ -5,16 +5,15 @@ import { fieldClass, labelClass, textAreaClass } from "./fieldStyles";
 const educationPlaceholders = new Set(["institution", "add your degree", "year"]);
 
 function getSummary(education: ResumeEducation[]) {
-  const summaries = education
-    .map((item) =>
-      [item.institution, item.degree, item.dates, item.details.split("|")[0]]
-        .filter((value) => !educationPlaceholders.has(value.trim().toLowerCase()))
-        .join(" · "),
-    )
-    .filter(Boolean);
-  return summaries.length
-    ? `${summaries[0]}${summaries.length > 1 ? ` · +${summaries.length - 1} more` : ""}`
-    : "";
+  if (!education.length) return "";
+  const institutions = education
+    .map((item) => item.institution.trim())
+    .filter((value) => !educationPlaceholders.has(value.toLowerCase()));
+  return `${education.length} ${education.length === 1 ? "degree" : "degrees"}${
+    institutions.length
+      ? ` · ${institutions[0]}${institutions.length > 1 ? ` · +${institutions.length - 1} more` : ""}`
+      : ""
+  }`;
 }
 
 export default function EducationSection({
