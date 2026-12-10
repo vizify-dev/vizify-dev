@@ -1,0 +1,258 @@
+"use client";
+
+import { useState } from "react";
+import {
+  RESUME_SECTION_IDS,
+  type ResumeData,
+  type NormalizedResumeStyleSettings,
+  type ResumeSectionId,
+} from "@/lib/resume/form";
+
+const sectionLabels: Record<ResumeSectionId, string> = {
+  about: "Profile",
+  experience: "Experience",
+  skills: "Skills",
+  projects: "Projects",
+  education: "Education",
+  awards: "Certifications",
+  languages: "Languages",
+  references: "References",
+  other: "Other",
+};
+
+function getSectionCount(data: ResumeData, id: ResumeSectionId) {
+  if (id === "about") return data.profile.summary ? 1 : 0;
+  if (id === "experience") return data.jobs.length;
+  if (id === "skills") return data.skills.length;
+  if (id === "projects") return data.projects.length;
+  if (id === "education") return data.education.length;
+
+  if (id === "awards") return data.certifications.length;
+  const sectionColumn = data.columns.section;
+  return data.sourceRows.filter((row) => {
+    const section = (row[sectionColumn] ?? "").trim().toLowerCase();
+    if (id === "languages") return /language/.test(section);
+    if (id === "references") return /reference/.test(section);
+    if (id === "other") {
+      return !/name|contact|email|about|profile|summary|experience|work|skill|project|education|award|certif|honou?r|language|reference/.test(
+        section,
+      );
+    }
+    return false;
+  }).length;
+}
+
+export default function SectionsPanel({
+  data,
+  style,
+  onStyleChange,
+  onDataChange,
+}: {
+  data: ResumeData;
+  style: NormalizedResumeStyleSettings;
+  onStyleChange: (style: NormalizedResumeStyleSettings) => void;
+  onDataChange: (data: ResumeData) => void;
+}) {
+  const [addingSection, setAddingSection] = useState(false);
+  const [customTitle, setCustomTitle] = useState("");
+  const sections = style.sectionOrder.filter(
+    (id) => getSectionCount(data, id) > 0 || style.hiddenSections.includes(id),
+  );
+  const visibleCount = sections.filter((id) => !style.hiddenSections.includes(id)).length + 1;
+
+  const moveSection = (section: ResumeSectionId, direction: -1 | 1) => {
+    const order = [...style.sectionOrder];
+    const displayedIndex = sections.indexOf(section);
+    const target = sections[displayedIndex + direction];
+    if (!target) return;
+    const index = order.indexOf(section);
+    const nextIndex = order.indexOf(target);
+    if (index < 0 || nextIndex < 0) return;
+    [order[index], order[nextIndex]] = [order[nextIndex], order[index]];
+    onStyleChange({ ...style, sectionOrder: order });
+  };
+
+  const toggleSection = (section: ResumeSectionId) => {
+    if (section === "about") return;
+    const isHidden = style.hiddenSections.includes(section);
+    onStyleChange({
+      ...style,
+      hiddenSections: isHidden
+        ? style.hiddenSections.filter((item) => item !== section)
+        : [...style.hiddenSections, section],
+    });
+  };
+
+  function addCustomSection() {
+    const title = customTitle.trim();
+    if (!title) return;
+    const row = Array.from({ length: data.sourceRows[0].length }, () => "");
+    row[data.columns.section] = title;
+    onDataChange({ ...data, sourceRows: [...data.sourceRows, row] });
+    setCustomTitle("");
+    setAddingSection(false);
+  }
+
+  return (
+    <section
+      aria-label="Sections"
+      className="m-4 min-h-0 overflow-y-auto rounded-xl border border-[#e1e6dc] bg-white p-5 sm:p-6"
+    >
+      <div className="rounded-lg bg-[#eef2eb] p-4">
+        <p className="text-xs font-semibold text-[#284c3e]">
+          Built for {data.profile.title || "your profession"}
+        </p>
+        <p className="mt-2 text-sm leading-6 text-ink3">
+          {data.profile.title.toLowerCase().includes("engineer")
+            ? "Experience → Skills → Projects is a strong starting point for technical roles. Your most relevant work comes first."
+            : "Lead with the sections that best support your next role. Your most relevant experience comes first."}
+        </p>
+      </div>
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.1em] text-ink3">
+          On your resume
+        </h2>
+        <span className="text-xs font-medium text-ink3">{visibleCount} sections visible</span>
+      </div>
+      <div className="mt-3 flex items-center justify-between rounded-lg bg-[#f8f9f6] p-3">
+        <div>
+          <p className="text-sm font-semibold text-ink">Personal details</p>
+          <p className="mt-0.5 text-xs text-ink3">Always at the top</p>
+        </div>
+        <span className="text-xs font-medium text-ink3">Fixed</span>
+      </div>
+      <div className="mt-2 space-y-2">
+        {sections.map((id, index) => {
+          const count = getSectionCount(data, id);
+          const hidden = style.hiddenSections.includes(id);
+          return (
+            <div
+              key={id}
+              className={`flex items-center gap-3 rounded-lg border p-3 ${
+                hidden ? "border-line/70 bg-[#f8f9f6] opacity-70" : "border-line bg-white"
+              }`}
+            >
+              <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#eef2eb] text-xs font-semibold text-[#284c3e]">
+                {index + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-ink">{sectionLabels[id]}</p>
+                <p className="mt-0.5 text-xs text-ink3">
+                  {id === "about"
+                    ? "Your professional introduction"
+                    : id === "experience"
+                      ? `${count} ${count === 1 ? "role" : "roles"}`
+                      : id === "skills"
+                        ? `${count} ${count === 1 ? "skill" : "skills"}`
+                        : id === "projects"
+                          ? `${count} ${count === 1 ? "project" : "projects"}`
+                          : id === "education"
+                            ? `${count} ${count === 1 ? "degree" : "degrees"}`
+                            : id === "awards"
+                              ? `${count} ${count === 1 ? "certification" : "certifications"}`
+                              : `${count} ${count === 1 ? "item" : "items"}`}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  aria-label={`Move ${sectionLabels[id]} up`}
+                  disabled={index === 0}
+                  onClick={() => moveSection(id, -1)}
+                  className="grid size-8 place-items-center rounded-md border border-line text-ink3 hover:bg-[#f3f4ee] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Move ${sectionLabels[id]} down`}
+                  disabled={index === sections.length - 1}
+                  onClick={() => moveSection(id, 1)}
+                  className="grid size-8 place-items-center rounded-md border border-line text-ink3 hover:bg-[#f3f4ee] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label={`Toggle ${sectionLabels[id]} visibility`}
+                  aria-checked={!hidden}
+                  disabled={id === "about" || count === 0}
+                  onClick={() => toggleSection(id)}
+                  className={`relative h-6 w-11 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                    hidden ? "bg-[#d6d8d1]" : "bg-[#284c3e]"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-1 size-4 rounded-full bg-white transition-transform ${
+                      hidden ? "left-1" : "left-6"
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {addingSection ? (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <input
+            aria-label="Section title (e.g. Publications, Open Source, Speaking)"
+            value={customTitle}
+            onChange={(event) => setCustomTitle(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") addCustomSection();
+            }}
+            placeholder="Section title (e.g. Publications, Open Source, Speaking)"
+            className="min-w-[220px] flex-1 rounded-lg border border-line px-3 py-2 text-sm text-ink outline-none focus:border-[#284c3e]"
+          />
+          <button
+            type="button"
+            disabled={!customTitle.trim()}
+            onClick={addCustomSection}
+            className="rounded-lg bg-[#284c3e] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+          >
+            Add
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAddingSection(false);
+              setCustomTitle("");
+            }}
+            className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink3"
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={() => setAddingSection(true)}
+            className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink hover:bg-[#f3f4ee]"
+          >
+            + Add a section
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() =>
+          onStyleChange({
+            ...style,
+            sectionOrder: [...RESUME_SECTION_IDS],
+            hiddenSections: [],
+          })
+        }
+        className="mt-4 rounded-lg border border-line px-3 py-2 text-sm font-semibold text-ink hover:bg-[#f3f4ee]"
+      >
+        Reset to recommended
+      </button>
+      <p className="mt-3 text-xs leading-5 text-ink3">
+        Hidden sections are kept safely in your browser so you can restore them anytime.
+      </p>
+    </section>
+  );
+}

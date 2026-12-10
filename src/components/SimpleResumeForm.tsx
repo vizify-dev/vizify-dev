@@ -2,7 +2,11 @@
 
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { useEffect, useRef, useState } from "react";
-import { replaceResumeText, type ResumeData, type ResumeStyleSettings } from "@/lib/resume/form";
+import {
+  replaceResumeText,
+  type NormalizedResumeStyleSettings,
+  type ResumeData,
+} from "@/lib/resume/form";
 import { PROFESSION_PRESETS, type ProfessionPresetId } from "@/lib/resume/presets";
 import AboutSection from "./simple-resume/AboutSection";
 import ExperienceSection from "./simple-resume/ExperienceSection";
@@ -10,6 +14,8 @@ import EducationSection from "./simple-resume/EducationSection";
 import ProjectsSection from "./simple-resume/ProjectsSection";
 import SkillsSection from "./simple-resume/SkillsSection";
 import StyleSection from "./simple-resume/StyleSection";
+import CertificationsSection from "./simple-resume/CertificationsSection";
+import DesignStudioPanel from "./simple-resume/DesignStudioPanel";
 
 export default function SimpleResumeForm({
   data,
@@ -32,8 +38,8 @@ export default function SimpleResumeForm({
   onChange: (data: ResumeData) => void;
   onProfessionChange: (profession: ProfessionPresetId) => boolean;
   onClearSample: () => boolean;
-  style: ResumeStyleSettings;
-  onStyleChange: (style: ResumeStyleSettings) => void;
+  style: NormalizedResumeStyleSettings;
+  onStyleChange: (style: NormalizedResumeStyleSettings) => void;
   themeId?: string;
   onThemeChange: (themeId: string) => void;
   onResetStyle: () => void;
@@ -220,6 +226,7 @@ export default function SimpleResumeForm({
               ["skills", "Skills"],
               ["projects", "Projects"],
               ["education", "Education"],
+              ["certifications", "Certifications"],
             ].map(([section, label]) => (
               <button
                 key={section}
@@ -232,48 +239,59 @@ export default function SimpleResumeForm({
             ))}
           </nav>
         )}
-        <section className="border-b border-line p-4">
-          <div className="grid items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_142px]">
+        <section className="m-3 rounded-xl border border-[#dce4d4] bg-[#e9efe5] p-4 sm:m-4 sm:p-5">
+          <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <h2 className="text-[13px] font-semibold text-ink">Choose your profession</h2>
-              <p className="mt-1 text-xs text-ink3">Start with a resume tailored to your role.</p>
+              <p className="text-[11px] font-medium text-[#68716b]">Tailored to your profession</p>
+              <label className="mt-1 block">
+                <span className="sr-only">Choose your profession</span>
+                <select
+                  aria-label="Choose your profession"
+                  className="h-8 max-w-full appearance-none bg-transparent pr-6 text-[16px] font-semibold text-[#183a2d] outline-none"
+                  value={activeProfession}
+                  onChange={(event) => {
+                    const preset = PROFESSION_PRESETS.find(
+                      (item) => item.id === event.target.value,
+                    );
+                    if (preset && onProfessionChange(preset.id)) setSelectedProfession(preset.id);
+                  }}
+                >
+                  <option value="">Choose a profession</option>
+                  {PROFESSION_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <select
-              aria-label="Choose your profession"
-              className="h-9 w-full rounded-[7px] border border-line bg-white px-3 text-sm text-ink"
-              value={activeProfession}
-              onChange={(event) => {
-                const preset = PROFESSION_PRESETS.find((item) => item.id === event.target.value);
-                if (preset && onProfessionChange(preset.id)) setSelectedProfession(preset.id);
-              }}
-            >
-              <option value="">Select a profession</option>
-              {PROFESSION_PRESETS.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.label}
-                </option>
-              ))}
-            </select>
-            <span className="hidden sm:block" />
-            <button
-              type="button"
-              className="justify-self-end whitespace-nowrap text-xs font-medium text-ink3 hover:text-ink"
-              onClick={() => {
-                if (onClearSample()) setSelectedProfession("");
-              }}
-            >
-              Clear sample
-            </button>
+            <span aria-hidden="true" className="mt-1 text-[15px] font-semibold text-[#284c3e]">
+              &lt;/&gt;
+            </span>
           </div>
+          <p className="mt-2 flex items-start gap-2 text-[12px] leading-5 text-[#40564a]">
+            <span aria-hidden="true" className="text-[#284c3e]">
+              ✦
+            </span>
+            <span>
+              {activePreset?.coachingTip ??
+                "Choose a profession for tailored guidance while keeping your resume content in your control."}
+            </span>
+          </p>
           {activePreset && (
-            <div className="mt-3 rounded-lg bg-sunken px-3 py-2.5">
-              <p className="text-[11px] font-semibold text-ink">{activePreset.tagline}</p>
-              <p className="mt-1 text-[11px] leading-5 text-ink3">{activePreset.coachingTip}</p>
-              <p className="mt-1 text-[10px] leading-4 text-ink3">
-                {activePreset.recommendedOrderNote}
-              </p>
-            </div>
+            <p className="mt-1 pl-5 text-[10px] leading-4 text-[#68716b]">
+              {activePreset.recommendedOrderNote}
+            </p>
           )}
+          <button
+            type="button"
+            className="mt-3 text-[11px] font-medium text-[#68716b] hover:text-[#183a2d]"
+            onClick={() => {
+              if (onClearSample()) setSelectedProfession("");
+            }}
+          >
+            Clear sample
+          </button>
         </section>
         <div data-resume-section="about">
           <AboutSection data={data} onChange={onChange} />
@@ -299,6 +317,12 @@ export default function SimpleResumeForm({
             onChange={(education) => onChange({ ...data, education })}
           />
         </div>
+        <div data-resume-section="certifications">
+          <CertificationsSection
+            certifications={data.certifications}
+            onChange={(certifications) => onChange({ ...data, certifications })}
+          />
+        </div>
       </div>
       <div
         id="simple-design-panel"
@@ -307,16 +331,26 @@ export default function SimpleResumeForm({
         aria-labelledby={showTabs ? "simple-design-tab" : undefined}
         className={`min-h-0 flex-1 overflow-y-auto ${activeTab === "design" ? "block" : "hidden"}`}
       >
-        <StyleSection
-          style={style}
-          onStyleChange={onStyleChange}
-          themeId={themeId}
-          onThemeChange={onThemeChange}
-          onResetStyle={onResetStyle}
-          customCss={customCss}
-          themes={themes}
-          mode={styleView}
-        />
+        {styleView === "design" ? (
+          <DesignStudioPanel
+            style={style}
+            onStyleChange={onStyleChange}
+            themeId={themeId}
+            onThemeChange={onThemeChange}
+            onResetStyle={onResetStyle}
+          />
+        ) : (
+          <StyleSection
+            style={style}
+            onStyleChange={onStyleChange}
+            themeId={themeId}
+            onThemeChange={onThemeChange}
+            onResetStyle={onResetStyle}
+            customCss={customCss}
+            themes={themes}
+            mode={styleView}
+          />
+        )}
       </div>
       <Dialog open={searchOpen} onClose={() => setSearchOpen(false)} className="relative z-50">
         <div className="fixed inset-0 bg-black/35" aria-hidden="true" />

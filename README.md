@@ -43,6 +43,8 @@ Inspired by [CSSV (Comma-Separated Styled Values)](https://github.com/rhpaiva/cs
 
 - **Live preview** with a Monaco CSV editor and CSS editor, both collapsible and resizable
 - **9 resume themes**, or edit the CSS directly
+- **Guided resume studio** for content, design, page layout, section ordering, and custom CSS/CSV
+- **Local ATS checks** and optional AI-assisted tailoring with review before applying changes
 - **Photo upload** for the resume
 - **Export** to PDF, HTML or CSV, or copy the HTML
 - **Autosave** in your browser

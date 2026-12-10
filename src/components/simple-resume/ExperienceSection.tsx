@@ -103,7 +103,7 @@ export default function ExperienceSection({
   }
 
   return (
-    <SectionCard title="Experience" summary={summarize(jobs)}>
+    <SectionCard title="Experience" summary={summarize(jobs)} defaultOpen>
       <div className="space-y-[14px]">
         {jobs.map((job, index) => (
           <article key={job.id} className="border-b border-line pb-[14px] last:border-0 last:pb-0">

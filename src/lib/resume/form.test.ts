@@ -134,6 +134,39 @@ Contact,,,,"Portland, OR"`);
     expect(output).toContain("Awards,Design Award,Community,,Regional finalist");
   });
 
+  it("round-trips editable certifications and removes deleted entries", () => {
+    const data = parseResume(
+      `${CSV}Certifications,AWS Certified Developer,Amazon,2024,Associate\n`,
+    );
+    const originalCertification = data.certifications.find(
+      ({ title }) => title === "AWS Certified Developer",
+    );
+    expect(originalCertification).toBeDefined();
+    const output = toCsv({
+      ...data,
+      certifications: [
+        { ...originalCertification!, title: "AWS Certified Cloud Practitioner" },
+        {
+          id: "certification:new",
+          sourceIndex: null,
+          section: "Certifications",
+          title: "Azure Fundamentals",
+          issuer: "Microsoft",
+          date: "2025",
+          details: "",
+        },
+      ],
+    });
+
+    expect(
+      parseResume(output).certifications.map(({ title, issuer, date }) => [title, issuer, date]),
+    ).toEqual([
+      ["AWS Certified Cloud Practitioner", "Amazon", "2024"],
+      ["Azure Fundamentals", "Microsoft", "2025"],
+    ]);
+    expect(parseResume(toCsv({ ...data, certifications: [] })).certifications).toEqual([]);
+  });
+
   it("finds and replaces text across editable resume fields without changing metadata", () => {
     const resume = parseResume(CSV);
     const { data: replaced, count } = replaceResumeText(resume, "designer", "strategist");
@@ -177,6 +210,36 @@ Contact,,,,"Portland, OR"`);
     expect(applyResumeStyle(".resume { color: black; }", style)).toContain(
       "--resume-text-size: 12pt",
     );
+  });
+
+  it("applies validated page layout, section ordering, visibility, and custom CSS", () => {
+    const style = normalizeResumeStyle({
+      paperSize: "Letter",
+      orientation: "landscape",
+      columns: "two",
+      pageMargin: 100,
+      lineHeight: 0.5,
+      sectionOrder: ["skills", "invalid"],
+      hiddenSections: ["experience", "invalid"],
+      customCss: ".resume h2 { color: red; }",
+    });
+    const css = applyResumeStyle(".resume {}", style);
+
+    expect(style).toMatchObject({
+      paperSize: "Letter",
+      orientation: "landscape",
+      columns: "two",
+      pageMargin: 32,
+      lineHeight: 1.2,
+      hiddenSections: ["experience"],
+    });
+    expect(style.sectionOrder).toContain("skills");
+    expect(style.sectionOrder).not.toContain("invalid");
+    expect(css).toContain("@page {\n  size: Letter landscape;");
+    expect(css).toContain('.resume .r-sec[data-s="skills"] { order: 1 !important; }');
+    expect(css).toContain('.resume .r-sec[data-s="experience"] { display: none !important; }');
+    expect(css).toContain(".resume h2 { color: red; }");
+    expect(css).toContain("background-color: #fff !important;");
   });
 
   it("overrides high-specificity theme font sizes with the selected text size", () => {

@@ -19,6 +19,7 @@ describe("resume style persistence", () => {
     persistResumeStyle("draft", customStyle);
 
     expect(restoreResumeStyle("project-1")).toEqual({
+      ...DEFAULT_RESUME_STYLE,
       ...customStyle,
       headingFont: "Georgia",
       bodyFont: "Georgia",

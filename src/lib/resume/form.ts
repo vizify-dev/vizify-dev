@@ -13,6 +13,32 @@ type Column = (typeof REQUIRED_COLUMNS)[number];
 type ProfileField = "email" | "phone" | "location" | "summary";
 
 export type ResumeEditorMode = "simple" | "advanced";
+export const RESUME_SECTION_IDS = [
+  "about",
+  "experience",
+  "skills",
+  "projects",
+  "education",
+  "awards",
+  "languages",
+  "references",
+  "other",
+] as const;
+export type ResumeSectionId = (typeof RESUME_SECTION_IDS)[number];
+type ResumeLayoutSettings = {
+  paperSize: "A4" | "Letter";
+  orientation: "portrait" | "landscape";
+  columns: "single" | "two";
+  pageMargin: number;
+  sectionSpacing: number;
+  lineHeight: number;
+  keepSectionsTogether: boolean;
+  paperStock: "cotton" | "rag" | "linen" | "vellum";
+  fontWeight: "regular" | "medium" | "bold";
+  sectionOrder: ResumeSectionId[];
+  hiddenSections: ResumeSectionId[];
+  customCss: string;
+};
 export type ResumeStyleSettings = {
   accent: string;
   typography: ResumeTypography;
@@ -20,7 +46,8 @@ export type ResumeStyleSettings = {
   bodyFont?: ResumeFontName;
   textSize: number;
   textSizeUnit?: "pt";
-};
+} & Partial<ResumeLayoutSettings>;
+export type NormalizedResumeStyleSettings = ResumeStyleSettings & ResumeLayoutSettings;
 export type ResumeJob = {
   id: string;
   sourceIndex: number | null;
@@ -46,6 +73,15 @@ export type ResumeEducation = {
   dates: string;
   details: string;
 };
+export type ResumeCertification = {
+  id: string;
+  sourceIndex: number | null;
+  section: string;
+  title: string;
+  issuer: string;
+  date: string;
+  details: string;
+};
 export type ResumeProfile = {
   name: string;
   title: string;
@@ -60,6 +96,7 @@ export type ResumeData = {
   skills: string[];
   projects: ResumeProject[];
   education: ResumeEducation[];
+  certifications: ResumeCertification[];
   sourceRows: string[][];
   columns: Record<Column, number>;
   profileRows: Partial<Record<"name" | ProfileField, number>>;
@@ -67,6 +104,7 @@ export type ResumeData = {
   skillRows: number[];
   projectRows: number[];
   educationRows: number[];
+  certificationRows: number[];
 };
 
 export function replaceResumeText(
@@ -113,6 +151,13 @@ export function replaceResumeText(
         degree: replace(item.degree),
         institution: replace(item.institution),
         dates: replace(item.dates),
+        details: replace(item.details),
+      })),
+      certifications: data.certifications.map((item) => ({
+        ...item,
+        title: replace(item.title),
+        issuer: replace(item.issuer),
+        date: replace(item.date),
         details: replace(item.details),
       })),
     },
@@ -180,10 +225,12 @@ export function parseResume(
   const skills: string[] = [];
   const projects: ResumeProject[] = [];
   const education: ResumeEducation[] = [];
+  const certifications: ResumeCertification[] = [];
   const jobRows: number[] = [];
   const skillRows: number[] = [];
   const projectRows: number[] = [];
   const educationRows: number[] = [];
+  const certificationRows: number[] = [];
 
   sourceRows.slice(1).forEach((row, offset) => {
     const sourceIndex = offset + 1;
@@ -243,6 +290,17 @@ export function parseResume(
         name: value("title"),
         description: value("details"),
       });
+    } else if (/award|certif|honou?r/i.test(section)) {
+      certificationRows.push(sourceIndex);
+      certifications.push({
+        id: `certification:${sourceIndex}`,
+        sourceIndex,
+        section: value("section"),
+        title: value("title"),
+        issuer: value("subtitle"),
+        date: value("date"),
+        details: value("details"),
+      });
     } else if (/education|academic/i.test(section)) {
       educationRows.push(sourceIndex);
       education.push({
@@ -263,6 +321,7 @@ export function parseResume(
     skills,
     projects,
     education,
+    certifications,
     sourceRows,
     columns,
     profileRows,
@@ -270,6 +329,7 @@ export function parseResume(
     skillRows,
     projectRows,
     educationRows,
+    certificationRows,
   };
 }
 
@@ -284,6 +344,7 @@ export function toCsv(data: ResumeData): string {
     ...data.skillRows,
     ...data.projectRows,
     ...data.educationRows,
+    ...data.certificationRows,
   ]);
   const set = (row: string[], column: Column, value: string) => {
     row[data.columns[column]] = value;
@@ -387,6 +448,23 @@ export function toCsv(data: ResumeData): string {
       rows[education.sourceIndex] = row;
       removed.delete(education.sourceIndex);
     }
+
+    for (const certification of data.certifications) {
+      const row =
+        certification.sourceIndex === null
+          ? Array.from({ length: data.sourceRows[0].length }, () => "")
+          : [...(rows[certification.sourceIndex] ?? [])];
+      set(row, "section", certification.section || "Certifications");
+      set(row, "title", certification.title);
+      set(row, "subtitle", certification.issuer);
+      set(row, "date", certification.date);
+      set(row, "details", certification.details);
+      if (certification.sourceIndex === null) rows.push(row);
+      else {
+        rows[certification.sourceIndex] = row;
+        removed.delete(certification.sourceIndex);
+      }
+    }
   }
 
   return (
@@ -397,13 +475,25 @@ export function toCsv(data: ResumeData): string {
   );
 }
 
-export const DEFAULT_RESUME_STYLE: ResumeStyleSettings = {
+export const DEFAULT_RESUME_STYLE: NormalizedResumeStyleSettings = {
   accent: "#284c3e",
   typography: "modern-sans",
   headingFont: "Inter",
   bodyFont: "Inter",
   textSize: 11,
   textSizeUnit: "pt",
+  paperSize: "A4",
+  orientation: "portrait",
+  columns: "single",
+  pageMargin: 20,
+  sectionSpacing: 18,
+  lineHeight: 1.45,
+  keepSectionsTogether: true,
+  paperStock: "cotton",
+  fontWeight: "medium",
+  sectionOrder: [...RESUME_SECTION_IDS],
+  hiddenSections: [],
+  customCss: "",
 };
 
 const ACCENT_PATTERN = /^#[\da-f]{6}$/i;
@@ -415,7 +505,7 @@ const LEGACY_ACCENT_COLORS: Record<string, string> = {
   "#d97706": "#b5814a",
 };
 
-export function normalizeResumeStyle(value: unknown): ResumeStyleSettings {
+export function normalizeResumeStyle(value: unknown): NormalizedResumeStyleSettings {
   if (!value || typeof value !== "object") return DEFAULT_RESUME_STYLE;
   const style = value as Partial<ResumeStyleSettings>;
   const preset = RESUME_TYPOGRAPHY_PRESETS.find(({ id }) => id === style.typography);
@@ -437,6 +527,29 @@ export function normalizeResumeStyle(value: unknown): ResumeStyleSettings {
         ? Math.round(style.textSize)
         : Math.round(style.textSize * 0.75)
       : DEFAULT_RESUME_STYLE.textSize;
+  const sectionOrder = Array.isArray(style.sectionOrder)
+    ? [
+        ...new Set(
+          style.sectionOrder.filter((id): id is ResumeSectionId =>
+            RESUME_SECTION_IDS.includes(id as ResumeSectionId),
+          ),
+        ),
+        ...RESUME_SECTION_IDS.filter((id) => !style.sectionOrder?.includes(id)),
+      ]
+    : [...DEFAULT_RESUME_STYLE.sectionOrder];
+  const hiddenSections = Array.isArray(style.hiddenSections)
+    ? [
+        ...new Set(
+          style.hiddenSections.filter((id): id is ResumeSectionId =>
+            RESUME_SECTION_IDS.includes(id as ResumeSectionId),
+          ),
+        ),
+      ]
+    : [];
+  const bounded = (value: unknown, fallback: number, min: number, max: number) =>
+    typeof value === "number" && Number.isFinite(value)
+      ? Math.min(max, Math.max(min, value))
+      : fallback;
   return {
     accent: ACCENT_PATTERN.test(accent)
       ? (LEGACY_ACCENT_COLORS[accent] ?? accent)
@@ -448,6 +561,25 @@ export function normalizeResumeStyle(value: unknown): ResumeStyleSettings {
     bodyFont: isResumeFontName(style.bodyFont ?? "") ? style.bodyFont : fallbackFonts.bodyFont,
     textSize: Math.min(14, Math.max(10, textSize)),
     textSizeUnit: "pt",
+    paperSize: style.paperSize === "Letter" ? "Letter" : "A4",
+    orientation: style.orientation === "landscape" ? "landscape" : "portrait",
+    columns: style.columns === "two" ? "two" : "single",
+    pageMargin: bounded(style.pageMargin, DEFAULT_RESUME_STYLE.pageMargin, 10, 32),
+    sectionSpacing: bounded(style.sectionSpacing, DEFAULT_RESUME_STYLE.sectionSpacing, 8, 32),
+    lineHeight: bounded(style.lineHeight, DEFAULT_RESUME_STYLE.lineHeight, 1.2, 1.8),
+    keepSectionsTogether:
+      typeof style.keepSectionsTogether === "boolean"
+        ? style.keepSectionsTogether
+        : DEFAULT_RESUME_STYLE.keepSectionsTogether,
+    paperStock:
+      style.paperStock === "rag" || style.paperStock === "linen" || style.paperStock === "vellum"
+        ? style.paperStock
+        : "cotton",
+    fontWeight:
+      style.fontWeight === "regular" || style.fontWeight === "bold" ? style.fontWeight : "medium",
+    sectionOrder,
+    hiddenSections,
+    customCss: typeof style.customCss === "string" ? style.customCss.slice(0, 20_000) : "",
   };
 }
 
@@ -455,17 +587,64 @@ export function applyResumeStyle(css: string, value: ResumeStyleSettings): strin
   const style = normalizeResumeStyle(value);
   const bodyFont = resumeFontStack(style.bodyFont ?? "Inter");
   const headingFont = resumeFontStack(style.headingFont ?? "Inter");
+  const paperDimensions =
+    style.paperSize === "A4"
+      ? style.orientation === "portrait"
+        ? ["210mm", "297mm"]
+        : ["297mm", "210mm"]
+      : style.orientation === "portrait"
+        ? ["215.9mm", "279.4mm"]
+        : ["279.4mm", "215.9mm"];
+  const paperColors = {
+    cotton: "#fffefb",
+    rag: "#fbf7ef",
+    linen: "#f8f6ef",
+    vellum: "#fdfaf2",
+  } as const;
+  const sectionOrderCss = style.sectionOrder
+    .map((id, index) => `.resume .r-sec[data-s="${id}"] { order: ${index + 1} !important; }`)
+    .join("\n");
+  const hiddenSectionCss = style.hiddenSections
+    .map((id) => `.resume .r-sec[data-s="${id}"] { display: none !important; }`)
+    .join("\n");
+  const columnCss =
+    style.columns === "two"
+      ? ".resume:not(.resume--graphic):not(.resume--executive):not(.resume--uiux) .r-body { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }"
+      : "";
 
   return `${css}
+@page {
+  size: ${style.paperSize} ${style.orientation};
+  margin: 0;
+}
 :root {
   --accent: ${style.accent};
   --body-font: ${bodyFont};
   --heading-font: ${headingFont};
   --resume-text-size: ${style.textSize}pt;
+  --resume-page-margin: ${style.pageMargin}mm;
+  --resume-section-spacing: ${style.sectionSpacing}px;
+  --resume-line-height: ${style.lineHeight};
 }
 .resume {
+  width: ${paperDimensions[0]} !important;
+  min-height: ${paperDimensions[1]} !important;
+  background-color: ${paperColors[style.paperStock]} !important;
   font-family: var(--body-font) !important;
   font-size: var(--resume-text-size) !important;
+  line-height: var(--resume-line-height) !important;
+}
+.resume .r-head,
+.resume .r-body {
+  padding-left: var(--resume-page-margin) !important;
+  padding-right: var(--resume-page-margin) !important;
+}
+.resume .r-sec:not([data-s="contact"]) {
+  margin-top: var(--resume-section-spacing) !important;
+}
+.resume .r-head h1,
+.resume .r-sec h2 {
+  font-weight: ${style.fontWeight === "regular" ? 400 : style.fontWeight === "bold" ? 700 : 500} !important;
 }
 .resume .r-head h1,
 .resume .r-role,
@@ -509,6 +688,13 @@ export function applyResumeStyle(css: string, value: ResumeStyleSettings): strin
 .resume .r-sec h2 {
   border-color: var(--accent) !important;
 }
+${columnCss}
+${sectionOrderCss}
+${hiddenSectionCss}
+.resume .r-sec,
+.resume .r-entry {
+  break-inside: ${style.keepSectionsTogether ? "avoid-page" : "auto"};
+}
 .resume .r-head::after {
   background-color: var(--accent) !important;
 }
@@ -527,5 +713,12 @@ html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executiv
 }
 html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-date {
   font-size: calc(var(--resume-text-size) * 0.9) !important;
+}
+${style.customCss}
+@media print {
+ .resume {
+   background-color: #fff !important;
+   background-image: none !important;
+ }
 }`;
 }
