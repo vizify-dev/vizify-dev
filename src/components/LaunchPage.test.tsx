@@ -1,10 +1,136 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import LaunchPage from "./LaunchPage";
 
 describe("Launch page interactions", () => {
+  it("keeps the workspace form, CSV, preview, and live-demo controls in sync", async () => {
+    render(<LaunchPage />);
+    const user = userEvent.setup();
+
+    expect(screen.getByRole("group", { name: "AI rewrite prompt" })).toBeInTheDocument();
+    const preview = within(document.querySelector(".vizify-preview-column") as HTMLElement);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Candidate name" }), {
+      target: { value: "Priya Sharma" },
+    });
+    expect(preview.getByRole("textbox", { name: "Candidate name" })).toHaveValue("Priya Sharma");
+
+    const liveDemo = screen.getByRole("button", { name: /Pause Live Demo/ });
+    expect(liveDemo).toHaveAttribute("aria-pressed", "true");
+    await user.click(liveDemo);
+    expect(screen.getByRole("button", { name: /Play Live Demo/ })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    await user.click(screen.getByRole("tab", { name: "CSV Source" }));
+    expect(screen.getByRole("tab", { name: "CSV Source" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(preview.getByText("Frontend Engineer")).toBeInTheDocument();
+  });
+
+  it("updates the preview from CSV edits and applies, reverts, and selects theme suggestions", async () => {
+    render(<LaunchPage />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("tab", { name: "CSV Source" }));
+    const company = screen.getByRole("textbox", { name: "Edit CSV company" });
+    await user.clear(company);
+    await user.type(company, "Northstar Labs");
+    await user.click(screen.getByRole("tab", { name: "Master Resume" }));
+    expect(
+      within(document.querySelector(".vizify-preview-column") as HTMLElement).getByText(
+        "Northstar Labs",
+      ),
+    ).toBeInTheDocument();
+
+    const suggestion = screen.getByRole("button", { name: "Apply Rewrite" });
+    await user.click(suggestion);
+    expect(screen.getByRole("button", { name: "Revert Rewrite" })).toBeInTheDocument();
+    const preview = within(document.querySelector(".vizify-preview-column") as HTMLElement);
+    expect(
+      preview.getByText(/Architected a 34-component React \+ TypeScript UI library/),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Revert Rewrite" }));
+    expect(screen.getByRole("button", { name: "Apply Rewrite" })).toBeInTheDocument();
+    expect(
+      preview.getByText(
+        "Built reusable UI components and fixed frontend bugs for the analytics app.",
+      ),
+    ).toBeInTheDocument();
+
+    const forestAccent = screen.getByRole("button", { name: "Forest Emerald theme" });
+    await user.click(forestAccent);
+    expect(forestAccent).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("supports the editable resume bullet and floating workspace shortcuts", async () => {
+    render(<LaunchPage />);
+    const user = userEvent.setup();
+
+    const bullet = screen.getByRole("textbox", { name: "Primary experience bullet" });
+    await user.clear(bullet);
+    await user.type(bullet, "Shipped accessible product experiences.");
+    expect(bullet).toHaveValue("Shipped accessible product experiences.");
+
+    await user.click(screen.getByRole("button", { name: "Switch centerpiece to CSV Data view" }));
+    expect(screen.getByRole("tab", { name: "CSV Source" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByText("4 structured records")).toBeInTheDocument();
+  });
+
+  it("matches the AI Studio rewrite flow and updates the ATS score", async () => {
+    render(<LaunchPage />);
+    const user = userEvent.setup();
+    const preview = within(document.querySelector(".vizify-preview-column") as HTMLElement);
+
+    await user.click(screen.getByRole("tab", { name: "ATS Match" }));
+    expect(preview.getByText("74%")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Toggle AI bullet rewrite" }));
+    expect(screen.getByRole("tab", { name: "Master Resume" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(
+      screen.getByRole("button", { name: "View ATS structural match score" }),
+    ).toHaveTextContent("94%");
+    expect(screen.getByRole("group", { name: "AI rewrite prompt" })).toHaveTextContent(
+      "Tightened Kestrel Analytics bullet with verified metrics",
+    );
+
+    await user.click(screen.getByRole("tab", { name: "ATS Match" }));
+    expect(preview.getByText("94%")).toBeInTheDocument();
+    expect(preview.getByText("Verified (34% latency drop)")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Toggle AI bullet rewrite" }));
+    expect(
+      screen.getByRole("button", { name: "View ATS structural match score" }),
+    ).toHaveTextContent("74%");
+  });
+
+  it("shows working resume-layout and CSV-version previews in the Create and Manage cards", async () => {
+    render(<LaunchPage />);
+    const user = userEvent.setup();
+
+    const editorial = screen.getByRole("button", { name: "Editorial Split" });
+    await user.click(editorial);
+    expect(editorial).toHaveAttribute("aria-pressed", "true");
+
+    const analystFile = screen.getByRole("button", { name: "analyst.csv" });
+    await user.click(analystFile);
+    expect(analystFile).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("career_analyst_2026.csv")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Harbor" })).toBeInTheDocument();
+  });
+
   it("switches career-stage content and its focused resume entry", async () => {
     render(<LaunchPage />);
     const user = userEvent.setup();

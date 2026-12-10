@@ -39,6 +39,155 @@ body {
   font-family: var(--font-sans);
 }
 
+.vizify-workspace {
+  background-color: #fff;
+  transform-origin: 12% 50%;
+  transform-style: preserve-3d;
+  background-image: none;
+}
+
+.vizify-hero-grid {
+  --hero-accent: rgba(63, 99, 255, 0.075);
+  --hero-pointer-x: 50%;
+  --hero-pointer-y: 42%;
+  background-image:
+    radial-gradient(
+      circle 280px at var(--hero-pointer-x) var(--hero-pointer-y),
+      var(--hero-accent),
+      transparent 78%
+    ),
+    linear-gradient(rgba(99, 115, 150, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 115, 150, 0.045) 1px, transparent 1px);
+  background-size:
+    auto,
+    48px 48px,
+    48px 48px;
+}
+
+.vizify-workspace:hover {
+  animation: vizify-flag-wave 2.4s ease-in-out infinite;
+}
+
+@keyframes vizify-flag-wave {
+  0%,
+  100% {
+    transform: perspective(1400px) rotateY(0deg) skewY(0deg);
+  }
+  22% {
+    transform: perspective(1400px) rotateY(-0.75deg) skewY(0.1deg);
+  }
+  50% {
+    transform: perspective(1400px) rotateY(0.55deg) skewY(-0.08deg);
+  }
+  78% {
+    transform: perspective(1400px) rotateY(-0.3deg) skewY(0.04deg);
+  }
+}
+
+.vizify-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.vizify-preview-column {
+  background-color: #fff;
+  background-image: none;
+}
+
+.vizify-orbit-up {
+  translate: 0 var(--vizify-orbit-up, 0px);
+}
+
+.vizify-orbit-down {
+  translate: 0 var(--vizify-orbit-down, 0px);
+}
+
+.vizify-orbit-enter {
+  animation: vizify-orbit-enter 600ms ease-out both;
+}
+
+@keyframes vizify-orbit-enter {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.vizify-tab-panel {
+  animation: vizify-tab-enter 200ms ease-out both;
+}
+
+@keyframes vizify-tab-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.vizify-preview-stage {
+  padding: 8px 0;
+  perspective: 1200px;
+}
+
+.vizify-resume-sheet {
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transform-origin: center;
+  transition:
+    transform 450ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 450ms ease;
+  will-change: transform;
+}
+
+.vizify-hero-art {
+  animation: vizify-ambient 16s ease-in-out infinite alternate;
+  transition: transform 650ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes vizify-ambient {
+  from {
+    opacity: 0.09;
+  }
+  to {
+    opacity: 0.17;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vizify-workspace:hover {
+    animation: none;
+  }
+
+  .vizify-hero-art {
+    animation: none;
+  }
+
+  .vizify-resume-sheet {
+    transition: none;
+    transform: none;
+  }
+
+  .vizify-orbit-up,
+  .vizify-orbit-down {
+    translate: none;
+  }
+
+  .vizify-orbit-enter {
+    animation: none;
+  }
+
+  .vizify-tab-panel {
+    animation: none;
+  }
+}
+
 .simple-resume-layout {
   grid-template-rows: auto minmax(0, 1fr);
 }
