@@ -21,7 +21,7 @@ export default function SimpleResumeForm({
   data,
   onChange,
   onProfessionChange,
-  onClearSample,
+  onManageSections,
   style,
   onStyleChange,
   themeId,
@@ -37,7 +37,7 @@ export default function SimpleResumeForm({
   data: ResumeData;
   onChange: (data: ResumeData) => void;
   onProfessionChange: (profession: ProfessionPresetId) => boolean;
-  onClearSample: () => boolean;
+  onManageSections: () => void;
   style: NormalizedResumeStyleSettings;
   onStyleChange: (style: NormalizedResumeStyleSettings) => void;
   themeId?: string;
@@ -213,7 +213,7 @@ export default function SimpleResumeForm({
         role="tabpanel"
         aria-label={showTabs ? undefined : showSectionGuide ? "Sections" : "Your content"}
         aria-labelledby={showTabs ? "simple-content-tab" : undefined}
-        className={`min-h-0 flex-1 overflow-y-auto ${activeTab === "content" ? "block" : "hidden"}`}
+        className={`min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5 ${activeTab === "content" ? "block" : "hidden"}`}
       >
         {showSectionGuide && (
           <nav
@@ -239,15 +239,16 @@ export default function SimpleResumeForm({
             ))}
           </nav>
         )}
-        <section className="m-3 rounded-xl border border-[#dce4d4] bg-[#e9efe5] p-4 sm:m-4 sm:p-5">
+        <section className="rounded-xl border border-[#DCE5D5] bg-[#E9EFE4] p-4 sm:p-5">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-[11px] font-medium text-[#68716b]">Tailored to your profession</p>
+              <p className="text-[12px] leading-[18px] text-[#4C6155]">
+                Tailored to your profession
+              </p>
               <label className="mt-1 block">
-                <span className="sr-only">Choose your profession</span>
                 <select
-                  aria-label="Choose your profession"
-                  className="h-8 max-w-full appearance-none bg-transparent pr-6 text-[16px] font-semibold text-[#183a2d] outline-none"
+                  aria-label="Switch profession template"
+                  className="h-8 max-w-full cursor-pointer bg-transparent pr-2 text-[16px] font-semibold text-[#152C21] focus:outline-none"
                   value={activeProfession}
                   onChange={(event) => {
                     const preset = PROFESSION_PRESETS.find(
@@ -256,7 +257,11 @@ export default function SimpleResumeForm({
                     if (preset && onProfessionChange(preset.id)) setSelectedProfession(preset.id);
                   }}
                 >
-                  <option value="">Choose a profession</option>
+                  {!activeProfession && (
+                    <option value="" disabled hidden>
+                      Choose a profession
+                    </option>
+                  )}
                   {PROFESSION_PRESETS.map((preset) => (
                     <option key={preset.id} value={preset.id}>
                       {preset.label}
@@ -265,33 +270,37 @@ export default function SimpleResumeForm({
                 </select>
               </label>
             </div>
-            <span aria-hidden="true" className="mt-1 text-[15px] font-semibold text-[#284c3e]">
-              &lt;/&gt;
-            </span>
+            <svg
+              aria-hidden="true"
+              className="mt-1 size-4 shrink-0 text-[#2C4B3B]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16" />
+            </svg>
           </div>
-          <p className="mt-2 flex items-start gap-2 text-[12px] leading-5 text-[#40564a]">
-            <span aria-hidden="true" className="text-[#284c3e]">
-              ✦
-            </span>
+          <p className="mt-2 flex items-start gap-2 text-[12px] leading-[18px] text-[#4C6155]">
+            <svg
+              aria-hidden="true"
+              className="mt-0.5 size-3.5 shrink-0 text-[#234B39]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 1.2C12.85 7.05 16.95 11.15 22.8 12C16.95 12.85 12.85 16.95 12 22.8C11.15 16.95 7.05 12.85 1.2 12C7.05 11.15 11.15 7.05 12 1.2Z" />
+            </svg>
             <span>
               {activePreset?.coachingTip ??
                 "Choose a profession for tailored guidance while keeping your resume content in your control."}
             </span>
           </p>
-          {activePreset && (
-            <p className="mt-1 pl-5 text-[10px] leading-4 text-[#68716b]">
-              {activePreset.recommendedOrderNote}
-            </p>
-          )}
-          <button
-            type="button"
-            className="mt-3 text-[11px] font-medium text-[#68716b] hover:text-[#183a2d]"
-            onClick={() => {
-              if (onClearSample()) setSelectedProfession("");
-            }}
-          >
-            Clear sample
-          </button>
         </section>
         <div data-resume-section="about">
           <AboutSection data={data} onChange={onChange} />
@@ -323,6 +332,30 @@ export default function SimpleResumeForm({
             onChange={(certifications) => onChange({ ...data, certifications })}
           />
         </div>
+        <div className="flex items-center justify-between gap-3 px-1 pb-1">
+          <p className="text-[12px] text-[#66716B]">
+            Your changes appear in the preview instantly.
+          </p>
+          <button
+            type="button"
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#152C21] transition-opacity hover:opacity-75"
+            onClick={onManageSections}
+          >
+            <svg
+              aria-hidden="true"
+              className="size-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+            </svg>
+            Manage sections
+          </button>
+        </div>
       </div>
       <div
         id="simple-design-panel"
@@ -338,6 +371,8 @@ export default function SimpleResumeForm({
             themeId={themeId}
             onThemeChange={onThemeChange}
             onResetStyle={onResetStyle}
+            customCss={customCss}
+            themes={themes}
           />
         ) : (
           <StyleSection

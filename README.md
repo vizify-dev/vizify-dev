@@ -31,18 +31,18 @@ Inspired by [CSSV (Comma-Separated Styled Values)](https://github.com/rhpaiva/cs
 
 ## Views
 
-| View                                                                                      | Status      |
-| ----------------------------------------------------------------------------------------- | ----------- |
-| **Resume** (Classic, Editorial, Graphic, Boardroom, Ledger, Midnight, Pop, Margin, Plain) | Live        |
-| **Table**                                                                                 | Coming soon |
-| **Jira Board**                                                                            | Coming soon |
-| **ID Cards**                                                                              | Coming soon |
-| **Certificates**                                                                          | Coming soon |
+| View                                          | Status      |
+| --------------------------------------------- | ----------- |
+| **Resume** (Ledger, Margin, Boardroom, Plain) | Live        |
+| **Table**                                     | Coming soon |
+| **Jira Board**                                | Coming soon |
+| **ID Cards**                                  | Coming soon |
+| **Certificates**                              | Coming soon |
 
 ## Features
 
 - **Live preview** with a Monaco CSV editor and CSS editor, both collapsible and resizable
-- **9 resume themes**, or edit the CSS directly
+- **4 resume themes**, or edit the CSS directly
 - **Guided resume studio** for content, design, page layout, section ordering, and custom CSS/CSV
 - **Local ATS checks** and optional AI-assisted tailoring with review before applying changes
 - **Photo upload** for the resume
@@ -69,6 +69,8 @@ NEXT_PUBLIC_FEATURE_BOARD=true
 NEXT_PUBLIC_FEATURE_IDCARD=true
 NEXT_PUBLIC_FEATURE_CARDS=true
 NEXT_PUBLIC_FEATURE_CERTIFICATES=true
+NEXT_PUBLIC_FEATURE_AI_TAILOR=true
+NEXT_PUBLIC_FEATURE_ATS_OBSERVER=true
 ```
 
 Supabase keys are only needed for sign-in and cloud sync.

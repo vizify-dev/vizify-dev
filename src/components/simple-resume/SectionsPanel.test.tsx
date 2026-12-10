@@ -47,6 +47,56 @@ describe("Sections panel", () => {
     });
   });
 
+  it("supports dragging sections and toggling the Profile section", () => {
+    const onStyleChange = vi.fn();
+
+    render(
+      <SectionsPanel
+        data={data}
+        style={DEFAULT_RESUME_STYLE}
+        onStyleChange={onStyleChange}
+        onDataChange={vi.fn()}
+      />,
+    );
+
+    const transfer = {
+      effectAllowed: "none",
+      dropEffect: "none",
+      setData: vi.fn(),
+      getData: vi.fn().mockReturnValue("experience"),
+    };
+    const experienceHandle = screen.getByRole("img", { name: "Drag Experience to reorder" });
+    const certificationsRow = screen.getByRole("img", {
+      name: "Drag Certifications to reorder",
+    }).parentElement;
+    if (!certificationsRow) throw new Error("Certifications row was not rendered");
+
+    fireEvent.dragStart(experienceHandle, { dataTransfer: transfer });
+    fireEvent.dragOver(certificationsRow, { dataTransfer: transfer });
+    fireEvent.drop(certificationsRow, { dataTransfer: transfer });
+
+    expect(onStyleChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      sectionOrder: [
+        "about",
+        "skills",
+        "projects",
+        "education",
+        "experience",
+        "awards",
+        "languages",
+        "references",
+        "other",
+      ],
+    });
+
+    fireEvent.click(screen.getByRole("switch", { name: "Toggle Profile visibility" }));
+    expect(onStyleChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      hiddenSections: ["about"],
+    });
+  });
+
   it("adds a custom section row to the resume", () => {
     const onDataChange = vi.fn<(updated: typeof data) => void>();
 
@@ -59,7 +109,7 @@ describe("Sections panel", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "+ Add a section" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a section" }));
     fireEvent.change(
       screen.getByRole("textbox", {
         name: "Section title (e.g. Publications, Open Source, Speaking)",

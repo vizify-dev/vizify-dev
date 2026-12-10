@@ -13,9 +13,12 @@ function getSummary(projects: ResumeProject[]) {
         : description;
     })
     .filter(Boolean);
-  return summaries.length
-    ? `${summaries[0]}${summaries.length > 1 ? ` · +${summaries.length - 1} more` : ""}`
-    : "";
+  if (!projects.length) return "";
+  return `${projects.length} ${projects.length === 1 ? "project" : "projects"}${
+    summaries.length
+      ? ` · ${summaries[0]}${summaries.length > 1 ? ` · +${summaries.length - 1} more` : ""}`
+      : ""
+  }`;
 }
 
 export default function ProjectsSection({

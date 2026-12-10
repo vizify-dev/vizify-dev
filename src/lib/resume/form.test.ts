@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyResumeStyle,
+  DEFAULT_RESUME_STYLE,
   normalizeResumeStyle,
   parseResume,
   replaceResumeText,
@@ -199,17 +200,36 @@ Contact,,,,"Portland, OR"`);
     expect(data.profile.name).toBe("Jordan Lee");
   });
 
-  it("normalizes legacy style sizes and applies the selected type scale", () => {
+  it("normalizes legacy style sizes without rewriting custom accent colors", () => {
     const style = normalizeResumeStyle({
       accent: "#2563eb",
       typography: "classic",
       textSize: 16,
     });
 
-    expect(style).toMatchObject({ accent: "#6d87a8", typography: "classic", textSize: 12 });
+    expect(style).toMatchObject({ accent: "#2563eb", typography: "classic", textSize: 12 });
     expect(applyResumeStyle(".resume { color: black; }", style)).toContain(
       "--resume-text-size: 12pt",
     );
+  });
+
+  it("migrates saved Design Studio accents to the reference palette", () => {
+    expect(normalizeResumeStyle({ accent: "#2c6a57" }).accent).toBe("#2f6652");
+    expect(normalizeResumeStyle({ accent: "#284c3e" }).accent).toBe("#1d2733");
+  });
+
+  it("upgrades the default modern-sans pairing to Plus Jakarta Sans", () => {
+    expect(
+      normalizeResumeStyle({
+        typography: "modern-sans",
+        headingFont: "Inter",
+        bodyFont: "Inter",
+      }),
+    ).toMatchObject({
+      typography: "modern-sans",
+      headingFont: "Plus Jakarta Sans",
+      bodyFont: "Plus Jakarta Sans",
+    });
   });
 
   it("applies validated page layout, section ordering, visibility, and custom CSS", () => {
@@ -236,10 +256,23 @@ Contact,,,,"Portland, OR"`);
     expect(style.sectionOrder).toContain("skills");
     expect(style.sectionOrder).not.toContain("invalid");
     expect(css).toContain("@page {\n  size: Letter landscape;");
+    expect(css).toContain("max-width: 279.4mm !important;");
+    expect(css).toContain(
+      ".resume .r-body { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr));",
+    );
     expect(css).toContain('.resume .r-sec[data-s="skills"] { order: 1 !important; }');
     expect(css).toContain('.resume .r-sec[data-s="experience"] { display: none !important; }');
+    expect(css).toContain("line-height: var(--resume-line-height) !important;");
     expect(css).toContain(".resume h2 { color: red; }");
     expect(css).toContain("background-color: #fff !important;");
+  });
+
+  it("uses a flex container for single-column section ordering", () => {
+    const css = applyResumeStyle(".resume {}", DEFAULT_RESUME_STYLE);
+
+    expect(css).toContain(
+      ".resume .r-body { display: flex !important; flex-direction: column !important; }",
+    );
   });
 
   it("overrides high-specificity theme font sizes with the selected text size", () => {
@@ -281,6 +314,19 @@ Contact,,,,"Portland, OR"`);
     expect(academicCss).toContain('--body-font: "Source Sans 3", sans-serif;');
     expect(legacyCss).toContain('--heading-font: "Georgia", "Times New Roman", serif;');
     expect(legacyCss).toContain('--body-font: "Helvetica Neue", Arial, sans-serif;');
+  });
+
+  it("uses the Draft Vellum swatch color and graph-paper texture in the resume preview", () => {
+    const css = applyResumeStyle(".resume {}", {
+      ...DEFAULT_RESUME_STYLE,
+      paperStock: "vellum",
+    });
+
+    expect(css).toContain("background-color: #f4f7fb !important;");
+    expect(css).toContain(
+      "background-image: linear-gradient(#dce5ef 1px, transparent 1px), linear-gradient(90deg, #dce5ef 1px, transparent 1px) !important;",
+    );
+    expect(css).toContain("background-size: 20px 20px !important;");
   });
 
   it("provides complete editable starters for each profession", () => {

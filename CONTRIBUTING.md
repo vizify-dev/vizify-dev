@@ -37,8 +37,8 @@ and see a missing-module error, run `node scripts/build-table-tools-runtime.mjs`
 ### Feature flags
 
 Only the Resume view is on by default. Other views (table, idcard, board, cards,
-certificates) and auth controls are gated by `NEXT_PUBLIC_FEATURE_*` variables, listed in
-`.env.example`.
+certificates), AI Tailor, and ATS Observer are gated by `NEXT_PUBLIC_FEATURE_*` variables,
+listed in `.env.example`.
 
 ## Making a change
 

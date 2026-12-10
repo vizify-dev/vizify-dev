@@ -16,8 +16,8 @@ export const RESUME_TYPOGRAPHY_PRESETS = [
     id: "modern-sans",
     name: "Modern Sans",
     category: "Best overall",
-    headingFont: "Inter",
-    bodyFont: "Inter",
+    headingFont: "Plus Jakarta Sans",
+    bodyFont: "Plus Jakarta Sans",
     description: "Clean, modern and professional",
   },
   {

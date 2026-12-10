@@ -14,6 +14,9 @@ export const VIEW_FLAGS: Record<ViewId, boolean> = {
   certificates: process.env.NEXT_PUBLIC_FEATURE_CERTIFICATES === "true",
 };
 
+export const AI_TAILOR_ENABLED = process.env.NEXT_PUBLIC_FEATURE_AI_TAILOR === "true";
+export const ATS_OBSERVER_ENABLED = process.env.NEXT_PUBLIC_FEATURE_ATS_OBSERVER === "true";
+
 export function isViewEnabled(view: ViewId): boolean {
   return VIEW_FLAGS[view];
 }

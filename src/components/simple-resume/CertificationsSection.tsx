@@ -6,9 +6,14 @@ function getSummary(certifications: ResumeCertification[]) {
   const summaries = certifications
     .map((item) => item.title || item.issuer || item.date)
     .filter(Boolean);
-  return summaries.length
-    ? `${summaries[0]}${summaries.length > 1 ? ` · +${summaries.length - 1} more` : ""}`
-    : "";
+  if (!certifications.length) return "";
+  return `${certifications.length} ${
+    certifications.length === 1 ? "certification" : "certifications"
+  }${
+    summaries.length
+      ? ` · ${summaries[0]}${summaries.length > 1 ? ` · +${summaries.length - 1} more` : ""}`
+      : ""
+  }`;
 }
 
 export default function CertificationsSection({

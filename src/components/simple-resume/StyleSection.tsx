@@ -8,28 +8,14 @@ import {
 import { fieldClass, labelClass } from "./fieldStyles";
 
 const accentColors = [
-  { color: "#284c3e", name: "Forest" },
-  { color: "#6d87a8", name: "Blue" },
-  { color: "#a77990", name: "Mauve" },
-  { color: "#b5814a", name: "Ochre" },
-  { color: "#243b64", name: "Navy Blue" },
-  { color: "#4169a1", name: "Royal Blue" },
-  { color: "#237c78", name: "Teal" },
-  { color: "#829b83", name: "Sage Green" },
-  { color: "#285943", name: "Forest Green" },
-  { color: "#803b50", name: "Burgundy" },
-  { color: "#bd8292", name: "Dusty Rose" },
-  { color: "#c16d50", name: "Terracotta" },
-  { color: "#98704f", name: "Warm Brown" },
-  { color: "#70517f", name: "Plum" },
-  { color: "#42464d", name: "Charcoal" },
-  { color: "#252b3b", name: "Midnight" },
-  { color: "#647c96", name: "Slate Blue" },
-  { color: "#b8734f", name: "Copper" },
-  { color: "#777b43", name: "Olive" },
+  { color: "#1f4e3d", name: "Forest Ink" },
+  { color: "#1d2733", name: "Obsidian Slate" },
+  { color: "#2f6652", name: "Pine Moss" },
+  { color: "#2b5b9e", name: "Archival Cobalt" },
+  { color: "#945134", name: "Sienna Clay" },
+  { color: "#884b6e", name: "Plum Mulberry" },
 ];
 const themeDescriptions: Record<string, string> = {
-  "resume-pop": "A bold, graphic layout with vivid visual accents.",
   "resume-ledger": "A structured layout with clear, easy-to-scan sections.",
   "resume-margin": "A spacious layout with generous margins and clear hierarchy.",
   "resume-boardroom": "A polished executive layout for leadership experience.",
@@ -72,12 +58,12 @@ export default function StyleSection({
         <div className="space-y-5">
           <section>
             <h2 className="text-sm font-semibold text-ink">Page setup</h2>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className={labelClass}>
-                Page size
+                Paper size
                 <select
-                  aria-label="Page size"
-                  className={`${fieldClass} mt-2`}
+                  aria-label="Paper size"
+                  className={`${fieldClass} mt-2 h-11 rounded-xl`}
                   value={style.paperSize}
                   onChange={(event) =>
                     onStyleChange({
@@ -94,7 +80,7 @@ export default function StyleSection({
                 Orientation
                 <select
                   aria-label="Orientation"
-                  className={`${fieldClass} mt-2`}
+                  className={`${fieldClass} mt-2 h-11 rounded-xl`}
                   value={style.orientation}
                   onChange={(event) =>
                     onStyleChange({
@@ -111,7 +97,7 @@ export default function StyleSection({
           </section>
           <section className="border-t border-line pt-4">
             <h2 className="text-sm font-semibold text-ink">Column structure</h2>
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {[
                 { id: "single", label: "Single column", detail: "Simple and ATS-friendly" },
                 { id: "two", label: "Two columns", detail: "Room for a skills sidebar" },
@@ -124,14 +110,46 @@ export default function StyleSection({
                   onClick={() =>
                     onStyleChange({ ...style, columns: id === "two" ? "two" : "single" })
                   }
-                  className={`rounded-lg border p-3 text-left ${
+                  className={`rounded-xl border p-4 text-left transition-colors ${
                     style.columns === id
                       ? "border-[#284c3e] bg-[#eef2eb]"
-                      : "border-line hover:border-[#284c3e]"
+                      : "border-line bg-white hover:border-[#284c3e]"
                   }`}
                 >
-                  <span className="block text-xs font-semibold text-ink">{label}</span>
-                  <span className="mt-1 block text-[11px] leading-4 text-ink3">{detail}</span>
+                  <span
+                    aria-hidden="true"
+                    className="mb-4 grid h-[76px] grid-cols-2 gap-2 rounded-lg bg-[#f0f1eb] p-3"
+                  >
+                    {id === "single" ? (
+                      <span className="col-span-2 flex flex-col justify-center gap-2 rounded bg-[#e5e9e1] px-3">
+                        <span className="h-1.5 w-full rounded-full bg-[#aeb9ad]" />
+                        <span className="h-1.5 w-4/5 rounded-full bg-[#aeb9ad]" />
+                        <span className="h-1.5 w-full rounded-full bg-[#aeb9ad]" />
+                      </span>
+                    ) : (
+                      <>
+                        <span className="flex flex-col justify-center gap-2 rounded bg-[#e5e9e1] p-2">
+                          <span className="h-1.5 w-full rounded-full bg-[#aeb9ad]" />
+                          <span className="h-1.5 w-4/5 rounded-full bg-[#aeb9ad]" />
+                          <span className="h-1.5 w-full rounded-full bg-[#aeb9ad]" />
+                        </span>
+                        <span className="flex flex-col justify-center gap-2 rounded bg-[#e5e9e1] p-2">
+                          <span className="h-1.5 w-full rounded-full bg-[#aeb9ad]" />
+                          <span className="h-1.5 w-3/4 rounded-full bg-[#aeb9ad]" />
+                          <span className="h-1.5 w-full rounded-full bg-[#aeb9ad]" />
+                        </span>
+                      </>
+                    )}
+                  </span>
+                  <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    {label}
+                    {style.columns === id && (
+                      <span aria-label="Selected" className="text-[#284c3e]">
+                        ✓
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-1 block text-xs leading-4 text-ink3">{detail}</span>
                 </button>
               ))}
             </div>
@@ -155,7 +173,7 @@ export default function StyleSection({
                 </span>
                 <input
                   aria-label={title}
-                  className="mt-3 w-full accent-[#284c3e]"
+                  className="resume-layout-range mt-3 w-full"
                   type="range"
                   min={min}
                   max={max}
@@ -168,22 +186,36 @@ export default function StyleSection({
               </label>
             ))}
           </section>
-          <label className="flex items-start gap-3 border-t border-line pt-4 text-sm text-ink">
-            <input
-              type="checkbox"
-              checked={style.keepSectionsTogether}
-              onChange={(event) =>
-                onStyleChange({ ...style, keepSectionsTogether: event.target.checked })
-              }
-              className="mt-0.5 size-4 accent-[#284c3e]"
-            />
-            <span>
-              <span className="block font-semibold">Keep sections together</span>
-              <span className="mt-1 block text-xs text-ink3">
+          <section className="flex items-center justify-between gap-4 border-t border-line pt-4">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">Keep sections together</h2>
+              <p className="mt-1 text-xs text-ink3">
                 Avoid headings stranded at the bottom of a printed page.
-              </span>
-            </span>
-          </label>
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label="Keep sections together"
+              aria-checked={style.keepSectionsTogether}
+              onClick={() =>
+                onStyleChange({
+                  ...style,
+                  keepSectionsTogether: !style.keepSectionsTogether,
+                })
+              }
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+                style.keepSectionsTogether ? "bg-[#284c3e]" : "bg-[#d6d8d1]"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute top-1 size-4 rounded-full bg-white transition-transform ${
+                  style.keepSectionsTogether ? "left-6" : "left-1"
+                }`}
+              />
+            </button>
+          </section>
         </div>
       ) : (
         <>

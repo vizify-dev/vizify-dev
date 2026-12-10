@@ -47,31 +47,21 @@ describe("Simple resume style section", () => {
       />,
     );
 
-    expect(screen.getByText("Forest")).toBeInTheDocument();
+    expect(screen.getByText("Obsidian Slate")).toBeInTheDocument();
     for (const name of [
-      "Navy Blue",
-      "Royal Blue",
-      "Teal",
-      "Sage Green",
-      "Forest Green",
-      "Burgundy",
-      "Dusty Rose",
-      "Terracotta",
-      "Warm Brown",
-      "Plum",
-      "Charcoal",
-      "Midnight",
-      "Slate Blue",
-      "Copper",
-      "Olive",
+      "Forest Ink",
+      "Pine Moss",
+      "Archival Cobalt",
+      "Sienna Clay",
+      "Plum Mulberry",
     ]) {
       expect(screen.getByRole("button", { name: `Set accent color ${name}` })).toBeInTheDocument();
     }
 
-    await userEvent.click(screen.getByRole("button", { name: "Set accent color Teal" }));
+    await userEvent.click(screen.getByRole("button", { name: "Set accent color Archival Cobalt" }));
     expect(onStyleChange).toHaveBeenCalledWith({
       ...DEFAULT_RESUME_STYLE,
-      accent: "#237c78",
+      accent: "#2b5b9e",
     });
 
     const colorPicker = screen.getByLabelText("Choose custom accent color");
@@ -98,7 +88,7 @@ describe("Simple resume style section", () => {
     );
 
     expect(
-      screen.getByRole("option", { name: /Modern Sans — Inter \+ Inter/ }),
+      screen.getByRole("option", { name: /Modern Sans — Plus Jakarta Sans \+ Plus Jakarta Sans/ }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("option", { name: /Editorial — Fraunces \+ Source Sans 3/ }),
@@ -153,7 +143,7 @@ describe("Simple resume style section", () => {
       />,
     );
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Page size" }), {
+    fireEvent.change(screen.getByRole("combobox", { name: "Paper size" }), {
       target: { value: "Letter" },
     });
     expect(onStyleChange).toHaveBeenLastCalledWith({
@@ -167,5 +157,78 @@ describe("Simple resume style section", () => {
       columns: "two",
     });
     expect(screen.queryByText("Choose your style")).not.toBeInTheDocument();
+  });
+
+  it("updates margins, spacing, line height, and page-break behavior", () => {
+    const onStyleChange = vi.fn();
+
+    render(
+      <StyleSection
+        style={DEFAULT_RESUME_STYLE}
+        onStyleChange={onStyleChange}
+        themeId="resume-plain"
+        onThemeChange={vi.fn()}
+        onResetStyle={vi.fn()}
+        customCss={false}
+        themes={[]}
+        mode="layout"
+      />,
+    );
+
+    fireEvent.change(screen.getByRole("slider", { name: "Page margins" }), {
+      target: { value: "24" },
+    });
+    expect(onStyleChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      pageMargin: 24,
+    });
+
+    fireEvent.change(screen.getByRole("slider", { name: "Section spacing" }), {
+      target: { value: "24" },
+    });
+    expect(onStyleChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      sectionSpacing: 24,
+    });
+
+    fireEvent.change(screen.getByRole("slider", { name: "Line height" }), {
+      target: { value: "1.6" },
+    });
+    expect(onStyleChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      lineHeight: 1.6,
+    });
+
+    fireEvent.click(screen.getByRole("switch", { name: "Keep sections together" }));
+    expect(onStyleChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      keepSectionsTogether: false,
+    });
+  });
+
+  it("shows page layout selection and a visual keep-together switch", () => {
+    render(
+      <StyleSection
+        style={DEFAULT_RESUME_STYLE}
+        onStyleChange={vi.fn()}
+        themeId="resume-plain"
+        onThemeChange={vi.fn()}
+        onResetStyle={vi.fn()}
+        customCss={false}
+        themes={[]}
+        mode="layout"
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Single column Simple and ATS-friendly" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("button", { name: "Two columns Room for a skills sidebar" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("switch", { name: "Keep sections together" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
   });
 });

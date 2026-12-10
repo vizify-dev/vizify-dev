@@ -23,7 +23,12 @@ import PhotoButton from "@/components/PhotoButton";
 import ResizeHandle from "@/components/ResizeHandle";
 import Select from "@/components/Select";
 import ViewSwitch, { type View } from "@/components/ViewSwitch";
-import { DEFAULT_VIEW, isViewEnabled } from "@/lib/features";
+import {
+  AI_TAILOR_ENABLED,
+  ATS_OBSERVER_ENABLED,
+  DEFAULT_VIEW,
+  isViewEnabled,
+} from "@/lib/features";
 import AuthButton from "@/components/AuthButton";
 import SaveStatus, { type SaveState } from "@/components/SaveStatus";
 import Dashboard from "@/components/Dashboard";
@@ -60,7 +65,6 @@ import {
   type ThemeOption,
 } from "@/lib/resume/resume";
 import { DEFAULT_ID_CARD_CSV, ID_CARD_THEMES, buildIdCardDocument } from "@/lib/cards";
-import { SAMPLE_PHOTO_SRC } from "@/lib/resume/resume-samples";
 import {
   clearLocal,
   persist,
@@ -191,6 +195,10 @@ const resumeBuilderSections: Array<{
   },
 ];
 
+const visibleResumeBuilderSections = resumeBuilderSections.filter(
+  ({ id }) => (id !== "ai" || AI_TAILOR_ENABLED) && (id !== "ats" || ATS_OBSERVER_ENABLED),
+);
+
 const resumeBuilderCopy: Record<ResumeBuilderSection, { title: string; description: string }> = {
   content: {
     title: "Your story, beautifully told.",
@@ -265,12 +273,26 @@ export default function Playground({
     restoreResumeStyle("draft"),
   );
   const [simpleMobilePreview, setSimpleMobilePreview] = useState(false);
-  const [simplePreviewHeight, setSimplePreviewHeight] = useState(1123);
-  const [simplePreviewGrid, setSimplePreviewGrid] = useState(false);
-  const [simplePreviewTilt, setSimplePreviewTilt] = useState(false);
+  const [simplePreviewHeight, setSimplePreviewHeight] = useState(() =>
+    resumeStyle.paperSize === "A4"
+      ? resumeStyle.orientation === "landscape"
+        ? 794
+        : 1123
+      : resumeStyle.orientation === "landscape"
+        ? 816
+        : 1056,
+  );
+  const [simplePreviewBounds, setSimplePreviewBounds] = useState({
+    width: 0,
+    height: 0,
+    panelHeight: 0,
+  });
+  const [simplePreviewZoom, setSimplePreviewZoom] = useState(100);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
+  const simplePreviewCanvasRef = useRef<HTMLDivElement>(null);
+  const simplePreviewSectionRef = useRef<HTMLElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedProjectId = projectId ?? searchParams.get("p");
@@ -354,13 +376,8 @@ export default function Playground({
   useLayoutEffect(() => {
     themeIdRef.current = themeId ?? null;
   }, [themeId]);
-  const resumeLayout =
-    theme?.id === "resume-pop"
-      ? "uiux"
-      : theme?.id === "resume-boardroom"
-        ? "executive"
-        : undefined;
-  const resumeFallbackPhoto = themeId === "resume-pop" ? SAMPLE_PHOTO_SRC : "";
+  const resumeLayout = theme?.id === "resume-boardroom" ? "executive" : undefined;
+  const resumeFallbackPhoto = "";
 
   // Restore saved work after mount (avoids SSR hydration mismatch).
   useEffect(() => {
@@ -925,7 +942,10 @@ export default function Playground({
     setPhoto("");
     const reset: Work = {
       table: { csv: DEFAULT_CSV, css: themes[0]?.css ?? "" },
-      resume: { csv: DEFAULT_RESUME_CSV, css: resumeThemes[0]?.css ?? "" },
+      resume: {
+        csv: DEFAULT_RESUME_CSV,
+        css: resumeThemes.find((theme) => theme.id === DEFAULT_RESUME_THEME_ID)?.css ?? "",
+      },
       idcard: { csv: DEFAULT_ID_CARD_CSV, css: ID_CARD_THEMES[0]?.css ?? "" },
       board: { csv: BOARD_CSV, css: boardThemeOptions[0]?.css ?? "" },
       cards: { csv: CARDS_CSV, css: cardsThemeOptions[0]?.css ?? "" },
@@ -1004,15 +1024,6 @@ export default function Playground({
             ? "editorial-pair"
             : "minimal",
     });
-    return true;
-  }
-
-  function clearResumeSample() {
-    if (!isStarterCsv(csv) && !window.confirm("This clears all resume content. Continue?")) {
-      return false;
-    }
-    setCandidateIndex(0);
-    setCsv(EMPTY_RESUME_CSV);
     return true;
   }
 
@@ -1195,15 +1206,58 @@ export default function Playground({
                 );
 
   const simpleResumeMode = view === "resume" && resumeMode === "simple";
+  const simplePreviewPageWidth =
+    resumeStyle.paperSize === "A4"
+      ? resumeStyle.orientation === "landscape"
+        ? 1123
+        : 794
+      : resumeStyle.orientation === "landscape"
+        ? 1056
+        : 816;
+  const simplePreviewPageHeight =
+    resumeStyle.paperSize === "A4"
+      ? resumeStyle.orientation === "landscape"
+        ? 794
+        : 1123
+      : resumeStyle.orientation === "landscape"
+        ? 816
+        : 1056;
+  const simplePreviewWidthScale =
+    simplePreviewBounds.width > 0
+      ? Math.min(1, simplePreviewBounds.width / simplePreviewPageWidth)
+      : 1;
+  const simplePreviewScale = (simplePreviewWidthScale * simplePreviewZoom) / 100;
+  const simplePreviewFitPageZoom =
+    simplePreviewBounds.width > 0 && simplePreviewBounds.height > 0
+      ? Math.max(
+          10,
+          Math.min(
+            100,
+            Math.floor(
+              (Math.min(
+                simplePreviewWidthScale,
+                simplePreviewBounds.height / simplePreviewPageHeight,
+              ) /
+                simplePreviewWidthScale) *
+                100,
+            ),
+          ),
+        )
+      : 100;
+  const simplePreviewPageCount = Math.max(
+    1,
+    Math.ceil((simplePreviewHeight - 32) / simplePreviewPageHeight),
+  );
   const activeBuilderSection = resumeMode === "advanced" ? "advanced" : builderSection;
   const activeBuilderContent = resumeBuilderCopy[activeBuilderSection];
-  const simplePreviewDocument = useMemo(
-    () => buildResumePreviewDocument(resumePreviewCss, resumeLayout),
-    [resumePreviewCss, resumeLayout],
-  );
+  const simplePreviewDocument = useMemo(() => buildResumePreviewDocument(""), []);
   const simplePreviewHtml = useMemo(
     () => resumeToHtml(resumeCsv, photo, resumeLayout, resumeFallbackPhoto),
     [resumeCsv, photo, resumeLayout, resumeFallbackPhoto],
+  );
+  const simplePreviewUpdate = useMemo(
+    () => ({ html: simplePreviewHtml, css: resumePreviewCss, layout: resumeLayout }),
+    [simplePreviewHtml, resumeLayout, resumePreviewCss],
   );
 
   useEffect(() => {
@@ -1233,13 +1287,47 @@ export default function Playground({
   }, [simpleResumeMode]);
 
   useLayoutEffect(() => {
+    if (!simpleResumeMode || !loaded) return;
+    const canvas = simplePreviewCanvasRef.current;
+    const section = simplePreviewSectionRef.current;
+    if (!canvas || !section) return;
+
+    function updateBounds() {
+      const currentCanvas = simplePreviewCanvasRef.current;
+      const currentSection = simplePreviewSectionRef.current;
+      if (!currentCanvas || !currentSection) return;
+      const panelTop = Math.max(currentSection.getBoundingClientRect().top, 0);
+      const panelHeight = Math.max(240, Math.floor(window.innerHeight - panelTop - 16));
+      const width = Math.max(0, currentCanvas.clientWidth - 32);
+      const height = Math.max(160, panelHeight - 74);
+      setSimplePreviewBounds((current) =>
+        current.width === width && current.height === height && current.panelHeight === panelHeight
+          ? current
+          : { width, height, panelHeight },
+      );
+    }
+
+    updateBounds();
+    const observer = new ResizeObserver(updateBounds);
+    observer.observe(section);
+    window.addEventListener("resize", updateBounds);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateBounds);
+    };
+  }, [loaded, simpleResumeMode]);
+
+  useLayoutEffect(() => {
     if (simpleResumeMode) {
       previewFrameRef.current?.contentWindow?.postMessage(
-        { type: "vizify:resume-preview", html: simplePreviewHtml },
+        {
+          type: "vizify:resume-preview",
+          ...simplePreviewUpdate,
+        },
         "*",
       );
     }
-  }, [simplePreviewHtml, simpleResumeMode]);
+  }, [simplePreviewUpdate, simpleResumeMode]);
 
   async function retrySave() {
     if (status === "conflict") {
@@ -1388,7 +1476,13 @@ export default function Playground({
   }
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[#f1efe7]">
+    <div
+      className={
+        simpleResumeMode
+          ? "flex min-h-dvh flex-col bg-[#f1efe7]"
+          : "flex h-dvh flex-col overflow-hidden bg-[#f1efe7]"
+      }
+    >
       <header className="flex min-h-[64px] shrink-0 items-center bg-[#172820] px-4 text-white shadow-sm sm:px-8 lg:px-6">
         <div className="mx-auto flex w-full max-w-[1406px] flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
@@ -1638,10 +1732,10 @@ export default function Playground({
         >
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
-              <h1 className="font-[family-name:var(--font-fraunces)] text-[32px] leading-[1.12] tracking-[-0.04em] text-[#17211c] sm:text-[40px]">
+              <h1 className="font-editorial text-[32px] leading-[1.08] tracking-[-0.02em] text-[#13211A] sm:text-[40px]">
                 {activeBuilderContent.title}
               </h1>
-              <p className="mt-2 text-[14px] text-[#68716b] sm:text-[15px]">
+              <p className="mt-1 text-[13.5px] text-[#5B6760] sm:text-[14.5px]">
                 {activeBuilderContent.description}
               </p>
             </div>
@@ -1660,7 +1754,7 @@ export default function Playground({
             role="tablist"
             className="mt-6 flex w-fit max-w-full min-w-0 gap-1 overflow-x-auto rounded-xl border border-[#e2e0d6] bg-[#eeede5] p-1"
           >
-            {resumeBuilderSections.map(({ id, label, icon }) => {
+            {visibleResumeBuilderSections.map(({ id, label, icon }) => {
               const selected =
                 id === "advanced"
                   ? resumeMode === "advanced"
@@ -1705,7 +1799,7 @@ export default function Playground({
       <main
         className={
           simpleResumeMode
-            ? "flex min-h-0 flex-1 flex-col gap-3 overflow-hidden bg-[#f1efe7] px-4 py-4 sm:px-8 lg:px-6"
+            ? "flex min-h-max flex-1 flex-col gap-3 bg-[#f1efe7] px-4 py-4 sm:px-8 lg:px-6"
             : "flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden"
         }
       >
@@ -1713,7 +1807,7 @@ export default function Playground({
         <div
           className={
             simpleResumeMode
-              ? "simple-resume-layout mx-auto grid min-h-0 min-w-0 w-full max-w-[1406px] flex-1 grid-cols-1 gap-4 overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6"
+              ? "simple-resume-layout mx-auto grid min-h-max min-w-0 w-full max-w-[1406px] flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6"
               : "flex min-h-0 min-w-0 flex-1 flex-col gap-[8px] overflow-y-auto lg:flex-row lg:gap-0 lg:overflow-hidden"
           }
         >
@@ -1755,7 +1849,7 @@ export default function Playground({
             tabIndex={view === "resume" ? 0 : undefined}
             className={
               simpleResumeMode
-                ? `min-h-0 min-w-0 flex flex-col overflow-hidden lg:order-2 ${simpleMobilePreview ? "hidden lg:flex" : "flex"}`
+                ? `min-h-max min-w-0 flex flex-col lg:order-2 ${simpleMobilePreview ? "hidden lg:flex" : "flex"}`
                 : "flex min-h-[480px] w-full shrink-0 flex-col gap-[8px] sm:min-h-[560px] lg:min-h-0 lg:w-(--sidebar-w) lg:flex-none"
             }
           >
@@ -1770,7 +1864,7 @@ export default function Playground({
                   data={parsedResume.data}
                   onChange={(next) => setCsv(toCsv(next))}
                   onProfessionChange={applyProfession}
-                  onClearSample={clearResumeSample}
+                  onManageSections={() => setBuilderSection("sections")}
                   style={resumeStyle}
                   onStyleChange={updateResumeStyle}
                   themeId={theme?.id}
@@ -1825,7 +1919,8 @@ export default function Playground({
               )
             ) : view === "resume" &&
               resumeMode === "simple" &&
-              (builderSection === "ai" || builderSection === "ats") ? (
+              ((builderSection === "ai" && AI_TAILOR_ENABLED) ||
+                (builderSection === "ats" && ATS_OBSERVER_ENABLED)) ? (
               builderSection === "ai" ? (
                 <AiTailorPanel csv={csv} signedIn={Boolean(userId)} onApply={setCsv} />
               ) : (
@@ -1929,110 +2024,70 @@ export default function Playground({
           )}
 
           <section
+            ref={simpleResumeMode ? simplePreviewSectionRef : undefined}
+            style={
+              simpleResumeMode && simplePreviewBounds.panelHeight > 0
+                ? { height: `${simplePreviewBounds.panelHeight}px` }
+                : undefined
+            }
             className={`${
               simpleResumeMode
-                ? `min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#edf1e8] lg:order-1 ${simpleMobilePreview ? "flex" : "hidden lg:flex"}`
+                ? `min-h-0 min-w-0 flex flex-col self-start overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#edf1e8] lg:order-1 ${simpleMobilePreview ? "flex" : "hidden lg:flex"}`
                 : "flex min-h-[65vh] min-w-px shrink-0 flex-col overflow-clip rounded-[12px] bg-surface lg:min-h-0 lg:flex-1"
             }`}
           >
             <div
-              className={`flex shrink-0 items-center justify-between gap-3 border-b border-[#e5e2d9] bg-[#faf9f5] px-4 ${
-                simpleResumeMode ? "min-h-[56px]" : "h-[40px] font-mono text-[12px] text-ink3"
+              className={`flex shrink-0 items-center justify-between gap-2 border-b border-[#e5e2d9] bg-white px-4 ${
+                simpleResumeMode
+                  ? "h-10 font-mono text-[11px] text-[#526056]"
+                  : "h-[40px] bg-[#faf9f5] font-mono text-[12px] text-ink3"
               }`}
             >
               {simpleResumeMode ? (
                 <>
-                  <div className="flex min-w-0 items-center gap-2 overflow-x-auto">
-                    <button
-                      type="button"
-                      title="ATS scan is coming soon"
-                      onClick={() => chooseBuilderSection("ats")}
-                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[#e1dfd6] bg-white px-2.5 text-[11px] font-medium text-[#425148] hover:bg-[#f3f4ee]"
-                    >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 16 16"
-                        className="size-3.5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                      >
-                        <circle cx="8" cy="8" r="4.5" />
-                        <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2" />
-                      </svg>
-                      6s Scan
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={simplePreviewGrid}
-                      onClick={() => setSimplePreviewGrid((enabled) => !enabled)}
-                      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-medium ${
-                        simplePreviewGrid
-                          ? "border-[#b8cdb5] bg-[#e8efe5] text-[#284c3e]"
-                          : "border-[#e1dfd6] bg-white text-[#425148] hover:bg-[#f3f4ee]"
-                      }`}
-                    >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 16 16"
-                        className="size-3.5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.3"
-                      >
-                        <rect x="2" y="2" width="4.5" height="4.5" rx=".7" />
-                        <rect x="9.5" y="2" width="4.5" height="4.5" rx=".7" />
-                        <rect x="2" y="9.5" width="4.5" height="4.5" rx=".7" />
-                        <rect x="9.5" y="9.5" width="4.5" height="4.5" rx=".7" />
-                      </svg>
-                      Grid
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewOpen(true)}
-                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[#e1dfd6] bg-white px-2.5 text-[11px] font-medium text-[#425148] hover:bg-[#f3f4ee]"
-                    >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 16 16"
-                        className="size-3.5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.3"
-                      >
-                        <rect x="2" y="2.5" width="5" height="11" rx=".7" />
-                        <rect x="9" y="2.5" width="5" height="11" rx=".7" />
-                      </svg>
-                      Compare
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={simplePreviewTilt}
-                      onClick={() => setSimplePreviewTilt((enabled) => !enabled)}
-                      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-medium ${
-                        simplePreviewTilt
-                          ? "border-[#b8cdb5] bg-[#e8efe5] text-[#284c3e]"
-                          : "border-[#e1dfd6] bg-white text-[#425148] hover:bg-[#f3f4ee]"
-                      }`}
-                    >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 16 16"
-                        className="size-3.5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.3"
-                      >
-                        <path d="m2 5 8.8-2.5L14 5v7.5L5.2 15 2 12.5V5Z" />
-                        <path d="m2 5 3.2 2.5L14 5M5.2 7.5V15" />
-                      </svg>
-                      3D Tilt
-                    </button>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="shrink-0 font-semibold tracking-[0.12em] text-[#425148]">
+                      LIVE PREVIEW
+                    </span>
+                    <span className="truncate text-[#778078]">
+                      {resumeStyle.paperSize === "Letter" ? "US Letter" : "A4"} ·{" "}
+                      {simplePreviewPageCount} {simplePreviewPageCount === 1 ? "page" : "pages"}
+                    </span>
                   </div>
-                  <span className="hidden shrink-0 text-[12px] text-[#68716b] sm:inline">
-                    A4 <span className="px-1 text-[#a3aaa4]">·</span>{" "}
-                    <span className="text-[#284c3e]">ATS-friendly</span>
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label="Zoom out"
+                      disabled={simplePreviewZoom <= 50}
+                      onClick={() => setSimplePreviewZoom((zoom) => Math.max(50, zoom - 10))}
+                      className="size-7 rounded text-[#59665e] hover:bg-[#f1f3ef] disabled:opacity-40"
+                    >
+                      -
+                    </button>
+                    <span className="min-w-10 text-center tabular-nums text-[#526056]">
+                      {simplePreviewZoom}%
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Zoom in"
+                      disabled={simplePreviewZoom >= 150}
+                      onClick={() => setSimplePreviewZoom((zoom) => Math.min(150, zoom + 10))}
+                      className="size-7 rounded text-[#59665e] hover:bg-[#f1f3ef] disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSimplePreviewZoom(simplePreviewFitPageZoom)}
+                      className="rounded-md border border-[#e1e5df] bg-white px-2.5 py-1 text-[11px] font-medium text-[#36443b] hover:bg-[#f6f7f4]"
+                    >
+                      Fit page
+                    </button>
+                    <span className="ml-1 inline-flex items-center gap-1.5 text-[#526056]">
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-[#1f9d55]" />
+                      Live
+                    </span>
+                  </div>
                 </>
               ) : (
                 <>
@@ -2046,13 +2101,10 @@ export default function Playground({
             </div>
 
             <div
+              ref={simplePreviewCanvasRef}
               className={
                 simpleResumeMode
-                  ? `flex min-h-0 flex-1 justify-center overflow-auto p-4 ${
-                      simplePreviewGrid
-                        ? "bg-[#edf1e8] [background-image:radial-gradient(circle,_rgba(91,106,88,0.16)_1px,_transparent_1px)] [background-size:16px_16px]"
-                        : "bg-[#edf1e8]"
-                    }`
+                  ? "flex min-h-0 flex-1 justify-center overflow-auto bg-[#edf1e8] p-4"
                   : "flex min-h-0 flex-1"
               }
             >
@@ -2065,25 +2117,27 @@ export default function Playground({
                 onLoad={() => {
                   if (simpleResumeMode) {
                     previewFrameRef.current?.contentWindow?.postMessage(
-                      { type: "vizify:resume-preview", html: simplePreviewHtml },
+                      {
+                        type: "vizify:resume-preview",
+                        html: simplePreviewHtml,
+                        css: resumePreviewCss,
+                        layout: resumeLayout,
+                      },
                       "*",
                     );
                   }
                 }}
                 className={
                   simpleResumeMode
-                    ? "mx-auto block w-full min-w-0 max-w-[794px] self-start bg-white shadow-lg"
+                    ? "mx-auto block min-w-0 self-start bg-white shadow-lg"
                     : "min-h-0 flex-1 bg-white"
                 }
                 style={
                   simpleResumeMode
                     ? {
-                        width: "100%",
+                        width: `${simplePreviewPageWidth}px`,
                         height: `${simplePreviewHeight}px`,
-                        zoom: 0.9,
-                        transform: simplePreviewTilt
-                          ? "perspective(1400px) rotateY(-2deg) rotateX(1deg)"
-                          : undefined,
+                        zoom: simplePreviewScale,
                         transformOrigin: "top center",
                       }
                     : undefined
