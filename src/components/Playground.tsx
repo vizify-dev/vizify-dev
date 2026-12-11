@@ -285,7 +285,6 @@ export default function Playground({
   const [simplePreviewBounds, setSimplePreviewBounds] = useState({
     width: 0,
     height: 0,
-    panelHeight: 0,
   });
   const [simplePreviewZoom, setSimplePreviewZoom] = useState(100);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
@@ -1296,14 +1295,10 @@ export default function Playground({
       const currentCanvas = simplePreviewCanvasRef.current;
       const currentSection = simplePreviewSectionRef.current;
       if (!currentCanvas || !currentSection) return;
-      const panelTop = Math.max(currentSection.getBoundingClientRect().top, 0);
-      const panelHeight = Math.max(240, Math.floor(window.innerHeight - panelTop - 16));
       const width = Math.max(0, currentCanvas.clientWidth - 32);
-      const height = Math.max(160, panelHeight - 74);
+      const height = Math.max(160, currentSection.clientHeight - 74);
       setSimplePreviewBounds((current) =>
-        current.width === width && current.height === height && current.panelHeight === panelHeight
-          ? current
-          : { width, height, panelHeight },
+        current.width === width && current.height === height ? current : { width, height },
       );
     }
 
@@ -1483,7 +1478,7 @@ export default function Playground({
           : "flex h-dvh flex-col overflow-hidden bg-[#f1efe7]"
       }
     >
-      <header className="flex min-h-[64px] shrink-0 items-center bg-[#172820] px-4 text-white shadow-sm sm:px-8 lg:px-6">
+      <header className="sticky top-0 z-40 flex min-h-[64px] shrink-0 items-center bg-[#172820] px-4 text-white shadow-sm sm:px-8 lg:px-6">
         <div className="mx-auto flex w-full max-w-[1406px] flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Link href="/" aria-label="Vizify home" className="shrink-0 rounded-md">
@@ -1799,7 +1794,7 @@ export default function Playground({
       <main
         className={
           simpleResumeMode
-            ? "flex min-h-max flex-1 flex-col gap-3 bg-[#f1efe7] px-4 py-4 sm:px-8 lg:px-6"
+            ? "flex min-h-max flex-1 flex-col gap-3 bg-[#f1efe7] px-4 pt-4 pb-5 sm:px-8 lg:px-6"
             : "flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden"
         }
       >
@@ -1807,7 +1802,7 @@ export default function Playground({
         <div
           className={
             simpleResumeMode
-              ? "simple-resume-layout mx-auto grid min-h-max min-w-0 w-full max-w-[1406px] flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6"
+              ? "simple-resume-layout mx-auto grid min-h-max min-w-0 w-full max-w-[1406px] flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6"
               : "flex min-h-0 min-w-0 flex-1 flex-col gap-[8px] overflow-y-auto lg:flex-row lg:gap-0 lg:overflow-hidden"
           }
         >
@@ -1849,7 +1844,7 @@ export default function Playground({
             tabIndex={view === "resume" ? 0 : undefined}
             className={
               simpleResumeMode
-                ? `min-h-max min-w-0 flex flex-col lg:order-2 ${simpleMobilePreview ? "hidden lg:flex" : "flex"}`
+                ? `min-w-0 flex flex-col self-stretch lg:order-2 ${simpleMobilePreview ? "hidden lg:flex" : "flex"}`
                 : "flex min-h-[480px] w-full shrink-0 flex-col gap-[8px] sm:min-h-[560px] lg:min-h-0 lg:w-(--sidebar-w) lg:flex-none"
             }
           >
@@ -2025,14 +2020,9 @@ export default function Playground({
 
           <section
             ref={simpleResumeMode ? simplePreviewSectionRef : undefined}
-            style={
-              simpleResumeMode && simplePreviewBounds.panelHeight > 0
-                ? { height: `${simplePreviewBounds.panelHeight}px` }
-                : undefined
-            }
             className={`${
               simpleResumeMode
-                ? `min-h-0 min-w-0 flex flex-col self-start overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#edf1e8] lg:order-1 ${simpleMobilePreview ? "flex" : "hidden lg:flex"}`
+                ? `h-[calc(100dvh-104px)] min-h-0 min-w-0 flex flex-col self-start overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#edf1e8] lg:sticky lg:top-[84px] lg:order-1 ${simpleMobilePreview ? "flex" : "hidden lg:flex"}`
                 : "flex min-h-[65vh] min-w-px shrink-0 flex-col overflow-clip rounded-[12px] bg-surface lg:min-h-0 lg:flex-1"
             }`}
           >
@@ -2104,7 +2094,7 @@ export default function Playground({
               ref={simplePreviewCanvasRef}
               className={
                 simpleResumeMode
-                  ? "flex min-h-0 flex-1 justify-center overflow-auto bg-[#edf1e8] p-4"
+                  ? "viz-scroll flex min-h-0 flex-1 justify-center overflow-auto bg-[#edf1e8] p-4"
                   : "flex min-h-0 flex-1"
               }
             >

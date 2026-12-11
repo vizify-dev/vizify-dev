@@ -115,7 +115,7 @@ export default function SectionsPanel({
   return (
     <section
       aria-label="Sections"
-      className="m-4 min-h-0 overflow-y-auto rounded-xl border border-[#e1e6dc] bg-white p-5 sm:p-6"
+      className="m-4 rounded-xl border border-[#e1e6dc] bg-white p-5 sm:p-6"
     >
       <div className="rounded-lg bg-[#eef2eb] p-4">
         <p className="text-xs font-semibold text-[#284c3e]">
