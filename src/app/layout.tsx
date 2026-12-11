@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GoogleTagManager } from "@next/third-parties/google";
 import { Analytics } from "@vercel/analytics/next";
 import { fraunces, jetbrains, plusJakarta } from "@/lib/fonts";
 import "./globals.css";
@@ -16,6 +17,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${fraunces.variable} ${plusJakarta.variable} ${jetbrains.variable} h-full`}
     >
       <body className="min-h-full flex flex-col font-sans antialiased">
+        <GoogleTagManager gtmId="GTM-K6S7XKXC" />
         {children}
         <Analytics />
       </body>
