@@ -106,8 +106,6 @@ const SIDEBAR_MIN = 280;
 const PREVIEW_MIN = 360;
 const AUTOSAVE_MS = 500;
 const PULL_INTERVAL_MS = 30_000;
-const EMPTY_RESUME_CSV = "section,title,subtitle,date,details\n";
-
 type ConflictSave = {
   view: View;
   csv: string;
@@ -196,7 +194,7 @@ const resumeBuilderSections: Array<{
 ];
 
 const visibleResumeBuilderSections = resumeBuilderSections.filter(
-  ({ id }) => (id !== "ai" || AI_TAILOR_ENABLED) && (id !== "ats" || ATS_OBSERVER_ENABLED),
+  ({ id }) => id !== "ats" && (id !== "ai" || AI_TAILOR_ENABLED),
 );
 
 const resumeBuilderCopy: Record<ResumeBuilderSection, { title: string; description: string }> = {
@@ -992,26 +990,10 @@ export default function Playground({
     [requestedProjectId],
   );
 
-  function isStarterCsv(value: string) {
-    return (
-      value.trim() === EMPTY_RESUME_CSV.trim() ||
-      isResumeSample(value) ||
-      PROFESSION_PRESETS.some((preset) => preset.csv === value)
-    );
-  }
-
   function applyProfession(profession: string) {
     const preset = PROFESSION_PRESETS.find((item) => item.id === profession);
     if (!preset) return false;
-    if (
-      !isStarterCsv(csv) &&
-      !window.confirm("This replaces your current resume content. Continue?")
-    ) {
-      return false;
-    }
 
-    setCandidateIndex(0);
-    setCsv(preset.csv);
     updateResumeStyle({
       ...resumeStyle,
       accent: preset.accentColor,

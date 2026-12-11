@@ -44,7 +44,7 @@ describe("Launch page interactions", () => {
     expect(document.querySelector("#roadmap")).not.toBeInTheDocument();
   });
 
-  it("lists workspace previews in the footer and opens the selected preview", async () => {
+  it("lists available workspace previews and opens AI Tailor Chat", async () => {
     render(<LaunchPage />);
     const user = userEvent.setup();
     const footer = within(screen.getByRole("contentinfo"));
@@ -55,7 +55,6 @@ describe("Launch page interactions", () => {
     expect(links.map((link) => link.textContent)).toEqual([
       "Resume Builder",
       "AI Tailor Chat",
-      "ATS Observer",
       "CSV Mode",
     ]);
     expect(workspace.getByRole("link", { name: "Resume Builder" })).toHaveAttribute(
@@ -68,40 +67,26 @@ describe("Launch page interactions", () => {
     );
 
     await user.click(workspace.getByRole("link", { name: "AI Tailor Chat" }));
-    expect(screen.getByRole("tab", { name: "AI Chat & ATS" })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "AI Tailor Chat" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
     expect(screen.getByRole("group", { name: "Illustrative AI rewrite preview" })).toBeVisible();
-
-    await user.click(workspace.getByRole("link", { name: "ATS Observer" }));
-    expect(screen.getByRole("group", { name: "Illustrative ATS audit preview" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "ATS Observer" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(workspace.queryByRole("link", { name: "ATS Observer" })).not.toBeInTheDocument();
   });
 
-  it("shows the dark CTA card and opens the ATS preview from its action", async () => {
+  it("shows the dark CTA card without an ATS Observer action", () => {
     render(<LaunchPage />);
-    const user = userEvent.setup();
     const heading = screen.getByRole("heading", { name: "Build a cleaner resume in minutes." });
     const cta = heading.closest("section") as HTMLElement;
-    const atsLink = within(cta).getByRole("link", { name: "Run ATS Observer" });
 
     expect(cta).toHaveClass("bg-[#FAFAFA]", "py-12", "sm:py-16");
     expect(cta.querySelector(".vizify-cta-glow")).toBeInTheDocument();
-    expect(atsLink).toHaveAttribute("href", "#experience");
-
-    await user.click(atsLink);
-    expect(screen.getByRole("tab", { name: "AI Chat & ATS" })).toHaveAttribute(
-      "aria-selected",
-      "true",
+    expect(within(cta).getByRole("link", { name: "Create Your Resume Free" })).toHaveAttribute(
+      "href",
+      "/editor",
     );
-    expect(screen.getByRole("button", { name: "ATS Observer" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(within(cta).queryByRole("link", { name: "Run ATS Observer" })).not.toBeInTheDocument();
   });
 
   it("lights up the hero grid around the pointer and clears it on leave", () => {
@@ -117,11 +102,11 @@ describe("Launch page interactions", () => {
     expect(hero.style.getPropertyValue("--grid-spot-opacity")).toBe("0");
   });
 
-  it("shows truthful availability in the workspace tools tabs", async () => {
+  it("shows the AI Tailor Chat preview without ATS Observer controls", async () => {
     render(<LaunchPage />);
     const user = userEvent.setup();
     const tools = screen.getByRole("tablist", { name: "Vizify workspace tools" });
-    const aiTab = within(tools).getByRole("tab", { name: "AI Chat & ATS" });
+    const aiTab = within(tools).getByRole("tab", { name: "AI Tailor Chat" });
     const buildTab = within(tools).getByRole("tab", { name: "Build & Style" });
 
     expect(buildTab).toHaveAttribute("aria-selected", "true");
@@ -136,7 +121,7 @@ describe("Launch page interactions", () => {
 
     await user.click(aiTab);
     expect(aiTab).toHaveAttribute("aria-selected", "true");
-    const panel = screen.getByRole("tabpanel", { name: "AI Chat & ATS" });
+    const panel = screen.getByRole("tabpanel", { name: "AI Tailor Chat" });
     expect(
       within(panel).getByRole("group", { name: "Illustrative AI rewrite preview" }),
     ).toBeVisible();
@@ -149,20 +134,7 @@ describe("Launch page interactions", () => {
     ).toBeDisabled();
     expect(within(panel).getByText(/Example rewrite/)).toBeInTheDocument();
 
-    await user.click(within(panel).getByRole("button", { name: "ATS Observer" }));
-    expect(
-      within(panel).getByRole("group", { name: "Illustrative ATS audit preview" }),
-    ).toBeVisible();
-    expect(
-      within(panel).getByText("Verify parser readability before applying."),
-    ).toBeInTheDocument();
-    expect(
-      within(panel).getByText("Frontend Engineer JD · Example Parse Audit"),
-    ).toBeInTheDocument();
-    expect(within(panel).getByText("Preview only")).toBeInTheDocument();
-    expect(
-      within(panel).getByRole("button", { name: "Run ATS Observer (coming soon)" }),
-    ).toBeDisabled();
+    expect(within(panel).queryByText("ATS Observer")).not.toBeInTheDocument();
 
     await user.click(buildTab);
     expect(buildTab).toHaveAttribute("aria-selected", "true");
@@ -201,30 +173,26 @@ describe("Launch page interactions", () => {
     expect(productRow).toBeChecked();
   });
 
-  it("keeps the workspace form, CSV, and resume preview in sync", async () => {
+  it("keeps the workspace form and tailored versions available without CSV, score, or prompt UI", async () => {
     render(<LaunchPage />);
-    const user = userEvent.setup();
 
-    for (const label of ["Master Resume", "CSV Source", "ATS Match"]) {
-      expect(
-        screen.getByRole("tab", { name: label }).querySelector("svg")?.getAttribute("aria-hidden"),
-      ).toBe("true");
-    }
+    expect(screen.getByRole("tab", { name: "Master Resume" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("tab", { name: "Tailored Versions" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "CSV Source" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "ATS Match" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "View ATS structural match score" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("Click title or prompt to edit")).toHaveClass(
       "font-mono",
       "text-[11.5px]",
       "tabular-nums",
     );
-    expect(screen.getByText("ananya_swe.csv")).toHaveClass("font-mono");
-
-    const rewritePrompt = screen.getByRole("group", { name: "AI rewrite prompt" });
-    expect(rewritePrompt).toHaveTextContent(
-      "Tighten my Kestrel Analytics bullet for a Senior Frontend role using my resume facts.",
-    );
-    expect(rewritePrompt.querySelectorAll("img")).toHaveLength(2);
-    const applyRewrite = screen.getByRole("button", { name: "Apply Rewrite" });
-    expect(applyRewrite).toBeInTheDocument();
-    expect(applyRewrite.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("group", { name: "AI rewrite prompt" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apply Rewrite" })).not.toBeInTheDocument();
     const preview = within(document.querySelector(".vizify-preview-column") as HTMLElement);
 
     fireEvent.change(screen.getByRole("textbox", { name: "Candidate name" }), {
@@ -232,39 +200,20 @@ describe("Launch page interactions", () => {
     });
     expect(preview.getByRole("textbox", { name: "Candidate name" })).toHaveValue("Priya Sharma");
 
-    await user.click(screen.getByRole("tab", { name: "CSV Source" }));
-    expect(screen.getByRole("tab", { name: "CSV Source" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
     expect(preview.getByText("Frontend Engineer")).toBeInTheDocument();
   });
 
-  it("updates the preview from CSV edits and applies, reverts, and selects theme suggestions", async () => {
+  it("applies and reverts the floating rewrite shortcut and selects theme suggestions", async () => {
     render(<LaunchPage />);
     const user = userEvent.setup();
-
-    await user.click(screen.getByRole("tab", { name: "CSV Source" }));
-    const company = screen.getByRole("textbox", { name: "Edit CSV company" });
-    await user.clear(company);
-    await user.type(company, "Northstar Labs");
-    await user.click(screen.getByRole("tab", { name: "Master Resume" }));
-    expect(
-      within(document.querySelector(".vizify-preview-column") as HTMLElement).getByText(
-        "Northstar Labs",
-      ),
-    ).toBeInTheDocument();
-
     const preview = within(document.querySelector(".vizify-preview-column") as HTMLElement);
 
-    await user.click(screen.getByRole("button", { name: "Apply Rewrite" }));
-    expect(screen.getByRole("button", { name: "Revert Rewrite" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Toggle AI bullet rewrite" }));
     expect(
       preview.getByText(/Architected a 34-component React \+ TypeScript UI library/),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Revert Rewrite" }));
-    expect(screen.getByRole("button", { name: "Apply Rewrite" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Toggle AI bullet rewrite" }));
     expect(
       preview.getByText(
         "Built reusable UI components and fixed frontend bugs for the analytics app.",
@@ -281,14 +230,14 @@ describe("Launch page interactions", () => {
     const user = userEvent.setup();
     const shortcuts = within(screen.getByLabelText("Career workspace shortcuts"));
     expect(screen.getByLabelText("Career workspace shortcuts")).toHaveClass("min-[890px]:block");
-    const csvShortcut = shortcuts.getByRole("button", {
-      name: "Switch centerpiece to CSV Data view",
+    const rolesShortcut = shortcuts.getByRole("button", {
+      name: "Switch centerpiece to tailored role versions",
     });
-    expect(csvShortcut).toHaveClass("cursor-pointer", "size-[60px]");
-    expect(csvShortcut).toHaveAttribute("title", "Inspect live CSV data rows");
+    expect(rolesShortcut).toHaveClass("cursor-pointer", "size-[60px]");
+    expect(rolesShortcut).toHaveAttribute("title", "View tailored resume versions");
     expect(
-      shortcuts.getByRole("button", { name: "Switch centerpiece to ATS Match view" }),
-    ).toHaveClass("-left-8");
+      shortcuts.queryByRole("button", { name: "Switch centerpiece to ATS Match view" }),
+    ).not.toBeInTheDocument();
     const aiShortcut = shortcuts.getByRole("button", { name: "Toggle AI bullet rewrite" });
     expect(aiShortcut).toHaveClass("cursor-pointer", "size-[60px]");
     expect(aiShortcut).toHaveAttribute("title", "Apply honest AI bullet rewrite");
@@ -298,43 +247,29 @@ describe("Launch page interactions", () => {
     await user.type(bullet, "Shipped accessible product experiences.");
     expect(bullet).toHaveValue("Shipped accessible product experiences.");
 
-    await user.click(screen.getByRole("button", { name: "Switch centerpiece to CSV Data view" }));
-    expect(screen.getByRole("tab", { name: "CSV Source" })).toHaveAttribute(
+    await user.click(rolesShortcut);
+    expect(screen.getByRole("tab", { name: "Tailored Versions" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    expect(screen.getByText("4 structured records")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Software Engineer resume version" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("3 role-tailored PDFs")).toBeInTheDocument();
   });
 
-  it("matches the AI Studio rewrite flow and updates the ATS score", async () => {
+  it("hides CSV and ATS controls from the hero workspace", () => {
     render(<LaunchPage />);
-    const user = userEvent.setup();
-    const preview = within(document.querySelector(".vizify-preview-column") as HTMLElement);
-
-    await user.click(screen.getByRole("tab", { name: "ATS Match" }));
-    expect(preview.getByText("74%")).toBeInTheDocument();
-    expect(preview.getByText("Suggested via AI Prompt")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Toggle AI bullet rewrite" }));
-    expect(screen.getByRole("tab", { name: "Master Resume" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    const hero = document.querySelector(".vizify-hero-stage") as HTMLElement;
+    expect(within(hero).queryByRole("tab", { name: "CSV Source" })).not.toBeInTheDocument();
+    expect(within(hero).queryByRole("tab", { name: "ATS Match" })).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "View ATS structural match score" }),
-    ).toHaveTextContent("94%");
-
-    await user.click(screen.getByRole("tab", { name: "ATS Match" }));
-    expect(preview.getByText("94%")).toBeInTheDocument();
-    expect(preview.getByText("Verified (34% latency drop)")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Toggle AI bullet rewrite" }));
+      within(hero).queryByRole("button", { name: "View ATS structural match score" }),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "View ATS structural match score" }),
-    ).toHaveTextContent("74%");
-
-    await user.click(screen.getByRole("tab", { name: "ATS Match" }));
-    expect(preview.getByText("74%")).toBeInTheDocument();
+      within(hero).queryByRole("group", { name: "AI rewrite prompt" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("ATS Observer")).not.toBeInTheDocument();
   });
 
   it("matches the Build & Style reference and its interactive preview controls", async () => {
