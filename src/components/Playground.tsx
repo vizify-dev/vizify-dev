@@ -106,8 +106,6 @@ const SIDEBAR_MIN = 280;
 const PREVIEW_MIN = 360;
 const AUTOSAVE_MS = 500;
 const PULL_INTERVAL_MS = 30_000;
-const EMPTY_RESUME_CSV = "section,title,subtitle,date,details\n";
-
 type ConflictSave = {
   view: View;
   csv: string;
@@ -196,7 +194,7 @@ const resumeBuilderSections: Array<{
 ];
 
 const visibleResumeBuilderSections = resumeBuilderSections.filter(
-  ({ id }) => (id !== "ai" || AI_TAILOR_ENABLED) && (id !== "ats" || ATS_OBSERVER_ENABLED),
+  ({ id }) => id !== "ats" && (id !== "ai" || AI_TAILOR_ENABLED),
 );
 
 const resumeBuilderCopy: Record<ResumeBuilderSection, { title: string; description: string }> = {
@@ -992,26 +990,10 @@ export default function Playground({
     [requestedProjectId],
   );
 
-  function isStarterCsv(value: string) {
-    return (
-      value.trim() === EMPTY_RESUME_CSV.trim() ||
-      isResumeSample(value) ||
-      PROFESSION_PRESETS.some((preset) => preset.csv === value)
-    );
-  }
-
   function applyProfession(profession: string) {
     const preset = PROFESSION_PRESETS.find((item) => item.id === profession);
     if (!preset) return false;
-    if (
-      !isStarterCsv(csv) &&
-      !window.confirm("This replaces your current resume content. Continue?")
-    ) {
-      return false;
-    }
 
-    setCandidateIndex(0);
-    setCsv(preset.csv);
     updateResumeStyle({
       ...resumeStyle,
       accent: preset.accentColor,
@@ -1475,7 +1457,7 @@ export default function Playground({
           : "flex h-dvh flex-col overflow-hidden bg-[#f1efe7]"
       }
     >
-      <header className="flex min-h-[64px] shrink-0 items-center bg-[#172820] px-4 text-white shadow-sm sm:px-8 lg:px-6">
+      <header className="sticky top-0 z-40 flex min-h-[64px] shrink-0 items-center bg-[#172820] px-4 text-white shadow-sm sm:px-8 lg:px-6">
         <div className="mx-auto flex w-full max-w-[1406px] flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Link href="/" aria-label="Vizify home" className="shrink-0 rounded-md">
@@ -1791,7 +1773,7 @@ export default function Playground({
       <main
         className={
           simpleResumeMode
-            ? "flex min-h-max flex-1 flex-col gap-3 bg-[#f1efe7] px-4 py-4 sm:px-8 lg:px-6"
+            ? "flex min-h-max flex-1 flex-col gap-3 bg-[#f1efe7] px-4 pt-4 pb-5 sm:px-8 lg:px-6"
             : "flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden"
         }
       >
@@ -1799,7 +1781,7 @@ export default function Playground({
         <div
           className={
             simpleResumeMode
-              ? "simple-resume-layout mx-auto grid min-h-max min-w-0 w-full max-w-[1406px] flex-1 grid-cols-1 gap-4 min-[900px]:gap-6"
+              ? "simple-resume-layout mx-auto grid min-h-max min-w-0 w-full max-w-[1406px] flex-1 grid-cols-1 items-start gap-4 min-[900px]:gap-6"
               : "flex min-h-0 min-w-0 flex-1 flex-col gap-[8px] overflow-y-auto lg:flex-row lg:gap-0 lg:overflow-hidden"
           }
         >
@@ -1841,7 +1823,7 @@ export default function Playground({
             tabIndex={view === "resume" ? 0 : undefined}
             className={
               simpleResumeMode
-                ? `min-h-max min-w-0 flex flex-col min-[900px]:order-2 ${simpleMobilePreview ? "hidden min-[900px]:flex" : "flex"}`
+                ? `min-w-0 flex flex-col self-stretch min-[900px]:order-2 ${simpleMobilePreview ? "hidden min-[900px]:flex" : "flex"}`
                 : "flex min-h-[480px] w-full shrink-0 flex-col gap-[8px] sm:min-h-[560px] lg:min-h-0 lg:w-(--sidebar-w) lg:flex-none"
             }
           >
@@ -2026,7 +2008,7 @@ export default function Playground({
           <section
             className={`${
               simpleResumeMode
-                ? `min-h-0 min-w-0 flex flex-col overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#edf1e8] min-[900px]:order-1 ${simpleMobilePreview ? "flex" : "hidden min-[900px]:flex"}`
+                ? `h-[calc(100dvh-104px)] min-h-0 min-w-0 flex flex-col self-start overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#edf1e8] min-[900px]:sticky min-[900px]:top-[84px] min-[900px]:order-1 ${simpleMobilePreview ? "flex" : "hidden min-[900px]:flex"}`
                 : "flex min-h-[65vh] min-w-px shrink-0 flex-col overflow-clip rounded-[12px] bg-surface lg:min-h-0 lg:flex-1"
             }`}
           >
@@ -2098,7 +2080,7 @@ export default function Playground({
               ref={simplePreviewCanvasRef}
               className={
                 simpleResumeMode
-                  ? "flex min-h-[240px] max-h-[calc(100%-80px)] flex-1 justify-center overflow-y-auto bg-[#edf1e8] p-4"
+                  ? "viz-scroll flex min-h-0 flex-1 justify-center overflow-auto bg-[#edf1e8] p-4"
                   : "flex min-h-0 flex-1"
               }
             >

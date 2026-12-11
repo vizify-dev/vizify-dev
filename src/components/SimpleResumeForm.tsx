@@ -164,10 +164,7 @@ export default function SimpleResumeForm({
   }
 
   return (
-    <div
-      ref={formRef}
-      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-white"
-    >
+    <div ref={formRef} className="flex min-w-0 flex-col rounded-xl border border-line bg-white">
       {showTabs && (
         <div
           role="tablist"
@@ -213,7 +210,7 @@ export default function SimpleResumeForm({
         role="tabpanel"
         aria-label={showTabs ? undefined : showSectionGuide ? "Sections" : "Your content"}
         aria-labelledby={showTabs ? "simple-content-tab" : undefined}
-        className={`min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5 ${activeTab === "content" ? "block" : "hidden"}`}
+        className={`space-y-4 p-4 sm:p-5 ${activeTab === "content" ? "block" : "hidden"}`}
       >
         {showSectionGuide && (
           <nav
@@ -362,7 +359,7 @@ export default function SimpleResumeForm({
         role="tabpanel"
         aria-label={showTabs ? undefined : styleView === "layout" ? "Layout" : "Design Studio"}
         aria-labelledby={showTabs ? "simple-design-tab" : undefined}
-        className={`min-h-0 flex-1 overflow-y-auto ${activeTab === "design" ? "block" : "hidden"}`}
+        className={`${activeTab === "design" ? "block" : "hidden"}`}
       >
         {styleView === "design" ? (
           <DesignStudioPanel

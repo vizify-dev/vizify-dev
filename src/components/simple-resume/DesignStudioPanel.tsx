@@ -94,7 +94,7 @@ export default function DesignStudioPanel({
   const hasLegacyBodySize = style.textSize > 12;
 
   return (
-    <section className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+    <section className="p-4 sm:p-5">
       <div>
         <h2 className="text-base font-semibold text-ink">Resume style</h2>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
