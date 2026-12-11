@@ -47,7 +47,7 @@ describe("Simple resume style section", () => {
       />,
     );
 
-    expect(screen.getByText("Obsidian Slate")).toBeInTheDocument();
+    expect(screen.getByText("Custom #000000")).toBeInTheDocument();
     for (const name of [
       "Forest Ink",
       "Pine Moss",
