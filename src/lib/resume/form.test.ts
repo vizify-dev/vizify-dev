@@ -33,6 +33,8 @@ describe("resume form CSV model", () => {
       email: "jordan@example.com",
       phone: "+1 555 010 2040",
       location: "Portland, OR",
+      website: "",
+      linkedin: "",
       summary: "Designs accessible products with measurable impact.",
     });
     expect(resume.jobs[0]).toMatchObject({
@@ -78,7 +80,12 @@ Education,"BSc ","University ","2022 ","Honors "`;
       achievements: ["Improved results ", " More "],
     });
     expect(editable.skills).toEqual(["Data analysis ", "Writing "]);
-    expect(editable.projects[0]).toMatchObject({ name: "Project ", description: "Built it " });
+    expect(editable.projects[0]).toMatchObject({
+      name: "Project ",
+      subtitle: "",
+      description: "Built it ",
+      meta: "",
+    });
     expect(editable.education[0]).toMatchObject({
       degree: "BSc ",
       institution: "University ",
@@ -94,6 +101,83 @@ Contact,,,,
 Contact,,,,"Portland, OR"`);
 
     expect(resume.profile.location).toBe("Portland, OR");
+  });
+
+  it("round-trips project fields and certifications without education entries", () => {
+    const resume = parseResume(`section,title,subtitle,date,details
+Projects,Portfolio,Case study,React and TypeScript,Built an accessible case study site.
+Certifications,AWS Developer,Amazon,2024,Associate`);
+    const project = resume.projects[0];
+
+    expect(project).toMatchObject({
+      name: "Portfolio",
+      subtitle: "Case study",
+      meta: "React and TypeScript",
+      description: "Built an accessible case study site.",
+    });
+
+    const roundTrip = parseResume(
+      toCsv({
+        ...resume,
+        projects: [
+          {
+            ...project,
+            name: "Portfolio refresh",
+            subtitle: "A new case study",
+            description: "Built a more accessible site.",
+            meta: "React, TypeScript",
+          },
+        ],
+        certifications: resume.certifications.map((certification) => ({
+          ...certification,
+          title: "AWS Certified Developer",
+        })),
+      }),
+    );
+
+    expect(roundTrip.projects[0]).toMatchObject({
+      name: "Portfolio refresh",
+      subtitle: "A new case study",
+      meta: "React, TypeScript",
+      description: "Built a more accessible site.",
+    });
+    expect(roundTrip.certifications[0]?.title).toBe("AWS Certified Developer");
+  });
+
+  it("reads legacy starter projects that packed subtitle, description, and metadata together", () => {
+    const resume = parseResume(`section,title,subtitle,date,details
+Projects,Devflow,,,"open-source developer workspace · Built a collaborative dashboard with real-time updates and keyboard-first navigation. · 1,200+ GitHub stars · React, Node.js, WebSockets"`);
+
+    expect(resume.projects[0]).toMatchObject({
+      name: "Devflow",
+      subtitle: "open-source developer workspace",
+      description:
+        "Built a collaborative dashboard with real-time updates and keyboard-first navigation.",
+      meta: "1,200+ GitHub stars · React, Node.js, WebSockets",
+    });
+  });
+
+  it("maps and round-trips portfolio and LinkedIn contact URLs", () => {
+    const resume = parseResume(`section,title,subtitle,date,details
+Contact,,,,github.com/jordan
+Contact,,,,https://www.linkedin.com/in/jordan`);
+
+    expect(resume.profile.website).toBe("github.com/jordan");
+    expect(resume.profile.linkedin).toBe("https://www.linkedin.com/in/jordan");
+
+    const updated = parseResume(
+      toCsv({
+        ...resume,
+        profile: {
+          ...resume.profile,
+          website: "github.com/new",
+          linkedin: "linkedin.com/in/new",
+        },
+      }),
+    );
+
+    expect(updated.profile.website).toBe("github.com/new");
+    expect(updated.profile.linkedin).toBe("linkedin.com/in/new");
   });
 
   it("keeps an email draft associated with email before the at sign is typed", () => {
@@ -211,6 +295,11 @@ Contact,,,,"Portland, OR"`);
     expect(applyResumeStyle(".resume { color: black; }", style)).toContain(
       "--resume-text-size: 12pt",
     );
+  });
+
+  it("uses black as the default resume accent", () => {
+    expect(DEFAULT_RESUME_STYLE.accent).toBe("#000000");
+    expect(applyResumeStyle(".resume {}", DEFAULT_RESUME_STYLE)).toContain("--accent: #000000;");
   });
 
   it("migrates saved Design Studio accents to the reference palette", () => {
@@ -359,7 +448,12 @@ Contact,,,,"Portland, OR"`);
 
     expect(resume.profile.name).toBe("Alex Morgan");
     expect(resume.jobs).toHaveLength(2);
-    expect(resume.projects[0]?.description).toContain("1,200+ GitHub stars");
+    expect(resume.projects[0]).toMatchObject({
+      subtitle: "open-source developer workspace",
+      description:
+        "Built a collaborative dashboard with real-time updates and keyboard-first navigation.",
+      meta: "1,200+ GitHub stars · React, Node.js, WebSockets",
+    });
     expect(engineer.csv).toContain("github.com/alexmorgan");
     expect(engineer.csv).toContain("AWS Certified Developer");
   });

@@ -40,8 +40,18 @@ export const JOB: EntryKind<ResumeJob> = {
 export const PROJECT: EntryKind<ResumeProject> = {
   idPrefix: "project",
   defaultSection: "Projects",
-  fromCells: ({ title, details }) => ({ name: title, description: details }),
-  toCells: ({ name, description }) => ({ title: name, details: description }),
+  fromCells: ({ title, subtitle, date, details }) => ({
+    name: title,
+    subtitle,
+    description: details,
+    meta: date,
+  }),
+  toCells: ({ name, subtitle, description, meta }) => ({
+    title: name,
+    subtitle,
+    date: meta,
+    details: description,
+  }),
 };
 
 export const EDUCATION: EntryKind<ResumeEducation> = {

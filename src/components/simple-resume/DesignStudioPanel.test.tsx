@@ -33,7 +33,7 @@ describe("Design Studio", () => {
     expect(screen.getAllByRole("option", { name: /pt ·/ })).toHaveLength(3);
     expect(
       screen.getByRole("button", { name: "Set accent color to Obsidian Slate" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    ).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(screen.getByRole("button", { name: "Select Margin resume theme" }));
     expect(onThemeChange).toHaveBeenCalledWith("resume-margin");

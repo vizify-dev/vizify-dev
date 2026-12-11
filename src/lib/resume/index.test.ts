@@ -72,6 +72,11 @@ describe("resume themes", () => {
     expect(document).toContain('type: "vizify:resume-preview-height"');
     expect(document).toContain("ResizeObserver(reportHeight)");
     expect(document).toContain('content.querySelector(".resume")');
+    expect(document).toContain(
+      "var paddingTop = parseFloat(window.getComputedStyle(document.body).paddingTop) || 0;",
+    );
+    expect(document).toContain("bottom - paddingTop");
+    expect(document).toContain("documentOverflow - paddingTop - paddingBottom");
     expect(document).toContain("document.documentElement.scrollHeight");
     expect(document).toContain("document.documentElement.clientHeight");
     expect(document).toContain(".resume { color: red; }");
