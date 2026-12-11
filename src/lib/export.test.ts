@@ -29,8 +29,13 @@ describe("printHtml", () => {
     const resume = document.createElement("article");
     resume.className = "resume";
     Object.defineProperties(resume, {
+      offsetWidth: { value: 1600 },
       offsetHeight: { value: 2000 },
+      scrollWidth: { value: 2700 },
+      scrollHeight: { value: 2000 },
     });
+    const styles = document.createElement("style");
+    styles.textContent = "@page { size: Letter landscape; }";
 
     const print = vi.fn();
     let resolveImage: (() => void) | undefined;
@@ -47,6 +52,9 @@ describe("printHtml", () => {
             add: vi.fn(),
           },
         },
+        querySelector: vi.fn((selector: string) =>
+          selector === "#resume-styles" ? styles : resume,
+        ),
         body: { scrollHeight: 0 },
         fonts: { ready: fontsReady },
         images: [
@@ -54,7 +62,6 @@ describe("printHtml", () => {
             decode: decodeImage,
           },
         ],
-        querySelector: vi.fn(() => resume),
       },
       focus: vi.fn(),
       innerHeight: 1123,
@@ -80,11 +87,15 @@ describe("printHtml", () => {
     expect(contentWindow.document.documentElement.classList.add).toHaveBeenCalledWith(
       "is-printing",
     );
-    const expectedZoom = (((297 * 96) / 25.4) * 0.985) / 2000;
+    const expectedZoom = (((279.4 * 96) / 25.4) * 0.985) / 2700;
     expect(Number(resume.style.zoom)).toBeCloseTo(expectedZoom);
     expect(Number(resume.style.zoom)).toBeLessThan(0.75);
-    expect(Number.parseFloat(resume.style.width)).toBeCloseTo(210 / expectedZoom);
+    expect(Number.parseFloat(resume.style.width)).toBeCloseTo(279.4 / expectedZoom);
+    expect(Number.parseFloat(resume.style.maxWidth)).toBeCloseTo(279.4 / expectedZoom);
     expect(resume.style.width).toMatch(/mm$/);
+    expect(frame?.style.width).toBe("279.4mm");
+    expect(frame?.style.height).toBe("215.9mm");
+    expect(resume.style.getPropertyPriority("width")).toBe("important");
     expect(document.title).toBe("resume");
     expect(print).toHaveBeenCalledOnce();
 

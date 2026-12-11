@@ -14,6 +14,7 @@ describe("Margin and Plain resume themes", () => {
     expect(margin?.css).toContain(".r-head:has(.r-photo)");
     expect(plain?.name).toBe("Plain");
     expect(plain?.css).toContain(".resume .r-head");
+    expect(plain?.css).toContain("color: #000");
     expect(plain?.css).toContain("@page");
     expect(plain?.css).toContain("html.is-printing .resume");
     expect(plain?.css).toContain("height: auto");

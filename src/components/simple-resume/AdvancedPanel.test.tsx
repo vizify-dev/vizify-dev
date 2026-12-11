@@ -50,6 +50,9 @@ describe("Advanced panel", () => {
       />,
     );
 
+    const advancedPanel = screen.getByRole("region", { name: "Advanced" });
+    expect(advancedPanel).not.toHaveClass("overflow-y-auto");
+    expect(advancedPanel).not.toHaveClass("advanced-panel-scroll");
     const editor = screen.getByRole("textbox", { name: "Custom CSS editor" });
     expect((editor as HTMLTextAreaElement).value).toContain("/* Make it your own */");
     fireEvent.change(editor, {

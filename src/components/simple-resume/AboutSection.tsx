@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { isPhoneLike, type ResumeData } from "@/lib/resume/form";
+import type { ResumeData } from "@/lib/resume/form";
 import SectionCard from "./SectionCard";
 import { fieldClass, labelClass, textAreaClass } from "./fieldStyles";
 
@@ -11,38 +11,6 @@ function useFieldDraft(value: string) {
     draft.source === value ? draft.value : value,
     (next: string) => setDraft({ source: value, value: next }),
   ] as const;
-}
-
-function PhoneField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const [draft, setDraft] = useFieldDraft(value);
-  const [error, setError] = useState("");
-
-  return (
-    <label className={`${labelClass} sm:col-span-2`}>
-      Phone
-      <input
-        className={fieldClass}
-        type="tel"
-        value={draft}
-        placeholder="e.g. +1 555 123 4567"
-        aria-invalid={Boolean(error)}
-        onChange={(event) => {
-          const next = event.target.value;
-          setDraft(next);
-          setError("");
-          if (!next || isPhoneLike(next)) onChange(next);
-        }}
-        onBlur={() => {
-          if (!draft || isPhoneLike(draft)) {
-            onChange(draft);
-          } else {
-            setError("Enter a phone number using digits and common phone symbols.");
-          }
-        }}
-      />
-      {error && <span className="text-xs text-red-700">{error}</span>}
-    </label>
-  );
 }
 
 function EmailField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -77,6 +45,45 @@ function EmailField({ value, onChange }: { value: string; onChange: (value: stri
   );
 }
 
+function LinkField({
+  label,
+  value,
+  placeholder,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  placeholder: string;
+  onChange: (value: string) => void;
+}) {
+  const [draft, setDraft] = useFieldDraft(value);
+  const [error, setError] = useState("");
+
+  return (
+    <label className={labelClass}>
+      {label}
+      <input
+        className={fieldClass}
+        value={draft}
+        placeholder={placeholder}
+        aria-invalid={Boolean(error)}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setError("");
+        }}
+        onBlur={() => {
+          if (!draft || /^(https?:\/\/|www\.|[\w-]+(?:\.[\w-]+)+(?:[/:?#]|$))/i.test(draft)) {
+            onChange(draft);
+          } else {
+            setError("Enter a website URL.");
+          }
+        }}
+      />
+      {error && <span className="text-xs text-red-700">{error}</span>}
+    </label>
+  );
+}
+
 export default function AboutSection({
   data,
   onChange,
@@ -84,7 +91,6 @@ export default function AboutSection({
   data: ResumeData;
   onChange: (data: ResumeData) => void;
 }) {
-  const [phoneOpen, setPhoneOpen] = useState(false);
   const { profile } = data;
   const summary = [profile.name, profile.title, profile.location]
     .map((value) => value.trim())
@@ -98,8 +104,13 @@ export default function AboutSection({
   };
 
   return (
-    <SectionCard title="About you" summary={summary} status={complete ? "Complete" : "In progress"}>
-      <div className="grid gap-2 sm:grid-cols-2">
+    <SectionCard
+      title="About you"
+      summary={summary}
+      status={complete ? "Complete" : "In progress"}
+      defaultOpen
+    >
+      <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
         <label className={labelClass}>
           Full name
           <input
@@ -110,7 +121,7 @@ export default function AboutSection({
           />
         </label>
         <label className={labelClass}>
-          Job title
+          Role headline
           <input
             className={fieldClass}
             value={profile.title}
@@ -118,7 +129,6 @@ export default function AboutSection({
             onChange={(event) => updateProfile("title", event.target.value)}
           />
         </label>
-        <EmailField value={profile.email} onChange={(value) => updateProfile("email", value)} />
         <label className={labelClass}>
           Location
           <input
@@ -128,21 +138,23 @@ export default function AboutSection({
             onChange={(event) => updateProfile("location", event.target.value)}
           />
         </label>
-        {phoneOpen || profile.phone ? (
-          <PhoneField value={profile.phone} onChange={(value) => updateProfile("phone", value)} />
-        ) : (
-          <button
-            type="button"
-            className="justify-self-start text-xs font-medium text-accent-light hover:underline sm:col-span-2"
-            onClick={() => setPhoneOpen(true)}
-          >
-            + Add phone number
-          </button>
-        )}
+        <EmailField value={profile.email} onChange={(value) => updateProfile("email", value)} />
+        <LinkField
+          label="GitHub or portfolio"
+          value={profile.website}
+          placeholder="github.com/you"
+          onChange={(value) => updateProfile("website", value)}
+        />
+        <LinkField
+          label="LinkedIn"
+          value={profile.linkedin}
+          placeholder="linkedin.com/in/you"
+          onChange={(value) => updateProfile("linkedin", value)}
+        />
         <label className={`${labelClass} sm:col-span-2`}>
-          Summary
+          Profile introduction
           <textarea
-            className={`${textAreaClass} min-h-[58px] resize-y`}
+            className={`${textAreaClass} min-h-[90px] resize-y`}
             value={profile.summary}
             placeholder="Write a short professional summary"
             onChange={(event) => updateProfile("summary", event.target.value)}

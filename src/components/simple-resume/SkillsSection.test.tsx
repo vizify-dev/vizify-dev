@@ -9,7 +9,6 @@ describe("Simple resume skills section", () => {
     const onChange = vi.fn();
     render(<SkillsSection skills={[]} onChange={onChange} />);
 
-    await userEvent.click(screen.getByRole("button", { name: "+ Add skill" }));
     const input = screen.getByRole("textbox", { name: "Add a skill" });
     expect(input).toHaveClass(
       "rounded-lg",
@@ -23,5 +22,14 @@ describe("Simple resume skills section", () => {
     await userEvent.keyboard("{Enter}");
 
     expect(onChange).toHaveBeenCalledWith(["Accessibility"]);
+  });
+
+  it("removes a skill by clicking its chip", async () => {
+    const onChange = vi.fn();
+    render(<SkillsSection skills={["TypeScript"]} onChange={onChange} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Remove TypeScript" }));
+
+    expect(onChange).toHaveBeenCalledWith([]);
   });
 });

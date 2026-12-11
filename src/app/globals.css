@@ -325,7 +325,7 @@ body {
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .simple-resume-layout {
     grid-template-columns: minmax(0, 1.15fr) minmax(380px, 1fr);
     grid-template-rows: auto;

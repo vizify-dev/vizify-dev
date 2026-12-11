@@ -291,7 +291,6 @@ export default function Playground({
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
   const simplePreviewCanvasRef = useRef<HTMLDivElement>(null);
-  const simplePreviewSectionRef = useRef<HTMLElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedProjectId = projectId ?? searchParams.get("p");
@@ -1245,7 +1244,7 @@ export default function Playground({
       : 100;
   const simplePreviewPageCount = Math.max(
     1,
-    Math.ceil((simplePreviewHeight - 32) / simplePreviewPageHeight),
+    Math.ceil(simplePreviewHeight / simplePreviewPageHeight),
   );
   const activeBuilderSection = resumeMode === "advanced" ? "advanced" : builderSection;
   const activeBuilderContent = resumeBuilderCopy[activeBuilderSection];
@@ -1288,15 +1287,13 @@ export default function Playground({
   useLayoutEffect(() => {
     if (!simpleResumeMode || !loaded) return;
     const canvas = simplePreviewCanvasRef.current;
-    const section = simplePreviewSectionRef.current;
-    if (!canvas || !section) return;
+    if (!canvas) return;
 
     function updateBounds() {
       const currentCanvas = simplePreviewCanvasRef.current;
-      const currentSection = simplePreviewSectionRef.current;
-      if (!currentCanvas || !currentSection) return;
+      if (!currentCanvas) return;
       const width = Math.max(0, currentCanvas.clientWidth - 32);
-      const height = Math.max(160, currentSection.clientHeight - 74);
+      const height = Math.max(160, currentCanvas.clientHeight - 32);
       setSimplePreviewBounds((current) =>
         current.width === width && current.height === height ? current : { width, height },
       );
@@ -1304,13 +1301,13 @@ export default function Playground({
 
     updateBounds();
     const observer = new ResizeObserver(updateBounds);
-    observer.observe(section);
+    observer.observe(canvas);
     window.addEventListener("resize", updateBounds);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", updateBounds);
     };
-  }, [loaded, simpleResumeMode]);
+  }, [loaded, simpleMobilePreview, simpleResumeMode]);
 
   useLayoutEffect(() => {
     if (simpleResumeMode) {
@@ -1722,12 +1719,12 @@ export default function Playground({
 
       {view === "resume" && (
         <section
-          className="mx-auto w-full max-w-[1406px] shrink-0 bg-[#f1efe7] px-4 pt-6 sm:px-8 lg:px-0"
+          className="mx-auto w-full max-w-[1406px] shrink-0 bg-[#f1efe7] px-4 pt-6 sm:px-8 lg:px-6"
           aria-label="Resume builder"
         >
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
-              <h1 className="font-editorial text-[32px] leading-[1.08] tracking-[-0.02em] text-[#13211A] sm:text-[40px]">
+              <h1 className="font-[family-name:var(--font-fraunces)] text-[32px] leading-[1.08] tracking-[-0.02em] text-[#13211A] sm:text-[40px]">
                 {activeBuilderContent.title}
               </h1>
               <p className="mt-1 text-[13.5px] text-[#5B6760] sm:text-[14.5px]">
@@ -1764,7 +1761,7 @@ export default function Playground({
                   aria-controls="resume-builder-panel"
                   aria-selected={selected}
                   onClick={() => chooseBuilderSection(id)}
-                  className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#284c3e] sm:px-4 ${
+                  className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#284c3e] sm:px-4 sm:text-[13.5px] ${
                     selected
                       ? "bg-white font-semibold text-ink shadow-sm"
                       : "font-medium text-ink3 hover:bg-white/70 hover:text-ink"
@@ -1802,7 +1799,7 @@ export default function Playground({
         <div
           className={
             simpleResumeMode
-              ? "simple-resume-layout mx-auto grid min-h-max min-w-0 w-full max-w-[1406px] flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6"
+              ? "simple-resume-layout mx-auto grid min-h-max min-w-0 w-full max-w-[1406px] flex-1 grid-cols-1 items-start gap-4 min-[900px]:gap-6"
               : "flex min-h-0 min-w-0 flex-1 flex-col gap-[8px] overflow-y-auto lg:flex-row lg:gap-0 lg:overflow-hidden"
           }
         >
@@ -1810,7 +1807,7 @@ export default function Playground({
             <div
               role="group"
               aria-label="Resume editor view"
-              className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1 lg:hidden"
+              className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1 min-[900px]:hidden"
             >
               <button
                 type="button"
@@ -1844,169 +1841,177 @@ export default function Playground({
             tabIndex={view === "resume" ? 0 : undefined}
             className={
               simpleResumeMode
-                ? `min-w-0 flex flex-col self-stretch lg:order-2 ${simpleMobilePreview ? "hidden lg:flex" : "flex"}`
+                ? `min-w-0 flex flex-col self-stretch min-[900px]:order-2 ${simpleMobilePreview ? "hidden min-[900px]:flex" : "flex"}`
                 : "flex min-h-[480px] w-full shrink-0 flex-col gap-[8px] sm:min-h-[560px] lg:min-h-0 lg:w-(--sidebar-w) lg:flex-none"
             }
           >
-            {view === "resume" &&
-            resumeMode === "simple" &&
-            builderSection !== "ai" &&
-            builderSection !== "ats" &&
-            builderSection !== "sections" &&
-            builderSection !== "advanced" ? (
-              parsedResume?.data ? (
-                <SimpleResumeForm
-                  data={parsedResume.data}
-                  onChange={(next) => setCsv(toCsv(next))}
-                  onProfessionChange={applyProfession}
-                  onManageSections={() => setBuilderSection("sections")}
-                  style={resumeStyle}
-                  onStyleChange={updateResumeStyle}
-                  themeId={theme?.id}
-                  onThemeChange={chooseResumeTheme}
-                  onResetStyle={resetResumeStyle}
-                  customCss={!theme}
-                  themes={resumeThemes.map(({ id, name, hint }) => ({ id, name, hint }))}
-                  activeTab={
-                    builderSection === "design" || builderSection === "layout"
-                      ? "design"
-                      : "content"
-                  }
-                  showTabs={false}
-                  styleView={
-                    builderSection === "layout"
-                      ? "layout"
-                      : builderSection === "design"
-                        ? "design"
-                        : "all"
-                  }
-                />
-              ) : (
-                <section className="rounded-[12px] border border-line bg-white p-[20px]">
-                  <h2 className="text-[15px] font-bold text-ink">Fix your CSV first</h2>
-                  <p role="alert" className="mt-[8px] text-[13px] text-red-700">
-                    {parsedResume?.error ?? "The resume CSV could not be read."}
-                  </p>
-                  <button
-                    type="button"
-                    className="mt-[12px] text-[13px] font-semibold text-accent-light hover:underline"
-                    onClick={() => chooseResumeMode("advanced")}
-                  >
-                    Open Advanced mode
-                  </button>
-                </section>
-              )
-            ) : view === "resume" && resumeMode === "simple" && builderSection === "sections" ? (
-              parsedResume?.data ? (
-                <SectionsPanel
-                  data={parsedResume.data}
-                  style={resumeStyle}
-                  onStyleChange={updateResumeStyle}
-                  onDataChange={(next) => setCsv(toCsv(next))}
-                />
-              ) : (
-                <section className="m-4 rounded-xl border border-[#e1e6dc] bg-white p-5">
-                  <h2 className="text-lg font-semibold text-ink">Sections are unavailable</h2>
-                  <p role="alert" className="mt-2 text-sm text-red-700">
-                    {parsedResume?.error ?? "The resume CSV could not be read."}
-                  </p>
-                </section>
-              )
-            ) : view === "resume" &&
+            <div
+              className={
+                simpleResumeMode
+                  ? "min-h-max min-w-0 flex flex-1 flex-col"
+                  : "min-h-0 min-w-0 flex flex-1 flex-col"
+              }
+            >
+              {view === "resume" &&
               resumeMode === "simple" &&
-              ((builderSection === "ai" && AI_TAILOR_ENABLED) ||
-                (builderSection === "ats" && ATS_OBSERVER_ENABLED)) ? (
-              builderSection === "ai" ? (
-                <AiTailorPanel csv={csv} signedIn={Boolean(userId)} onApply={setCsv} />
-              ) : (
-                <AtsObserverPanel
+              builderSection !== "ai" &&
+              builderSection !== "ats" &&
+              builderSection !== "sections" &&
+              builderSection !== "advanced" ? (
+                parsedResume?.data ? (
+                  <SimpleResumeForm
+                    data={parsedResume.data}
+                    onChange={(next) => setCsv(toCsv(next))}
+                    onProfessionChange={applyProfession}
+                    onManageSections={() => setBuilderSection("sections")}
+                    style={resumeStyle}
+                    onStyleChange={updateResumeStyle}
+                    themeId={theme?.id}
+                    onThemeChange={chooseResumeTheme}
+                    onResetStyle={resetResumeStyle}
+                    customCss={!theme}
+                    themes={resumeThemes.map(({ id, name, hint }) => ({ id, name, hint }))}
+                    activeTab={
+                      builderSection === "design" || builderSection === "layout"
+                        ? "design"
+                        : "content"
+                    }
+                    showTabs={false}
+                    styleView={
+                      builderSection === "layout"
+                        ? "layout"
+                        : builderSection === "design"
+                          ? "design"
+                          : "all"
+                    }
+                  />
+                ) : (
+                  <section className="rounded-[12px] border border-line bg-white p-[20px]">
+                    <h2 className="text-[15px] font-bold text-ink">Fix your CSV first</h2>
+                    <p role="alert" className="mt-[8px] text-[13px] text-red-700">
+                      {parsedResume?.error ?? "The resume CSV could not be read."}
+                    </p>
+                    <button
+                      type="button"
+                      className="mt-[12px] text-[13px] font-semibold text-accent-light hover:underline"
+                      onClick={() => chooseResumeMode("advanced")}
+                    >
+                      Open Advanced mode
+                    </button>
+                  </section>
+                )
+              ) : view === "resume" && resumeMode === "simple" && builderSection === "sections" ? (
+                parsedResume?.data ? (
+                  <SectionsPanel
+                    data={parsedResume.data}
+                    style={resumeStyle}
+                    onStyleChange={updateResumeStyle}
+                    onDataChange={(next) => setCsv(toCsv(next))}
+                  />
+                ) : (
+                  <section className="m-4 rounded-xl border border-[#e1e6dc] bg-white p-5">
+                    <h2 className="text-lg font-semibold text-ink">Sections are unavailable</h2>
+                    <p role="alert" className="mt-2 text-sm text-red-700">
+                      {parsedResume?.error ?? "The resume CSV could not be read."}
+                    </p>
+                  </section>
+                )
+              ) : view === "resume" &&
+                resumeMode === "simple" &&
+                ((builderSection === "ai" && AI_TAILOR_ENABLED) ||
+                  (builderSection === "ats" && ATS_OBSERVER_ENABLED)) ? (
+                builderSection === "ai" ? (
+                  <AiTailorPanel csv={csv} signedIn={Boolean(userId)} onApply={setCsv} />
+                ) : (
+                  <AtsObserverPanel
+                    csv={csv}
+                    style={resumeStyle}
+                    onCsvChange={setCsv}
+                    onOpenAITailor={() => chooseBuilderSection("ai")}
+                  />
+                )
+              ) : view === "resume" && resumeMode === "simple" && builderSection === "advanced" ? (
+                <AdvancedPanel
                   csv={csv}
                   style={resumeStyle}
+                  onStyleChange={updateResumeStyle}
                   onCsvChange={setCsv}
-                  onOpenAITailor={() => chooseBuilderSection("ai")}
                 />
-              )
-            ) : view === "resume" && resumeMode === "simple" && builderSection === "advanced" ? (
-              <AdvancedPanel
-                csv={csv}
-                style={resumeStyle}
-                onStyleChange={updateResumeStyle}
-                onCsvChange={setCsv}
-              />
-            ) : (
-              <>
-                <EditorPane
-                  label="DATA"
-                  filename={`${view === "table" ? "data" : view}.csv`}
-                  action={
-                    view === "resume" ? (
-                      <div className="flex items-center gap-[6px]">
-                        {candidates && candidates.length > 1 && (
-                          <Select
-                            label="Candidate"
-                            value={String(activeCandidateIndex)}
-                            display={`Candidate: ${candidates[activeCandidateIndex]?.name ?? ""}`}
-                            onChange={(value) => setCandidateIndex(Number(value))}
-                            options={candidates.map((candidate, index) => ({
-                              value: String(index),
-                              label: candidate.name,
-                            }))}
-                          />
-                        )}
-                        {theme?.id !== "resume-ledger" && (
-                          <PhotoButton
-                            hasPhoto={photo !== "" || csvPhoto !== ""}
-                            canRemove={photo !== ""}
-                            onPick={onPhoto}
-                            onRemove={onRemovePhoto}
-                          />
-                        )}
-                      </div>
-                    ) : undefined
-                  }
-                  language="plaintext"
-                  value={csv}
-                  collapsed={dataCollapsed}
-                  onToggle={() => setDataCollapsed((c) => !c)}
-                  onChange={onCsvChange}
-                />
+              ) : (
+                <>
+                  <EditorPane
+                    label="DATA"
+                    filename={`${view === "table" ? "data" : view}.csv`}
+                    action={
+                      view === "resume" ? (
+                        <div className="flex items-center gap-[6px]">
+                          {candidates && candidates.length > 1 && (
+                            <Select
+                              label="Candidate"
+                              value={String(activeCandidateIndex)}
+                              display={`Candidate: ${candidates[activeCandidateIndex]?.name ?? ""}`}
+                              onChange={(value) => setCandidateIndex(Number(value))}
+                              options={candidates.map((candidate, index) => ({
+                                value: String(index),
+                                label: candidate.name,
+                              }))}
+                            />
+                          )}
+                          {theme?.id !== "resume-ledger" && (
+                            <PhotoButton
+                              hasPhoto={photo !== "" || csvPhoto !== ""}
+                              canRemove={photo !== ""}
+                              onPick={onPhoto}
+                              onRemove={onRemovePhoto}
+                            />
+                          )}
+                        </div>
+                      ) : undefined
+                    }
+                    language="plaintext"
+                    value={csv}
+                    collapsed={dataCollapsed}
+                    onToggle={() => setDataCollapsed((c) => !c)}
+                    onChange={onCsvChange}
+                  />
 
-                <EditorPane
-                  label="CSS"
-                  filename="styles.css"
-                  action={
-                    <Select
-                      label="Theme"
-                      value={theme?.id ?? ""}
-                      display={`Theme: ${theme?.name ?? ""}`}
-                      onChange={(id) => {
-                        const nextTheme = themeList.find((t) => t.id === id);
+                  <EditorPane
+                    label="CSS"
+                    filename="styles.css"
+                    action={
+                      <Select
+                        label="Theme"
+                        value={theme?.id ?? ""}
+                        display={`Theme: ${theme?.name ?? ""}`}
+                        onChange={(id) => {
+                          const nextTheme = themeList.find((t) => t.id === id);
 
-                        if (!nextTheme) return;
+                          if (!nextTheme) return;
 
-                        setCss(nextTheme.css);
+                          setCss(nextTheme.css);
 
-                        if (view === "resume" && nextTheme.sample && isResumeSample(csv)) {
-                          setCsv(nextTheme.sample);
-                        }
-                      }}
-                      options={[
-                        ...themeList.map((t) => ({
-                          value: t.id,
-                          label: t.name,
-                          hint: t.hint ?? (t.pro ? "free account" : undefined),
-                        })),
-                      ]}
-                    />
-                  }
-                  language="css"
-                  value={css}
-                  collapsed={cssCollapsed}
-                  onToggle={() => setCssCollapsed((c) => !c)}
-                  onChange={onCssChange}
-                />
-              </>
-            )}
+                          if (view === "resume" && nextTheme.sample && isResumeSample(csv)) {
+                            setCsv(nextTheme.sample);
+                          }
+                        }}
+                        options={[
+                          ...themeList.map((t) => ({
+                            value: t.id,
+                            label: t.name,
+                            hint: t.hint ?? (t.pro ? "free account" : undefined),
+                          })),
+                        ]}
+                      />
+                    }
+                    language="css"
+                    value={css}
+                    collapsed={cssCollapsed}
+                    onToggle={() => setCssCollapsed((c) => !c)}
+                    onChange={onCssChange}
+                  />
+                </>
+              )}
+            </div>
           </div>
 
           {!simpleResumeMode && (
@@ -2019,10 +2024,9 @@ export default function Playground({
           )}
 
           <section
-            ref={simpleResumeMode ? simplePreviewSectionRef : undefined}
             className={`${
               simpleResumeMode
-                ? `h-[calc(100dvh-104px)] min-h-0 min-w-0 flex flex-col self-start overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#edf1e8] lg:sticky lg:top-[84px] lg:order-1 ${simpleMobilePreview ? "flex" : "hidden lg:flex"}`
+                ? `h-[calc(100dvh-104px)] min-h-0 min-w-0 flex flex-col self-start overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#edf1e8] min-[900px]:sticky min-[900px]:top-[84px] min-[900px]:order-1 ${simpleMobilePreview ? "flex" : "hidden min-[900px]:flex"}`
                 : "flex min-h-[65vh] min-w-px shrink-0 flex-col overflow-clip rounded-[12px] bg-surface lg:min-h-0 lg:flex-1"
             }`}
           >

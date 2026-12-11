@@ -2,15 +2,16 @@
 import { appendRow, writeCells, type SourceRecord } from "./table";
 import type { ResumeData, ResumeProfile } from "./types";
 
-const CONTACT_FIELDS = ["email", "phone", "location"] as const;
+const CONTACT_FIELDS = ["email", "phone", "location", "website", "linkedin"] as const;
 const PHONE_PATTERN = /^[+\d(][\d\s().+-]{5,}$/;
-const URL_PATTERN = /^(https?:\/\/|www\.)/i;
+const URL_PATTERN = /^(https?:\/\/|www\.|[\w-]+(?:\.[\w-]+)+(?:[/:?#]|$))/i;
+const LINKEDIN_URL_PATTERN = /^(?:https?:\/\/)?(?:www\.)?linkedin\.com(?:[/:?#]|$)/i;
 
-/** Links return `null`: the editor leaves those rows untouched. */
 function contactField(value: string): (typeof CONTACT_FIELDS)[number] | null {
   if (value.includes("@")) return "email";
   if (PHONE_PATTERN.test(value)) return "phone";
-  if (URL_PATTERN.test(value)) return null;
+  if (LINKEDIN_URL_PATTERN.test(value)) return "linkedin";
+  if (URL_PATTERN.test(value)) return "website";
   return "location";
 }
 
@@ -25,6 +26,8 @@ export function readProfile(records: {
     email: "",
     phone: "",
     location: "",
+    website: "",
+    linkedin: "",
     summary: "",
   };
   const profileRows: ResumeData["profileRows"] = {};
