@@ -10,7 +10,9 @@ import {
 
 const REQUIRED_COLUMNS = ["section", "title", "subtitle", "date", "details"] as const;
 type Column = (typeof REQUIRED_COLUMNS)[number];
-type ProfileField = "email" | "phone" | "location" | "summary";
+type ProfileField = "email" | "phone" | "location" | "website" | "linkedin" | "summary";
+const LINKEDIN_URL_PATTERN = /^(?:https?:\/\/)?(?:www\.)?linkedin\.com(?:[/:?#]|$)/i;
+const WEBSITE_URL_PATTERN = /^(https?:\/\/|www\.|[\w-]+(?:\.[\w-]+)+(?:[/:?#]|$))/i;
 
 export type ResumeEditorMode = "simple" | "advanced";
 export const RESUME_SECTION_IDS = [
@@ -62,7 +64,9 @@ export type ResumeProject = {
   sourceIndex: number | null;
   section: string;
   name: string;
+  subtitle: string;
   description: string;
+  meta: string;
 };
 export type ResumeEducation = {
   id: string;
@@ -88,6 +92,8 @@ export type ResumeProfile = {
   email: string;
   phone: string;
   location: string;
+  website: string;
+  linkedin: string;
   summary: string;
 };
 export type ResumeData = {
@@ -131,6 +137,8 @@ export function replaceResumeText(
         email: replace(data.profile.email),
         phone: replace(data.profile.phone),
         location: replace(data.profile.location),
+        website: replace(data.profile.website),
+        linkedin: replace(data.profile.linkedin),
         summary: replace(data.profile.summary),
       },
       jobs: data.jobs.map((job) => ({
@@ -144,7 +152,9 @@ export function replaceResumeText(
       projects: data.projects.map((project) => ({
         ...project,
         name: replace(project.name),
+        subtitle: replace(project.subtitle),
         description: replace(project.description),
+        meta: replace(project.meta),
       })),
       education: data.education.map((item) => ({
         ...item,
@@ -180,6 +190,24 @@ const splitItems = (value: string, preserveWhitespace = false) =>
     .split("|")
     .map((item) => (preserveWhitespace ? item : item.trim()))
     .filter((item) => (preserveWhitespace ? item.length > 0 : Boolean(item)));
+
+function readProjectFields(title: string, subtitle: string, meta: string, details: string) {
+  const legacyParts = details.split(" · ");
+  if (!subtitle && !meta && legacyParts.length >= 3) {
+    const descriptionEnd = legacyParts.findIndex(
+      (part, index) => index > 0 && /[.!?]$/.test(part.trim()),
+    );
+    if (descriptionEnd > 0 && descriptionEnd < legacyParts.length - 1) {
+      return {
+        name: title,
+        subtitle: legacyParts[0],
+        description: legacyParts.slice(1, descriptionEnd + 1).join(" · "),
+        meta: legacyParts.slice(descriptionEnd + 1).join(" · "),
+      };
+    }
+  }
+  return { name: title, subtitle, description: details, meta };
+}
 
 export function parseResume(
   csv: string,
@@ -218,6 +246,8 @@ export function parseResume(
     email: "",
     phone: "",
     location: "",
+    website: "",
+    linkedin: "",
     summary: "",
   };
   const profileRows: ResumeData["profileRows"] = {};
@@ -243,20 +273,33 @@ export function parseResume(
       profile.name = value("title");
       profile.title = value("subtitle");
       profileRows.name = sourceIndex;
-    } else if (section === "contact" || section === "email") {
+    } else if (
+      section === "contact" ||
+      section === "email" ||
+      section === "website" ||
+      section === "portfolio" ||
+      section === "github" ||
+      section === "linkedin"
+    ) {
       const contact = value("details");
       const normalizedContact = contact.trim();
       if (!normalizedContact && section === "contact") return;
       const field: ProfileField | null =
         section === "email"
           ? "email"
-          : normalizedContact.includes("@")
-            ? "email"
-            : isPhoneLike(normalizedContact)
-              ? "phone"
-              : /^(https?:\/\/|www\.)/i.test(normalizedContact)
-                ? null
-                : "location";
+          : section === "linkedin"
+            ? "linkedin"
+            : section === "website" || section === "portfolio" || section === "github"
+              ? "website"
+              : normalizedContact.includes("@")
+                ? "email"
+                : isPhoneLike(normalizedContact)
+                  ? "phone"
+                  : LINKEDIN_URL_PATTERN.test(normalizedContact)
+                    ? "linkedin"
+                    : WEBSITE_URL_PATTERN.test(normalizedContact)
+                      ? "website"
+                      : "location";
       if (field && profileRows[field] === undefined) {
         profile[field] = contact;
         profileRows[field] = sourceIndex;
@@ -287,8 +330,7 @@ export function parseResume(
         id: `project:${sourceIndex}`,
         sourceIndex,
         section: value("section"),
-        name: value("title"),
-        description: value("details"),
+        ...readProjectFields(value("title"), value("subtitle"), value("date"), value("details")),
       });
     } else if (/award|certif|honou?r/i.test(section)) {
       certificationRows.push(sourceIndex);
@@ -367,7 +409,7 @@ export function toCsv(data: ResumeData): string {
     set(row, "subtitle", data.profile.title);
   }
 
-  for (const field of ["email", "phone", "location"] as const) {
+  for (const field of ["email", "phone", "location", "website", "linkedin"] as const) {
     const sourceIndex = data.profileRows[field];
     if (sourceIndex === undefined) {
       if (data.profile[field]) {
@@ -379,6 +421,8 @@ export function toCsv(data: ResumeData): string {
     } else {
       if (field === "email") {
         set(rows[sourceIndex], "section", data.profile.email.includes("@") ? "Contact" : "Email");
+      } else if (field === "website" || field === "linkedin") {
+        set(rows[sourceIndex], "section", "Contact");
       }
       set(rows[sourceIndex], "details", data.profile[field]);
     }
@@ -425,6 +469,8 @@ export function toCsv(data: ResumeData): string {
         : [...(rows[project.sourceIndex] ?? [])];
     set(row, "section", project.section || "Projects");
     set(row, "title", project.name);
+    set(row, "subtitle", project.subtitle);
+    set(row, "date", project.meta);
     set(row, "details", project.description);
     if (project.sourceIndex === null) rows.push(row);
     else {
@@ -448,22 +494,22 @@ export function toCsv(data: ResumeData): string {
       rows[education.sourceIndex] = row;
       removed.delete(education.sourceIndex);
     }
+  }
 
-    for (const certification of data.certifications) {
-      const row =
-        certification.sourceIndex === null
-          ? Array.from({ length: data.sourceRows[0].length }, () => "")
-          : [...(rows[certification.sourceIndex] ?? [])];
-      set(row, "section", certification.section || "Certifications");
-      set(row, "title", certification.title);
-      set(row, "subtitle", certification.issuer);
-      set(row, "date", certification.date);
-      set(row, "details", certification.details);
-      if (certification.sourceIndex === null) rows.push(row);
-      else {
-        rows[certification.sourceIndex] = row;
-        removed.delete(certification.sourceIndex);
-      }
+  for (const certification of data.certifications) {
+    const row =
+      certification.sourceIndex === null
+        ? Array.from({ length: data.sourceRows[0].length }, () => "")
+        : [...(rows[certification.sourceIndex] ?? [])];
+    set(row, "section", certification.section || "Certifications");
+    set(row, "title", certification.title);
+    set(row, "subtitle", certification.issuer);
+    set(row, "date", certification.date);
+    set(row, "details", certification.details);
+    if (certification.sourceIndex === null) rows.push(row);
+    else {
+      rows[certification.sourceIndex] = row;
+      removed.delete(certification.sourceIndex);
     }
   }
 
@@ -476,7 +522,7 @@ export function toCsv(data: ResumeData): string {
 }
 
 export const DEFAULT_RESUME_STYLE: NormalizedResumeStyleSettings = {
-  accent: "#1d2733",
+  accent: "#000000",
   typography: "modern-sans",
   headingFont: "Plus Jakarta Sans",
   bodyFont: "Plus Jakarta Sans",

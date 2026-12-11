@@ -1140,10 +1140,10 @@ export default function LaunchPage() {
                 href="#data-control"
                 className="flex h-[48px] w-full items-center justify-center rounded-[8px] border border-[#e4e4e7] bg-white px-[22px] text-[14px] font-semibold text-[#111827] transition-colors hover:bg-[#f4f4f5] sm:w-auto sm:min-w-[224px]"
               >
-                See How CSV Editing Works
+                See How It Works
               </Link>
             </div>
-            <div className="mt-[24px] flex flex-wrap items-center justify-center gap-x-[20px] gap-y-[12px] text-[12px] text-[#657087] sm:text-[13px]">
+            {/* <div className="mt-[24px] flex flex-wrap items-center justify-center gap-x-[20px] gap-y-[12px] text-[12px] text-[#657087] sm:text-[13px]">
               <p>
                 Resume Builder &amp; CSV Editing:{" "}
                 <strong className="ml-[5px] text-[#353d50]">Available Now</strong>
@@ -1160,7 +1160,7 @@ export default function LaunchPage() {
               <p>
                 ATS Observer: <strong className="ml-[5px] text-[#353d50]">Coming Soon</strong>
               </p>
-            </div>
+            </div> */}
             <WorkspaceDemo accent={heroAccent} setAccent={setHeroAccent} />
           </div>
         </section>

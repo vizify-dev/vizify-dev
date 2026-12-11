@@ -15,6 +15,8 @@ export type ResumeProfile = {
   email: string;
   phone: string;
   location: string;
+  website: string;
+  linkedin: string;
   summary: string;
 };
 
@@ -35,7 +37,9 @@ export type ResumeJob = ResumeEntry & {
 
 export type ResumeProject = ResumeEntry & {
   name: string;
+  subtitle: string;
   description: string;
+  meta: string;
 };
 
 export type ResumeEducation = ResumeEntry & {
@@ -54,7 +58,9 @@ export type ResumeData = {
   /** The parsed CSV, header first. Kept so rows the editor does not manage survive a save. */
   sourceRows: string[][];
   columns: Record<ResumeColumn, number>;
-  profileRows: Partial<Record<"name" | "email" | "phone" | "location" | "summary", number>>;
+  profileRows: Partial<
+    Record<"name" | "email" | "phone" | "location" | "website" | "linkedin" | "summary", number>
+  >;
   jobRows: number[];
   skillRows: number[];
   projectRows: number[];

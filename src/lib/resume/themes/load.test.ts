@@ -12,6 +12,16 @@ describe("resume theme registry", () => {
     ]);
   });
 
+  it("lets Ledger use the full available page width", () => {
+    const ledger = loadResumeThemes().find(({ id }) => id === "resume-ledger");
+
+    expect(ledger?.css).toContain(".resume {\n  max-width: 100%;");
+    expect(ledger?.css).toContain(
+      "@media screen {\n  html body .resume {\n    width: 100% !important;\n    max-width: none !important;",
+    );
+    expect(ledger?.css).toContain(".resume .r-head {\n  margin: 0;");
+  });
+
   it("restores registered CSS and replaces retired themes with Plain", () => {
     const themes = [
       { id: "resume-ledger", css: ".resume--ledger {}" },

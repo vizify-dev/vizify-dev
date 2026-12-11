@@ -161,6 +161,28 @@ function splitWideTable(doc: Document, maxWidth = 980): void {
   originalContainer.remove();
 }
 
+function getResumePageSize(doc: Document): { widthMm: number; heightMm: number } {
+  const styles = doc.querySelector("#resume-styles")?.textContent ?? "";
+  const pageRules = Array.from(styles.matchAll(/@page\b[^{}]*\{([^{}]*)\}/gi)).reverse();
+  const paperSizes = {
+    A4: [210, 297],
+    Letter: [215.9, 279.4],
+  } as const;
+
+  for (const [, declarations] of pageRules) {
+    const size = /\bsize\s*:\s*(A4|Letter)\s*(portrait|landscape)?/i.exec(declarations);
+    if (!size) continue;
+
+    const paper = size[1].toLowerCase() === "letter" ? paperSizes.Letter : paperSizes.A4;
+    const landscape = size[2]?.toLowerCase() === "landscape";
+    return landscape
+      ? { widthMm: paper[1], heightMm: paper[0] }
+      : { widthMm: paper[0], heightMm: paper[1] };
+  }
+
+  return { widthMm: 210, heightMm: 297 };
+}
+
 /** Prints a static HTML document from a hidden frame (user picks "Save as PDF"). */
 export function printHtml(
   html: string,
@@ -179,22 +201,35 @@ export function printHtml(
   frame.onload = async () => {
     const win = frame.contentWindow;
     if (!win) return;
-    if (fitResumeToPage) win.document.documentElement.classList.add("is-printing");
+    const pageSize = fitResumeToPage ? getResumePageSize(win.document) : undefined;
+    if (pageSize) {
+      frame.style.width = `${pageSize.widthMm}mm`;
+      frame.style.height = `${pageSize.heightMm}mm`;
+      win.document.documentElement.classList.add("is-printing");
+    }
     await win.document.fonts.ready;
     await Promise.all(
       Array.from(win.document.images).map((image) => image.decode().catch(() => {})),
     );
-    if (fitResumeToPage) {
+    if (pageSize) {
       const resume = win.document.querySelector<HTMLElement>(".resume");
       if (resume) {
         if (resume.classList.contains("resume--uiux")) {
           resume.classList.add("is-printing");
         }
-        const pageHeight = (297 * 96) / 25.4;
-        const contentHeight = resume.offsetHeight;
-        const zoom = Math.min(1, (pageHeight * 0.985) / contentHeight);
+        const pageWidth = (pageSize.widthMm * 96) / 25.4;
+        const pageHeight = (pageSize.heightMm * 96) / 25.4;
+        const contentWidth = Math.max(resume.offsetWidth, resume.scrollWidth);
+        const contentHeight = Math.max(resume.offsetHeight, resume.scrollHeight);
+        const zoom = Math.min(
+          1,
+          (pageWidth * 0.985) / contentWidth,
+          (pageHeight * 0.985) / contentHeight,
+        );
         resume.style.zoom = String(zoom);
-        resume.style.width = `${210 / zoom}mm`;
+        const pageWidthAtZoom = `${pageSize.widthMm / zoom}mm`;
+        resume.style.setProperty("width", pageWidthAtZoom, "important");
+        resume.style.setProperty("max-width", pageWidthAtZoom, "important");
       }
     }
     if (fitTableWidth) splitWideTable(win.document);

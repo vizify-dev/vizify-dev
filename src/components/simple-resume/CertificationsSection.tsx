@@ -1,6 +1,6 @@
 import type { ResumeCertification } from "@/lib/resume/form";
 import SectionCard from "./SectionCard";
-import { fieldClass, labelClass, textAreaClass } from "./fieldStyles";
+import { fieldClass } from "./fieldStyles";
 
 function getSummary(certifications: ResumeCertification[]) {
   const summaries = certifications
@@ -33,51 +33,38 @@ export default function CertificationsSection({
     <SectionCard title="Certifications" summary={getSummary(certifications)}>
       <div className="space-y-[10px]">
         {certifications.map((item, index) => (
-          <article key={item.id} className="rounded-xl bg-sunken p-4">
-            <div className="grid gap-[10px] sm:grid-cols-2">
-              <label className={`${labelClass} sm:col-span-2`}>
-                Certification
-                <input
-                  className={fieldClass}
-                  value={item.title}
-                  placeholder="Certification or award"
-                  onChange={(event) => updateCertification(index, { title: event.target.value })}
-                />
-              </label>
-              <label className={labelClass}>
-                Issuer
-                <input
-                  className={fieldClass}
-                  value={item.issuer}
-                  placeholder="Issuing organization"
-                  onChange={(event) => updateCertification(index, { issuer: event.target.value })}
-                />
-              </label>
-              <label className={labelClass}>
-                Year
-                <input
-                  className={fieldClass}
-                  value={item.date}
-                  placeholder="e.g. 2024"
-                  onChange={(event) => updateCertification(index, { date: event.target.value })}
-                />
-              </label>
-              <label className={`${labelClass} sm:col-span-2`}>
-                Details
-                <textarea
-                  className={`${textAreaClass} min-h-[65px] resize-y`}
-                  value={item.details}
-                  placeholder="Optional details"
-                  onChange={(event) => updateCertification(index, { details: event.target.value })}
-                />
-              </label>
-            </div>
+          <article key={item.id} className="flex items-end gap-3 border-b border-[#EFEFE9] pb-4">
+            <input
+              aria-label="Certification name"
+              className={fieldClass}
+              value={item.title}
+              placeholder="Certification name"
+              onChange={(event) => updateCertification(index, { title: event.target.value })}
+            />
+            <input
+              aria-label="Year"
+              className={`${fieldClass} w-24 shrink-0`}
+              value={item.date}
+              placeholder="Year"
+              onChange={(event) => updateCertification(index, { date: event.target.value })}
+            />
             <button
               type="button"
-              className="mt-[8px] text-sm font-semibold text-red-700 hover:underline"
+              aria-label="Remove certification"
+              className="mb-1.5 flex h-[43px] w-9 shrink-0 items-center justify-center rounded-md text-[#66716B] transition-colors hover:bg-[#F6F5EF] hover:text-red-700"
               onClick={() => onChange(certifications.filter((_, current) => current !== index))}
             >
-              Remove certification
+              <svg
+                aria-hidden="true"
+                className="size-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
             </button>
           </article>
         ))}
@@ -100,7 +87,18 @@ export default function CertificationsSection({
           ])
         }
       >
-        + Add certification
+        <svg
+          aria-hidden="true"
+          className="size-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        Add certification
       </button>
     </SectionCard>
   );

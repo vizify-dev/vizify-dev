@@ -508,7 +508,9 @@ function createCsv(preset: ProfessionPresetDefinition): string {
       sourceIndex: null,
       section: "Projects",
       name: item.name,
-      description: [item.subtitle, item.description, item.meta].filter(Boolean).join(" · "),
+      subtitle: item.subtitle,
+      description: item.description,
+      meta: item.meta,
     })),
     education: preset.starterData.education.map((item) => ({
       id: item.id,

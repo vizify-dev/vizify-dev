@@ -45,6 +45,7 @@ function reportHeight() {
     var page = content ? content.querySelector(".resume") : null;
     var pageHeight = page ? Math.ceil(page.getBoundingClientRect().height) : 0;
     var bottom = content ? content.getBoundingClientRect().bottom + window.scrollY : 0;
+    var paddingTop = parseFloat(window.getComputedStyle(document.body).paddingTop) || 0;
     var paddingBottom = parseFloat(window.getComputedStyle(document.body).paddingBottom) || 0;
     var documentOverflow =
       document.documentElement.scrollHeight > document.documentElement.clientHeight
@@ -54,10 +55,10 @@ function reportHeight() {
       document.body.scrollHeight > document.body.clientHeight ? document.body.scrollHeight : 0;
     var height = Math.ceil(Math.max(
       pageHeight,
-      bottom + paddingBottom,
+      bottom - paddingTop,
       content ? content.scrollHeight : 0,
-      documentOverflow,
-      bodyOverflow
+      documentOverflow - paddingTop - paddingBottom,
+      bodyOverflow - paddingTop - paddingBottom
     ));
     window.parent.postMessage({ type: "vizify:resume-preview-height", height: height }, "*");
   });

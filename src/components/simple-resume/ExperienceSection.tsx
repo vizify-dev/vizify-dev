@@ -106,7 +106,7 @@ export default function ExperienceSection({
     : [];
 
   return (
-    <SectionCard title="Experience" summary={summarize(jobs)} defaultOpen>
+    <SectionCard title="Experience" summary={summarize(jobs)}>
       {job && (
         <>
           <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
@@ -128,34 +128,36 @@ export default function ExperienceSection({
                 onChange={(event) => updateJob({ company: event.target.value })}
               />
             </label>
-            <label className={labelClass}>
-              Dates
-              <input
-                className={fieldClass}
-                value={job.dates}
-                placeholder="e.g. 2022–Present"
-                onChange={(event) => updateJob({ dates: event.target.value })}
-              />
-            </label>
-            <button
-              type="button"
-              aria-label="Remove role"
-              className="mt-6 justify-self-end rounded-md p-2 text-[#66716B] transition-colors hover:bg-[#F6F5EF] hover:text-red-700"
-              onClick={removeJob}
-            >
-              <svg
-                aria-hidden="true"
-                className="size-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+            <div className="flex items-end gap-3 sm:col-span-2">
+              <label className={`${labelClass} flex-1`}>
+                Dates
+                <input
+                  className={fieldClass}
+                  value={job.dates}
+                  placeholder="e.g. 2022–Present"
+                  onChange={(event) => updateJob({ dates: event.target.value })}
+                />
+              </label>
+              <button
+                type="button"
+                aria-label="Remove role"
+                className="mb-1.5 flex h-[43px] w-9 shrink-0 items-center justify-center rounded-md text-[#66716B] transition-colors hover:bg-[#F6F5EF] hover:text-red-700"
+                onClick={removeJob}
               >
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
+                <svg
+                  aria-hidden="true"
+                  className="size-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
           </div>
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">

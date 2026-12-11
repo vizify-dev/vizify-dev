@@ -1,6 +1,6 @@
 import type { ResumeProject } from "@/lib/resume/form";
 import SectionCard from "./SectionCard";
-import { fieldClass, labelClass, textAreaClass } from "./fieldStyles";
+import { fieldClass, textAreaClass } from "./fieldStyles";
 
 function getSummary(projects: ResumeProject[]) {
   const summaries = projects
@@ -38,40 +38,66 @@ export default function ProjectsSection({
     <SectionCard title="Projects" summary={getSummary(projects)}>
       <div className="space-y-[10px]">
         {projects.map((project, index) => (
-          <article key={project.id} className="rounded-xl bg-sunken p-4">
-            <label className={labelClass}>
-              Project name
+          <article
+            key={project.id}
+            className="grid gap-x-3 gap-y-2 border-b border-[#EFEFE9] pb-4 sm:grid-cols-2"
+          >
+            <input
+              aria-label="Project name"
+              className={fieldClass}
+              value={project.name}
+              placeholder="Project name"
+              onChange={(event) => updateProject(index, { name: event.target.value })}
+            />
+            <input
+              aria-label="Short subtitle"
+              className={fieldClass}
+              value={project.subtitle}
+              placeholder="Short subtitle"
+              onChange={(event) => updateProject(index, { subtitle: event.target.value })}
+            />
+            <textarea
+              aria-label="Project description"
+              className={`${textAreaClass} min-h-[62px] resize-y sm:col-span-2`}
+              value={project.description.split("|").join("\n")}
+              placeholder="What did you build and what impact did it have?"
+              onChange={(event) =>
+                updateProject(index, { description: event.target.value.split(/\r?\n/).join("|") })
+              }
+            />
+            <div className="flex items-end gap-3 sm:col-span-2">
               <input
+                aria-label="Stack or metrics"
                 className={fieldClass}
-                value={project.name}
-                placeholder="Project name"
-                onChange={(event) => updateProject(index, { name: event.target.value })}
+                value={project.meta}
+                placeholder="Stack or metrics (e.g. React, Node.js)"
+                onChange={(event) => updateProject(index, { meta: event.target.value })}
               />
-            </label>
-            <label className={`${labelClass} mt-[10px]`}>
-              Description
-              <textarea
-                className={`${textAreaClass} min-h-[75px] resize-y`}
-                value={project.description.split("|").join("\n")}
-                placeholder="What did you build or achieve?"
-                onChange={(event) =>
-                  updateProject(index, { description: event.target.value.split(/\r?\n/).join("|") })
-                }
-              />
-            </label>
-            <button
-              type="button"
-              className="mt-[8px] text-sm font-semibold text-red-700 hover:underline"
-              onClick={() => onChange(projects.filter((_, current) => current !== index))}
-            >
-              Remove project
-            </button>
+              <button
+                type="button"
+                aria-label="Remove project"
+                className="mb-1.5 flex h-[43px] w-9 shrink-0 items-center justify-center rounded-md text-[#66716B] transition-colors hover:bg-[#F6F5EF] hover:text-red-700"
+                onClick={() => onChange(projects.filter((_, current) => current !== index))}
+              >
+                <svg
+                  aria-hidden="true"
+                  className="size-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
           </article>
         ))}
       </div>
       <button
         type="button"
-        className="mt-[12px] rounded-[7px] border border-line px-[11px] py-[7px] text-sm font-semibold text-ink hover:bg-sunken"
+        className="mt-[10px] inline-flex items-center gap-2 border-t border-[#EFEFE9] pt-3 text-sm font-semibold text-ink hover:text-[#284c3e]"
         onClick={() =>
           onChange([
             ...projects,
@@ -80,12 +106,25 @@ export default function ProjectsSection({
               sourceIndex: null,
               section: "Projects",
               name: "",
+              subtitle: "",
               description: "",
+              meta: "",
             },
           ])
         }
       >
-        + Add project
+        <svg
+          aria-hidden="true"
+          className="size-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        Add project
       </button>
     </SectionCard>
   );

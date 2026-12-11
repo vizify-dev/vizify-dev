@@ -219,10 +219,10 @@ export default function AdvancedPanel({
   }
 
   return (
-    <div className="m-4 flex min-w-0 flex-col">
+    <div className="m-4 flex min-w-0 flex-col min-[900px]:m-0 min-[900px]:min-h-0 min-[900px]:flex-1">
       <section
         aria-label="Advanced"
-        className="flex flex-col rounded-xl border border-[#e1e6dc] bg-white p-4 sm:p-5"
+        className="flex flex-col rounded-xl border border-[#e1e6dc] bg-white p-4 sm:p-5 min-[900px]:min-h-0 min-[900px]:flex-1"
       >
         <div
           role="tablist"

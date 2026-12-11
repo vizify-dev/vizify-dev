@@ -33,9 +33,16 @@ function ExperienceHarness() {
 }
 
 describe("experience section editor", () => {
+  it("starts collapsed", () => {
+    render(<ExperienceHarness />);
+
+    expect(screen.getByText("Experience").closest("details")).not.toHaveAttribute("open");
+  });
+
   it("navigates between roles and adds achievements to the selected role", async () => {
     const user = userEvent.setup();
     render(<ExperienceHarness />);
+    await user.click(screen.getByText("Experience"));
 
     expect(screen.getByRole("textbox", { name: "Job title" })).toHaveValue("Software Engineer");
     expect(screen.getByRole("textbox", { name: "Company" })).toHaveValue("Linear");
@@ -56,11 +63,24 @@ describe("experience section editor", () => {
   it("adds a new role and selects it for editing", async () => {
     const user = userEvent.setup();
     render(<ExperienceHarness />);
+    await user.click(screen.getByText("Experience"));
 
     await user.click(screen.getByRole("button", { name: "Add role" }));
 
     expect(screen.getByText("3 of 3 roles")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Job title" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "Company" })).toHaveValue("");
+  });
+
+  it("places the dates field and remove action in a full-width row", async () => {
+    render(<ExperienceHarness />);
+    await userEvent.click(screen.getByText("Experience"));
+
+    const dates = screen.getByRole("textbox", { name: "Dates" });
+    const removeRole = screen.getByRole("button", { name: "Remove role" });
+    const row = dates.closest("label")?.parentElement;
+
+    expect(row).toHaveClass("sm:col-span-2");
+    expect(row).toContainElement(removeRole);
   });
 });
