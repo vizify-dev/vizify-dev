@@ -9,14 +9,17 @@ import {
 
 export const VIEWS: View[] = ["table", "resume", "board", "cards", "certificates", "idcard"];
 export type Work = Record<View, { csv: string; css: string }>;
-
 export type Restored = Partial<
   Record<View, { csv: string | null; css: string | null; themeId: string | null }>
 >;
 
 const KEYS: Record<View, { csv: string; css: string; themeId: string }> = {
   table: { csv: "vizify:csv", css: "vizify:css", themeId: "vizify:theme" },
-  resume: { csv: "vizify:resume:csv", css: "vizify:resume:css", themeId: "vizify:resume:theme" },
+  resume: {
+    csv: "vizify:resume:csv",
+    css: "vizify:resume:css",
+    themeId: "vizify:resume:theme",
+  },
   idcard: { csv: "vizify:idcard:csv", css: "vizify:idcard:css", themeId: "vizify:idcard:theme" },
   board: { csv: "vizify:board:csv", css: "vizify:board:css", themeId: "vizify:board:theme" },
   cards: { csv: "vizify:cards:csv", css: "vizify:cards:css", themeId: "vizify:cards:theme" },
@@ -120,7 +123,6 @@ export function restore(): {
       const csv = localStorage.getItem(KEYS[currentView].csv);
       const css = localStorage.getItem(KEYS[currentView].css);
       const themeId = localStorage.getItem(KEYS[currentView].themeId);
-
       if (csv !== null || css !== null || themeId !== null) {
         work[currentView] = { csv, css, themeId };
       }
