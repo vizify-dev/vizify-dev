@@ -8,6 +8,7 @@ import type { User } from "@supabase/supabase-js";
 import AuthButton from "@/components/AuthButton";
 import Button from "@/components/Button";
 import Logo from "@/components/Logo";
+import SignIn from "@/components/SignIn";
 import { useUser } from "@/app/hooks/useUser";
 import {
   ApiError,
@@ -167,6 +168,7 @@ export default function Dashboard({
   const [migratingDraft, setMigratingDraft] = useState(false);
   const [migrationNotice, setMigrationNotice] = useState("");
   const [guestProjects, setGuestProjects] = useState<GuestProject[]>([]);
+  const [signInOpen, setSignInOpen] = useState(false);
   const newProjectRequestHandled = useRef(false);
 
   useEffect(() => {
@@ -449,7 +451,7 @@ export default function Dashboard({
         if (initial) localProjects = [initial];
       }
       if (localProjects.length >= GUEST_PROJECT_LIMIT) {
-        router.push("/sign-in?next=%2Fdashboard&intent=new-project");
+        setSignInOpen(true);
         return;
       }
 
@@ -467,7 +469,7 @@ export default function Dashboard({
         photo: selectedPreset ? "" : (source?.photo ?? ""),
       });
       if (!created) {
-        router.push("/sign-in?next=%2Fdashboard&intent=new-project");
+        setSignInOpen(true);
         return;
       }
       setGuestProjects(listGuestProjects());
@@ -668,268 +670,278 @@ export default function Dashboard({
   }
 
   if (!user) {
-    return withPanel(
-      <main
-        className={`${mode === "panel" ? "min-h-full" : "min-h-screen"} bg-[#ffffff] text-[#000000]`}
-      >
-        <header className="flex min-h-[64px] items-center justify-between gap-[20px] border-b border-white/10 bg-[#000000] px-[20px] text-white sm:px-[40px]">
-          <Link href="/" aria-label="Vizify home" className="shrink-0">
-            <Logo onDark />
-          </Link>
-          {mode === "page" && (
-            <nav
-              aria-label="Workspace"
-              className="hidden h-[64px] items-center gap-[28px] text-[13px] sm:flex"
-            >
-              <Link
-                href="/dashboard"
-                aria-current="page"
-                className="flex h-full items-center border-b-2 border-[#276ef1] font-semibold text-white"
-              >
-                Projects
-              </Link>
-              <Link href="/editor" className="text-white/70 transition-colors hover:text-white">
-                Resume Studio
-              </Link>
-              <Link href="/" className="text-white/70 transition-colors hover:text-white">
-                Overview
-              </Link>
-            </nav>
-          )}
-          {mode === "panel" ? (
-            <Button
-              variant="ghost"
-              className="!text-white hover:!bg-white/10"
-              aria-label="Close project manager"
-              onClick={onClose}
-            >
-              Close
-            </Button>
-          ) : (
-            <div className="flex items-center gap-[12px]">
-              <button
-                type="button"
-                onClick={() => openNewProject()}
-                className="hidden h-[38px] cursor-pointer items-center gap-[8px] rounded-[9px] bg-black px-[16px] text-[13px] font-semibold text-white transition-colors hover:bg-[#292929] sm:inline-flex"
-              >
-                <span aria-hidden="true">＋</span> New project
-              </button>
-              <span className="hidden text-[13px] font-medium text-white sm:inline">Guest</span>
-            </div>
-          )}
-        </header>
-        <section className="mx-auto max-w-[1200px] px-[20px] py-[40px] sm:px-[40px] sm:py-[44px]">
-          <p className="font-mono text-[12px] text-[#545454]">
-            <span className="font-sans font-medium text-[#276ef1]">Workspace</span>
-            <span className="mx-[8px]">·</span>
-            Local
-            <span className="mx-[8px]">·</span>
-            {guestProjects.length} / {GUEST_PROJECT_LIMIT} guest{" "}
-            {guestProjects.length === 1 ? "project" : "projects"} on this device
-          </p>
-          <div className="mt-[10px] flex flex-col justify-between gap-[18px] border-b border-[#e2e2e2] pb-[28px] sm:flex-row sm:items-end">
-            <div>
-              <h1 className="font-sans text-[34px] font-medium tracking-[-0.035em] text-[#000000] sm:text-[40px]">
-                Your projects.
-              </h1>
-              <p className="mt-[8px] max-w-[620px] text-[15px] leading-6 text-[#545454]">
-                Keep a clean master resume, duplicate it for every role you apply to, and switch
-                between versions without overwriting your base story.
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-[10px]">
-              <button
-                type="button"
-                onClick={() => openNewProject("tailored")}
-                className="inline-flex h-[42px] cursor-pointer items-center justify-center gap-[8px] rounded-[10px] border border-[#e2e2e2] bg-white px-[16px] text-[13px] font-semibold text-[#000000] transition-colors hover:bg-[#f6f6f6]"
-              >
-                <span aria-hidden="true">✣</span> Tailor for a job
-              </button>
-              <button
-                type="button"
-                onClick={() => openNewProject()}
-                className="inline-flex h-[42px] cursor-pointer items-center justify-center gap-[8px] rounded-[10px] bg-[#000000] px-[16px] text-[13px] font-semibold text-white transition-colors hover:bg-[#292929]"
-              >
-                <span aria-hidden="true">＋</span> New project
-              </button>
-            </div>
-          </div>
-
-          <section
-            className="border-b border-[#e2e2e2] py-[28px]"
-            aria-labelledby="guest-quick-start-title"
+    return (
+      <>
+        {signInOpen && <SignIn newProjectIntent onClose={() => setSignInOpen(false)} />}
+        {withPanel(
+          <main
+            className={`${mode === "panel" ? "min-h-full" : "min-h-screen"} bg-[#ffffff] text-[#000000]`}
           >
-            <div className="mb-[14px] flex flex-wrap items-baseline justify-between gap-[8px]">
-              <h2 id="guest-quick-start-title" className="text-[14px] font-semibold text-[#000000]">
-                Quick-start from a role template
-              </h2>
-              <p className="text-[12px] text-[#757575]">
-                Pre-ordered sections &amp; ATS-safe formatting
-              </p>
-            </div>
-            <div className="grid gap-[10px] sm:grid-cols-2 lg:grid-cols-3">
-              {PROFESSION_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => openNewProject("master", preset.id)}
-                  className="group flex min-h-[84px] cursor-pointer items-start justify-between rounded-[13px] border border-[#e2e2e2] bg-white px-[16px] py-[13px] transition-colors duration-200 hover:border-[#000000]"
+            <header className="flex min-h-[64px] items-center justify-between gap-[20px] border-b border-white/10 bg-[#000000] px-[20px] text-white sm:px-[40px]">
+              <Link href="/" aria-label="Vizify home" className="shrink-0">
+                <Logo onDark />
+              </Link>
+              {mode === "page" && (
+                <nav
+                  aria-label="Workspace"
+                  className="hidden h-[64px] items-center gap-[28px] text-[13px] sm:flex"
                 >
-                  <span>
-                    <span
-                      className="mb-[10px] block size-[10px] rounded-full"
-                      style={{ backgroundColor: preset.accentColor }}
-                    />
-                    <span className="block text-[14px] font-semibold text-[#000000]">
-                      {preset.label}
-                    </span>
-                    <span className="mt-[3px] block text-[12px] text-[#757575]">
-                      {preset.tagline}
-                    </span>
-                  </span>
-                  <span
-                    className="text-[18px] leading-none text-[#757575] transition-colors group-hover:text-[#000000]"
-                    aria-hidden="true"
+                  <Link
+                    href="/dashboard"
+                    aria-current="page"
+                    className="flex h-full items-center border-b-2 border-[#276ef1] font-semibold text-white"
                   >
-                    ＋
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <div className="mt-[24px] flex flex-col justify-between gap-[12px] lg:flex-row lg:items-center">
-            <div
-              className="flex w-fit items-center gap-[4px] rounded-[10px] border border-[#e2e2e2] bg-[#eeeeee] p-[4px]"
-              aria-label="Filter projects"
-            >
-              {(
-                [
-                  ["all", "All", guestProjects.length],
-                  [
-                    "master",
-                    "Master",
-                    guestProjects.filter((project) => /master/i.test(project.name)).length,
-                  ],
-                  [
-                    "tailored",
-                    "Tailored",
-                    guestProjects.filter((project) => !/master/i.test(project.name)).length,
-                  ],
-                ] as const
-              ).map(([filter, label, count]) => (
-                <button
-                  key={filter}
-                  type="button"
-                  aria-pressed={projectFilter === filter}
-                  onClick={() => setProjectFilter(filter)}
-                  className={`cursor-pointer rounded-[8px] px-[12px] py-[8px] text-[13px] transition-colors ${projectFilter === filter ? "bg-white font-semibold text-[#000000] shadow-sm" : "text-[#545454] hover:bg-white/70 hover:text-[#000000]"}`}
+                    Projects
+                  </Link>
+                  <Link href="/editor" className="text-white/70 transition-colors hover:text-white">
+                    Resume Studio
+                  </Link>
+                  <Link href="/" className="text-white/70 transition-colors hover:text-white">
+                    Overview
+                  </Link>
+                </nav>
+              )}
+              {mode === "panel" ? (
+                <Button
+                  variant="ghost"
+                  className="!text-white hover:!bg-white/10"
+                  aria-label="Close project manager"
+                  onClick={onClose}
                 >
-                  {label} <span className="ml-[3px] text-[11px] text-[#757575]">{count}</span>
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-col gap-[10px] sm:flex-row">
-              <label className="flex h-[42px] flex-1 items-center rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] transition-colors focus-within:border-[#276ef1] focus-within:ring-2 focus-within:ring-[#276ef1]/20">
-                <span className="sr-only">Search projects</span>
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search projects or roles..."
-                  className="w-full bg-transparent text-[14px] text-[#000000] outline-none placeholder:text-[#757575]"
-                />
-              </label>
-              <label className="flex h-[42px] items-center gap-[8px] rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] text-[13px] text-[#757575] transition-colors hover:border-[#000000]">
-                Sort
-                <select
-                  value={sortOrder}
-                  onChange={(event) => setSortOrder(event.target.value as SortOrder)}
-                  className="cursor-pointer bg-transparent font-semibold text-ink outline-none"
-                >
-                  <option value="updated">Recently updated</option>
-                  <option value="name">Name</option>
-                </select>
-              </label>
-            </div>
-          </div>
-
-          {visibleGuestProjects.length > 0 ? (
-            <div className="mt-[20px] grid gap-[20px] sm:grid-cols-2 lg:grid-cols-3">
-              {visibleGuestProjects.map((project) => (
-                <article
-                  key={project.id}
-                  className="group overflow-hidden rounded-[12px] border border-[#e2e2e2] bg-white transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#cbcbcb] hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.14)] active:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-                >
-                  <div className="relative flex h-[228px] items-start justify-center overflow-hidden bg-[#f6f6f6]">
-                    <ResumeProjectThumbnail
-                      csv={project.csv}
-                      css={project.css}
-                      defaultCss={defaultResumeCss}
-                    />
-                    <Link
-                      href={`/editor?guest=1&guestProject=${encodeURIComponent(project.id)}`}
-                      aria-label={`Open ${project.name} in studio`}
-                      className="absolute inset-0"
-                    />
-                    <div className="absolute inset-x-0 bottom-[12px] z-10 flex justify-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                      <Link
-                        href={`/editor?guest=1&guestProject=${encodeURIComponent(project.id)}`}
-                        className="inline-flex h-[38px] items-center gap-[7px] rounded-[9px] bg-[#000000] px-[14px] text-[13px] font-semibold text-white shadow-md hover:bg-[#292929]"
-                      >
-                        Open studio <span aria-hidden="true">↗</span>
-                      </Link>
-                    </div>
-                  </div>
-                  <div className="px-[16px] pt-[14px]">
-                    <h2 className="truncate text-[16px] font-semibold text-ink">{project.name}</h2>
-                    <p className="mt-[5px] truncate text-[12px] text-[#545454]">
-                      Resume · Saved on this device
-                    </p>
-                  </div>
-                  <div className="mt-[12px] flex items-center justify-between border-t border-[#f6f6f6] px-[16px] py-[9px]">
-                    <Link
-                      href={`/editor?guest=1&guestProject=${encodeURIComponent(project.id)}`}
-                      className="text-[13px] font-semibold text-[#276ef1] hover:underline"
-                    >
-                      Open project
-                    </Link>
-                    <span className="text-[11px] text-[#757575]">Local draft</span>
-                  </div>
-                </article>
-              ))}
-              <button
-                type="button"
-                onClick={() => openNewProject()}
-                className="grid min-h-[360px] cursor-pointer place-items-center rounded-[16px] border border-dashed border-[#cbcbcb] bg-white/40 text-center transition-colors duration-200 hover:border-[#000000] hover:bg-white"
-              >
-                <span>
-                  <span className="mx-auto grid size-[44px] place-items-center rounded-[14px] bg-[#eeeeee] text-[24px] text-[#000000]">
-                    +
-                  </span>
-                  <span className="mt-[12px] block text-[14px] font-semibold text-[#000000]">
-                    {guestProjects.length >= GUEST_PROJECT_LIMIT
-                      ? "Sign in to add more"
-                      : "Create new project"}
-                  </span>
-                  <span className="mt-[4px] block text-[12px] text-[#757575]">
-                    {guestProjects.length >= GUEST_PROJECT_LIMIT
-                      ? "Create an account to keep more projects."
-                      : "Start from a profession preset or clone an existing resume."}
-                  </span>
-                </span>
-              </button>
-            </div>
-          ) : (
-            <div className="mt-[32px] rounded-[12px] border border-[#e2e2e2] bg-white px-[24px] py-[56px] text-center">
-              <h2 className="text-[20px] font-bold text-ink">No projects match your search</h2>
-              <p className="mt-[8px] text-[14px] text-ink3">
-                Try another search or choose a different filter.
+                  Close
+                </Button>
+              ) : (
+                <div className="flex items-center gap-[12px]">
+                  <button
+                    type="button"
+                    onClick={() => openNewProject()}
+                    className="hidden h-[38px] cursor-pointer items-center gap-[8px] rounded-[9px] bg-black px-[16px] text-[13px] font-semibold text-white transition-colors hover:bg-[#292929] sm:inline-flex"
+                  >
+                    <span aria-hidden="true">＋</span> New project
+                  </button>
+                  <span className="hidden text-[13px] font-medium text-white sm:inline">Guest</span>
+                </div>
+              )}
+            </header>
+            <section className="mx-auto max-w-[1200px] px-[20px] py-[40px] sm:px-[40px] sm:py-[44px]">
+              <p className="font-mono text-[12px] text-[#545454]">
+                <span className="font-sans font-medium text-[#276ef1]">Workspace</span>
+                <span className="mx-[8px]">·</span>
+                Local
+                <span className="mx-[8px]">·</span>
+                {guestProjects.length} / {GUEST_PROJECT_LIMIT} guest{" "}
+                {guestProjects.length === 1 ? "project" : "projects"} on this device
               </p>
-            </div>
-          )}
-        </section>
-      </main>,
+              <div className="mt-[10px] flex flex-col justify-between gap-[18px] border-b border-[#e2e2e2] pb-[28px] sm:flex-row sm:items-end">
+                <div>
+                  <h1 className="font-sans text-[34px] font-medium tracking-[-0.035em] text-[#000000] sm:text-[40px]">
+                    Your projects.
+                  </h1>
+                  <p className="mt-[8px] max-w-[620px] text-[15px] leading-6 text-[#545454]">
+                    Keep a clean master resume, duplicate it for every role you apply to, and switch
+                    between versions without overwriting your base story.
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => openNewProject("tailored")}
+                    className="inline-flex h-[42px] cursor-pointer items-center justify-center gap-[8px] rounded-[10px] border border-[#e2e2e2] bg-white px-[16px] text-[13px] font-semibold text-[#000000] transition-colors hover:bg-[#f6f6f6]"
+                  >
+                    <span aria-hidden="true">✣</span> Tailor for a job
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openNewProject()}
+                    className="inline-flex h-[42px] cursor-pointer items-center justify-center gap-[8px] rounded-[10px] bg-[#000000] px-[16px] text-[13px] font-semibold text-white transition-colors hover:bg-[#292929]"
+                  >
+                    <span aria-hidden="true">＋</span> New project
+                  </button>
+                </div>
+              </div>
+
+              <section
+                className="border-b border-[#e2e2e2] py-[28px]"
+                aria-labelledby="guest-quick-start-title"
+              >
+                <div className="mb-[14px] flex flex-wrap items-baseline justify-between gap-[8px]">
+                  <h2
+                    id="guest-quick-start-title"
+                    className="text-[14px] font-semibold text-[#000000]"
+                  >
+                    Quick-start from a role template
+                  </h2>
+                  <p className="text-[12px] text-[#757575]">
+                    Pre-ordered sections &amp; ATS-safe formatting
+                  </p>
+                </div>
+                <div className="grid gap-[10px] sm:grid-cols-2 lg:grid-cols-3">
+                  {PROFESSION_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => openNewProject("master", preset.id)}
+                      className="group flex min-h-[84px] cursor-pointer items-start justify-between rounded-[13px] border border-[#e2e2e2] bg-white px-[16px] py-[13px] transition-colors duration-200 hover:border-[#000000]"
+                    >
+                      <span>
+                        <span
+                          className="mb-[10px] block size-[10px] rounded-full"
+                          style={{ backgroundColor: preset.accentColor }}
+                        />
+                        <span className="block text-[14px] font-semibold text-[#000000]">
+                          {preset.label}
+                        </span>
+                        <span className="mt-[3px] block text-[12px] text-[#757575]">
+                          {preset.tagline}
+                        </span>
+                      </span>
+                      <span
+                        className="text-[18px] leading-none text-[#757575] transition-colors group-hover:text-[#000000]"
+                        aria-hidden="true"
+                      >
+                        ＋
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <div className="mt-[24px] flex flex-col justify-between gap-[12px] lg:flex-row lg:items-center">
+                <div
+                  className="flex w-fit items-center gap-[4px] rounded-[10px] border border-[#e2e2e2] bg-[#eeeeee] p-[4px]"
+                  aria-label="Filter projects"
+                >
+                  {(
+                    [
+                      ["all", "All", guestProjects.length],
+                      [
+                        "master",
+                        "Master",
+                        guestProjects.filter((project) => /master/i.test(project.name)).length,
+                      ],
+                      [
+                        "tailored",
+                        "Tailored",
+                        guestProjects.filter((project) => !/master/i.test(project.name)).length,
+                      ],
+                    ] as const
+                  ).map(([filter, label, count]) => (
+                    <button
+                      key={filter}
+                      type="button"
+                      aria-pressed={projectFilter === filter}
+                      onClick={() => setProjectFilter(filter)}
+                      className={`cursor-pointer rounded-[8px] px-[12px] py-[8px] text-[13px] transition-colors ${projectFilter === filter ? "bg-white font-semibold text-[#000000] shadow-sm" : "text-[#545454] hover:bg-white/70 hover:text-[#000000]"}`}
+                    >
+                      {label} <span className="ml-[3px] text-[11px] text-[#757575]">{count}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-col gap-[10px] sm:flex-row">
+                  <label className="flex h-[42px] flex-1 items-center rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] transition-colors focus-within:border-[#276ef1] focus-within:ring-2 focus-within:ring-[#276ef1]/20">
+                    <span className="sr-only">Search projects</span>
+                    <input
+                      type="search"
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                      placeholder="Search projects or roles..."
+                      className="w-full bg-transparent text-[14px] text-[#000000] outline-none placeholder:text-[#757575]"
+                    />
+                  </label>
+                  <label className="flex h-[42px] items-center gap-[8px] rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] text-[13px] text-[#757575] transition-colors hover:border-[#000000]">
+                    Sort
+                    <select
+                      value={sortOrder}
+                      onChange={(event) => setSortOrder(event.target.value as SortOrder)}
+                      className="cursor-pointer bg-transparent font-semibold text-ink outline-none"
+                    >
+                      <option value="updated">Recently updated</option>
+                      <option value="name">Name</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              {visibleGuestProjects.length > 0 ? (
+                <div className="mt-[20px] grid gap-[20px] sm:grid-cols-2 lg:grid-cols-3">
+                  {visibleGuestProjects.map((project) => (
+                    <article
+                      key={project.id}
+                      className="group overflow-hidden rounded-[12px] border border-[#e2e2e2] bg-white transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#cbcbcb] hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.14)] active:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                    >
+                      <div className="relative flex h-[228px] items-start justify-center overflow-hidden bg-[#f6f6f6]">
+                        <ResumeProjectThumbnail
+                          csv={project.csv}
+                          css={project.css}
+                          defaultCss={defaultResumeCss}
+                        />
+                        <Link
+                          href={`/editor?guest=1&guestProject=${encodeURIComponent(project.id)}`}
+                          aria-label={`Open ${project.name} in studio`}
+                          className="absolute inset-0"
+                        />
+                        <div className="absolute inset-x-0 bottom-[12px] z-10 flex justify-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                          <Link
+                            href={`/editor?guest=1&guestProject=${encodeURIComponent(project.id)}`}
+                            className="inline-flex h-[38px] items-center gap-[7px] rounded-[9px] bg-[#000000] px-[14px] text-[13px] font-semibold text-white shadow-md hover:bg-[#292929]"
+                          >
+                            Open studio <span aria-hidden="true">↗</span>
+                          </Link>
+                        </div>
+                      </div>
+                      <div className="px-[16px] pt-[14px]">
+                        <h2 className="truncate text-[16px] font-semibold text-ink">
+                          {project.name}
+                        </h2>
+                        <p className="mt-[5px] truncate text-[12px] text-[#545454]">
+                          Resume · Saved on this device
+                        </p>
+                      </div>
+                      <div className="mt-[12px] flex items-center justify-between border-t border-[#f6f6f6] px-[16px] py-[9px]">
+                        <Link
+                          href={`/editor?guest=1&guestProject=${encodeURIComponent(project.id)}`}
+                          className="text-[13px] font-semibold text-[#276ef1] hover:underline"
+                        >
+                          Open project
+                        </Link>
+                        <span className="text-[11px] text-[#757575]">Local draft</span>
+                      </div>
+                    </article>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => openNewProject()}
+                    className="grid min-h-[360px] cursor-pointer place-items-center rounded-[16px] border border-dashed border-[#cbcbcb] bg-white/40 text-center transition-colors duration-200 hover:border-[#000000] hover:bg-white"
+                  >
+                    <span>
+                      <span className="mx-auto grid size-[44px] place-items-center rounded-[14px] bg-[#eeeeee] text-[24px] text-[#000000]">
+                        +
+                      </span>
+                      <span className="mt-[12px] block text-[14px] font-semibold text-[#000000]">
+                        {guestProjects.length >= GUEST_PROJECT_LIMIT
+                          ? "Sign in to add more"
+                          : "Create new project"}
+                      </span>
+                      <span className="mt-[4px] block text-[12px] text-[#757575]">
+                        {guestProjects.length >= GUEST_PROJECT_LIMIT
+                          ? "Create an account to keep more projects."
+                          : "Start from a profession preset or clone an existing resume."}
+                      </span>
+                    </span>
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-[32px] rounded-[12px] border border-[#e2e2e2] bg-white px-[24px] py-[56px] text-center">
+                  <h2 className="text-[20px] font-bold text-ink">No projects match your search</h2>
+                  <p className="mt-[8px] text-[14px] text-ink3">
+                    Try another search or choose a different filter.
+                  </p>
+                </div>
+              )}
+            </section>
+          </main>,
+        )}
+      </>
     );
   }
 
@@ -1161,740 +1173,751 @@ export default function Dashboard({
     );
   }
 
-  return withPanel(
-    <main className="min-h-screen bg-[#ffffff] text-[#000000]">
-      <header className="flex min-h-[64px] items-center justify-between gap-[20px] border-b border-white/10 bg-[#000000] px-[20px] text-white sm:px-[40px]">
-        <Link href="/" aria-label="Vizify home" className="shrink-0">
-          <Logo onDark />
-        </Link>
-        <nav
-          aria-label="Workspace"
-          className="hidden h-[64px] items-center gap-[28px] text-[13px] sm:flex"
-        >
-          <Link
-            href="/dashboard"
-            aria-current="page"
-            className="flex h-full items-center border-b-2 border-[#276ef1] font-semibold text-white"
-          >
-            Projects
-          </Link>
-          <Link href="/editor" className="text-white/70 transition-colors hover:text-white">
-            Resume Studio
-          </Link>
-          <Link href="/" className="text-white/70 transition-colors hover:text-white">
-            Overview
-          </Link>
-        </nav>
-        <div className="flex items-center gap-[12px]">
-          <button
-            type="button"
-            onClick={() => openNewProject()}
-            disabled={busy}
-            className="hidden h-[38px] cursor-pointer items-center gap-[8px] rounded-[9px] bg-black px-[16px] text-[13px] font-semibold text-white transition-colors hover:bg-[#292929] disabled:opacity-60 sm:inline-flex"
-          >
-            <span aria-hidden="true">＋</span> New project
-          </button>
-          <AuthButton
-            user={user}
-            activeResumeHref={activeResumeHref}
-            onSignOut={() => router.refresh()}
-          />
-        </div>
-      </header>
-
-      <section className="mx-auto max-w-[1200px] px-[20px] py-[40px] sm:px-[40px] sm:py-[44px]">
-        {(migratingDraft || migrationNotice) && (
-          <div
-            role={migrationNotice ? "status" : undefined}
-            className="mb-[24px] rounded-[10px] border border-[#e2e2e2] bg-white px-[16px] py-[12px] text-[13px] text-[#545454]"
-          >
-            {migratingDraft ? "Saving your guest draft to this workspace…" : migrationNotice}
-          </div>
-        )}
-        <p className="font-mono text-[12px] text-[#545454]">
-          <span className="font-sans font-medium text-[#276ef1]">Workspace</span>
-          <span className="mx-[8px]">·</span>
-          {user?.email ?? accountName}
-          <span className="mx-[8px]">·</span>
-          {projects.length} {projects.length === 1 ? "project" : "projects"} synced
-        </p>
-        <div className="mt-[10px] flex flex-col justify-between gap-[18px] border-b border-[#e2e2e2] pb-[28px] sm:flex-row sm:items-end">
-          <div>
-            <h1 className="font-sans text-[34px] font-medium tracking-[-0.035em] text-[#000000] sm:text-[40px]">
-              Your projects.
-            </h1>
-            <p className="mt-[8px] max-w-[620px] text-[15px] leading-6 text-[#545454]">
-              Keep a clean master resume, duplicate it for every role you apply to, and switch
-              between versions without overwriting your base story.
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-[10px]">
-            <button
-              type="button"
-              onClick={() => openNewProject("tailored")}
-              className="inline-flex h-[42px] cursor-pointer items-center justify-center gap-[8px] rounded-[10px] border border-[#e2e2e2] bg-white px-[16px] text-[13px] font-semibold text-[#000000] transition-colors hover:bg-[#f6f6f6]"
+  return (
+    <>
+      {signInOpen && <SignIn newProjectIntent onClose={() => setSignInOpen(false)} />}
+      {withPanel(
+        <main className="min-h-screen bg-[#ffffff] text-[#000000]">
+          <header className="flex min-h-[64px] items-center justify-between gap-[20px] border-b border-white/10 bg-[#000000] px-[20px] text-white sm:px-[40px]">
+            <Link href="/" aria-label="Vizify home" className="shrink-0">
+              <Logo onDark />
+            </Link>
+            <nav
+              aria-label="Workspace"
+              className="hidden h-[64px] items-center gap-[28px] text-[13px] sm:flex"
             >
-              <span aria-hidden="true">✣</span> Tailor for a job
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => openNewProject()}
-              className="inline-flex h-[42px] cursor-pointer items-center justify-center gap-[8px] rounded-[10px] bg-[#000000] px-[16px] text-[13px] font-semibold text-white transition-colors hover:bg-[#292929] disabled:opacity-60"
-            >
-              <span aria-hidden="true">＋</span> New project
-            </button>
-          </div>
-        </div>
-
-        <section
-          className="border-b border-[#e2e2e2] py-[28px]"
-          aria-labelledby="quick-start-title"
-        >
-          <div className="mb-[14px] flex flex-wrap items-baseline justify-between gap-[8px]">
-            <h2 id="quick-start-title" className="text-[14px] font-semibold text-[#000000]">
-              Quick-start from a role template
-            </h2>
-            <p className="text-[12px] text-[#757575]">
-              Pre-ordered sections &amp; ATS-safe formatting
-            </p>
-          </div>
-          <div className="grid gap-[10px] sm:grid-cols-2 lg:grid-cols-3">
-            {PROFESSION_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => openNewProject("master", preset.id)}
-                className="group flex min-h-[84px] cursor-pointer items-start justify-between rounded-[13px] border border-[#e2e2e2] bg-white px-[16px] py-[13px] transition-colors duration-200 hover:border-[#000000]"
+              <Link
+                href="/dashboard"
+                aria-current="page"
+                className="flex h-full items-center border-b-2 border-[#276ef1] font-semibold text-white"
               >
-                <span>
-                  <span
-                    className="mb-[10px] block size-[10px] rounded-full"
-                    style={{ backgroundColor: preset.accentColor }}
-                  />
-                  <span className="block text-[14px] font-semibold text-[#000000]">
-                    {preset.label}
-                  </span>
-                  <span className="mt-[3px] block text-[12px] text-[#757575]">
-                    {preset.tagline}
-                  </span>
-                </span>
-                <span
-                  className="text-[18px] leading-none text-[#757575] transition-colors group-hover:text-[#000000]"
-                  aria-hidden="true"
-                >
-                  ＋
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {actionError && (
-          <p
-            role="alert"
-            className="mt-[20px] rounded-[8px] border border-red-200 bg-red-50 px-[14px] py-[10px] text-[14px] text-red-700"
-          >
-            {actionError}
-          </p>
-        )}
-
-        <div className="mt-[24px] flex flex-col justify-between gap-[12px] lg:flex-row lg:items-center">
-          <div
-            className="flex w-fit items-center gap-[4px] rounded-[10px] border border-[#e2e2e2] bg-[#eeeeee] p-[4px]"
-            aria-label="Filter projects"
-          >
-            {(
-              [
-                ["all", "All", projects.length],
-                ["master", "Master", masterProjects.length],
-                ["tailored", "Tailored", tailoredProjects.length],
-              ] as const
-            ).map(([filter, label, count]) => (
-              <button
-                key={filter}
-                type="button"
-                aria-pressed={projectFilter === filter}
-                onClick={() => setProjectFilter(filter)}
-                className={`cursor-pointer rounded-[8px] px-[12px] py-[8px] text-[13px] transition-colors ${projectFilter === filter ? "bg-white font-semibold text-[#000000] shadow-sm" : "text-[#545454] hover:bg-white/70 hover:text-[#000000]"}`}
-              >
-                {label} <span className="ml-[3px] text-[11px] text-[#757575]">{count}</span>
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-col gap-[10px] sm:flex-row">
-            <label className="flex h-[42px] flex-1 items-center rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] transition-colors focus-within:border-[#276ef1] focus-within:ring-2 focus-within:ring-[#276ef1]/20">
-              <span className="sr-only">Search projects</span>
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search projects or roles..."
-                className="w-full bg-transparent text-[14px] text-[#000000] outline-none placeholder:text-[#757575]"
-              />
-            </label>
-            <label className="flex h-[42px] items-center gap-[8px] rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] text-[13px] text-[#757575] transition-colors hover:border-[#000000]">
-              Sort
-              <select
-                value={sortOrder}
-                onChange={(event) => setSortOrder(event.target.value as SortOrder)}
-                className="cursor-pointer bg-transparent font-semibold text-ink outline-none"
-              >
-                <option value="updated">Recently updated</option>
-                <option value="name">Name</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        {loading && initialProjects === undefined ? (
-          <div
-            className="mt-[32px] grid gap-[16px] sm:grid-cols-2 lg:grid-cols-3"
-            aria-label="Loading projects"
-          >
-            {[0, 1, 2].map((item) => (
-              <div
-                key={item}
-                className="h-[240px] viz-skeleton rounded-[12px] border border-[#e2e2e2]"
-              />
-            ))}
-          </div>
-        ) : loadError ? (
-          <div className="mt-[32px] rounded-[12px] border border-[#e2e2e2] bg-white p-[28px] text-center">
-            <p role="alert" className="text-[14px] text-red-700">
-              {loadError}
-            </p>
-            <Button
-              className="mt-[16px]"
-              onClick={() => {
-                setLoading(true);
-                setRefreshKey((key) => key + 1);
-              }}
-            >
-              Try again
-            </Button>
-          </div>
-        ) : visibleProjects.length === 0 ? (
-          projects.length === 0 ? (
-            <div className="mt-[20px] grid gap-[20px] sm:grid-cols-2 lg:grid-cols-3">
+                Projects
+              </Link>
+              <Link href="/editor" className="text-white/70 transition-colors hover:text-white">
+                Resume Studio
+              </Link>
+              <Link href="/" className="text-white/70 transition-colors hover:text-white">
+                Overview
+              </Link>
+            </nav>
+            <div className="flex items-center gap-[12px]">
               <button
                 type="button"
                 onClick={() => openNewProject()}
                 disabled={busy}
-                className="grid min-h-[360px] cursor-pointer place-items-center rounded-[16px] border border-dashed border-[#cbcbcb] bg-white/40 text-center transition-colors duration-200 hover:border-[#000000] hover:bg-white disabled:cursor-wait disabled:opacity-60"
+                className="hidden h-[38px] cursor-pointer items-center gap-[8px] rounded-[9px] bg-black px-[16px] text-[13px] font-semibold text-white transition-colors hover:bg-[#292929] disabled:opacity-60 sm:inline-flex"
               >
-                <span>
-                  <span className="mx-auto grid size-[44px] place-items-center rounded-[14px] bg-[#eeeeee] text-[24px] text-[#000000]">
-                    +
-                  </span>
-                  <span className="mt-[12px] block text-[14px] font-semibold text-[#000000]">
-                    Create new project
-                  </span>
-                  <span className="mt-[4px] block text-[12px] text-[#757575]">
-                    Start from a profession preset or clone an existing resume for a new role.
-                  </span>
-                </span>
+                <span aria-hidden="true">＋</span> New project
               </button>
+              <AuthButton
+                user={user}
+                activeResumeHref={activeResumeHref}
+                onSignOut={() => router.refresh()}
+              />
             </div>
-          ) : (
-            <div className="mt-[32px] rounded-[12px] border border-[#e2e2e2] bg-white px-[24px] py-[56px] text-center">
-              <h2 className="text-[20px] font-bold text-ink">No projects match your search</h2>
-              <p className="mx-auto mt-[8px] max-w-[420px] text-[14px] leading-6 text-ink3">
-                Try another search or clear the field to see all projects.
-              </p>
-            </div>
-          )
-        ) : (
-          <div className="mt-[20px] grid gap-[20px] sm:grid-cols-2 lg:grid-cols-3">
-            {visibleProjects.map((project) => (
-              <article
-                key={project.id}
-                className="group overflow-hidden rounded-[12px] border border-[#e2e2e2] bg-white transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#cbcbcb] hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.14)] active:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-              >
-                <div className="relative flex h-[228px] items-start justify-center overflow-hidden bg-[#f6f6f6]">
-                  {project.view === "resume" ? (
-                    <ResumeProjectThumbnail
-                      csv={project.csv}
-                      css={project.css}
-                      defaultCss={defaultResumeCss}
-                    />
-                  ) : (
-                    <div className="h-[280px] w-[68%] min-w-[210px] bg-white px-[18px] pt-[15px] shadow-[0_1px_4px_rgba(19,33,26,0.12)]">
-                      <p className="truncate text-[11px] font-semibold text-[#1f1f1f]">
-                        {project.name}
-                      </p>
-                      <p className="mt-[3px] text-[5px] uppercase tracking-[0.12em] text-[#276ef1]">
-                        {viewNames[project.view]}
-                      </p>
-                      <div className="mt-[9px] h-px bg-[#e2e2e2]" />
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    aria-label={`Open ${project.name} in studio`}
-                    onClick={() => openProject(project)}
-                    disabled={busy}
-                    className="absolute inset-0 cursor-pointer disabled:cursor-wait"
-                  />
-                  <div className="absolute inset-x-0 bottom-[12px] z-10 flex justify-center gap-[8px] opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                    <button
-                      type="button"
-                      onClick={() => openProject(project)}
-                      disabled={busy}
-                      className="inline-flex h-[38px] cursor-pointer items-center gap-[7px] rounded-[9px] bg-[#000000] px-[14px] text-[13px] font-semibold text-white shadow-md hover:bg-[#292929] disabled:opacity-60"
-                    >
-                      Open studio <span aria-hidden="true">↗</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void duplicate(project)}
-                      disabled={busy}
-                      className="inline-flex h-[38px] cursor-pointer items-center gap-[7px] rounded-[9px] border border-[#e2e2e2] bg-white px-[14px] text-[13px] font-semibold text-[#000000] shadow-md hover:bg-[#ffffff] disabled:opacity-60"
-                    >
-                      <span aria-hidden="true">▢</span> Duplicate
-                    </button>
-                  </div>
-                </div>
+          </header>
 
-                <div className="px-[16px] pt-[14px]">
-                  {editingProjectId === project.id ? (
-                    <div className="flex items-center gap-[8px]">
-                      <input
-                        autoFocus
-                        aria-label="Project name"
-                        maxLength={100}
-                        value={editProjectName}
-                        onChange={(event) => setEditProjectName(event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            void rename(project);
-                          } else if (event.key === "Escape") {
-                            cancelRename();
-                          }
-                        }}
-                        className="h-[40px] min-w-0 flex-1 rounded-[10px] border border-[#276ef1] bg-[#ffffff] px-[12px] text-[16px] font-semibold text-ink outline-none ring-2 ring-[#276ef1]/20"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Save project name"
-                        title="Save project name"
-                        onClick={() => void rename(project)}
-                        disabled={busy}
-                        className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[6px] text-[#000000] hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-[#276ef1] disabled:opacity-50"
-                      >
-                        <svg
-                          viewBox="0 0 20 20"
-                          className="size-[18px]"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          aria-hidden="true"
-                        >
-                          <path d="m3.5 10 4.2 4.2L16.5 5.5" />
-                        </svg>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Cancel project rename"
-                        title="Cancel"
-                        onClick={cancelRename}
-                        disabled={busy}
-                        className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[6px] text-[#545454] hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-[#276ef1] disabled:opacity-50"
-                      >
-                        <svg
-                          viewBox="0 0 20 20"
-                          className="size-[18px]"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.6"
-                          aria-hidden="true"
-                        >
-                          <path d="m5 5 10 10M15 5 5 15" />
-                        </svg>
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-start justify-between gap-[10px]">
-                      <h2 className="truncate text-[16px] font-semibold text-ink">
-                        {getProjectDisplayName(project)}
-                      </h2>
-                      {/master/i.test(project.name) && (
-                        <span className="shrink-0 font-mono text-[10px] text-[#276ef1]">
-                          Current
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  <p className="mt-[5px] truncate text-[12px] text-[#545454]">
-                    {/master/i.test(project.name) ? "Master" : "Tailored"}
-                    <span className="mx-[6px]">·</span>
-                    {PROFESSION_PRESETS.find((preset) =>
-                      project.name
-                        .toLocaleLowerCase()
-                        .includes(preset.shortLabel.toLocaleLowerCase()),
-                    )?.shortLabel ?? viewNames[project.view]}
-                    <span className="mx-[6px]">·</span>
-                    A4
-                    <span className="mx-[6px]">·</span>
-                    <span suppressHydrationWarning>{formatUpdatedAt(project.updatedAt)}</span>
-                  </p>
-                </div>
-
-                <div className="mt-[12px] flex items-center justify-between border-t border-[#f6f6f6] px-[16px] py-[9px]">
-                  <button
-                    type="button"
-                    onClick={() => openProject(project)}
-                    disabled={busy}
-                    className="cursor-pointer text-[13px] font-semibold text-[#276ef1] hover:underline disabled:opacity-50"
-                  >
-                    Open project
-                  </button>
-                  <div className="flex items-center gap-[4px]">
-                    <button
-                      type="button"
-                      aria-label={`Rename ${project.name}`}
-                      title="Rename project"
-                      onClick={() => startRename(project)}
-                      disabled={busy}
-                      className="grid size-[30px] cursor-pointer place-items-center rounded-[7px] text-[#545454] hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-[#276ef1] disabled:opacity-50"
-                    >
-                      <svg
-                        viewBox="0 0 20 20"
-                        className="size-[15px]"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        aria-hidden="true"
-                      >
-                        <path d="m12.8 3.2 4 4M3 17l3.7-.8L17 5.9 14.1 3 3.8 13.3 3 17Z" />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Duplicate ${project.name}`}
-                      title="Duplicate project"
-                      onClick={() => void duplicate(project)}
-                      disabled={busy}
-                      className="grid size-[30px] cursor-pointer place-items-center rounded-[7px] text-[#545454] hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-[#276ef1] disabled:opacity-50"
-                    >
-                      <svg
-                        viewBox="0 0 20 20"
-                        className="size-[15px]"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        aria-hidden="true"
-                      >
-                        <rect x="7" y="6" width="10" height="11" rx="1.5" />
-                        <path d="M13 6V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v8A1.5 1.5 0 0 0 4.5 14H7" />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Export ${project.name} as HTML`}
-                      title="Export as HTML"
-                      onClick={() => void exportHtml(project)}
-                      disabled={busy}
-                      className="grid size-[30px] cursor-pointer place-items-center rounded-[7px] text-[#545454] hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-[#276ef1] disabled:opacity-50"
-                    >
-                      <svg
-                        viewBox="0 0 20 20"
-                        className="size-[15px]"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        aria-hidden="true"
-                      >
-                        <path d="M5 2.5h7l3 3V17a.5.5 0 0 1-.5.5h-9A.5.5 0 0 1 5 17V2.5Z" />
-                        <path d="M12 2.5V6h3M8 9l-2 2 2 2m4-4 2 2-2 2m-1-5-2 6" />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${project.name}`}
-                      title="Delete project"
-                      onClick={() => void remove(project)}
-                      disabled={busy}
-                      className="grid size-[30px] cursor-pointer place-items-center rounded-[7px] text-[#545454] hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-[#276ef1] disabled:opacity-50"
-                    >
-                      <svg
-                        viewBox="0 0 20 20"
-                        className="size-[15px]"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        aria-hidden="true"
-                      >
-                        <path d="M4.5 6h11M8 6V4h4v2m2.5 0-.6 10H6.1L5.5 6M8.5 9v4m3-4v4" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-            <button
-              type="button"
-              onClick={() => openNewProject()}
-              disabled={busy}
-              className="grid min-h-[360px] cursor-pointer place-items-center rounded-[16px] border border-dashed border-[#cbcbcb] bg-white/40 text-center transition-colors hover:border-[#276ef1] hover:bg-white disabled:cursor-wait disabled:opacity-60"
-            >
-              <span>
-                <span className="mx-auto grid size-[44px] place-items-center rounded-[14px] bg-[#eeeeee] text-[24px] text-[#000000]">
-                  +
-                </span>
-                <span className="mt-[12px] block text-[14px] font-semibold text-[#000000]">
-                  Create a new project
-                </span>
-                <span className="mt-[4px] block text-[12px] text-[#757575]">
-                  Start from a profession preset or clone an existing resume for a new role.
-                </span>
-              </span>
-            </button>
-          </div>
-        )}
-      </section>
-      <Dialog
-        open={newProjectOpen}
-        onClose={() => {
-          if (!busy) setNewProjectOpen(false);
-        }}
-        className="relative z-50"
-      >
-        <div className="fixed inset-0 bg-[#141414]/55 backdrop-blur-[3px]" aria-hidden="true" />
-        <div className="fixed inset-0 flex items-start justify-center overflow-y-auto p-[16px] sm:items-center sm:p-[28px]">
-          <DialogPanel className="my-auto flex max-h-[calc(100dvh-32px)] w-full max-w-[670px] flex-col overflow-hidden rounded-[18px] border border-[#e2e2e2] bg-[#ffffff] text-[#000000] shadow-[0_30px_90px_-28px_rgba(0,0,0,0.55)] sm:max-h-[calc(100dvh-56px)]">
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#e2e2e2] px-4 py-4 sm:px-[26px] sm:py-[20px]">
-              <div className="min-w-0">
-                <p className="text-[12px] font-medium text-[#545454]">New project</p>
-                <DialogTitle className="mt-[3px] font-sans text-[21px] font-medium tracking-[-0.025em] sm:text-[24px]">
-                  Start a resume project.
-                </DialogTitle>
-              </div>
-              <button
-                type="button"
-                aria-label="Close new project dialog"
-                onClick={() => setNewProjectOpen(false)}
-                disabled={busy}
-                className="grid size-[34px] cursor-pointer place-items-center rounded-full text-[22px] leading-none text-[#545454] hover:bg-[#eeeeee] disabled:opacity-50"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-[26px] sm:py-[20px]">
+          <section className="mx-auto max-w-[1200px] px-[20px] py-[40px] sm:px-[40px] sm:py-[44px]">
+            {(migratingDraft || migrationNotice) && (
               <div
-                role="tablist"
-                aria-label="Project creation mode"
-                className="grid grid-cols-1 rounded-[11px] border border-[#e2e2e2] bg-[#eeeeee] p-[4px] min-[380px]:grid-cols-2"
+                role={migrationNotice ? "status" : undefined}
+                className="mb-[24px] rounded-[10px] border border-[#e2e2e2] bg-white px-[16px] py-[12px] text-[13px] text-[#545454]"
               >
-                {(
-                  [
-                    ["master", "New master resume"],
-                    ["tailored", "Tailor for a job"],
-                  ] as const
-                ).map(([mode, label]) => (
+                {migratingDraft ? "Saving your guest draft to this workspace…" : migrationNotice}
+              </div>
+            )}
+            <p className="font-mono text-[12px] text-[#545454]">
+              <span className="font-sans font-medium text-[#276ef1]">Workspace</span>
+              <span className="mx-[8px]">·</span>
+              {user?.email ?? accountName}
+              <span className="mx-[8px]">·</span>
+              {projects.length} {projects.length === 1 ? "project" : "projects"} synced
+            </p>
+            <div className="mt-[10px] flex flex-col justify-between gap-[18px] border-b border-[#e2e2e2] pb-[28px] sm:flex-row sm:items-end">
+              <div>
+                <h1 className="font-sans text-[34px] font-medium tracking-[-0.035em] text-[#000000] sm:text-[40px]">
+                  Your projects.
+                </h1>
+                <p className="mt-[8px] max-w-[620px] text-[15px] leading-6 text-[#545454]">
+                  Keep a clean master resume, duplicate it for every role you apply to, and switch
+                  between versions without overwriting your base story.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-[10px]">
+                <button
+                  type="button"
+                  onClick={() => openNewProject("tailored")}
+                  className="inline-flex h-[42px] cursor-pointer items-center justify-center gap-[8px] rounded-[10px] border border-[#e2e2e2] bg-white px-[16px] text-[13px] font-semibold text-[#000000] transition-colors hover:bg-[#f6f6f6]"
+                >
+                  <span aria-hidden="true">✣</span> Tailor for a job
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => openNewProject()}
+                  className="inline-flex h-[42px] cursor-pointer items-center justify-center gap-[8px] rounded-[10px] bg-[#000000] px-[16px] text-[13px] font-semibold text-white transition-colors hover:bg-[#292929] disabled:opacity-60"
+                >
+                  <span aria-hidden="true">＋</span> New project
+                </button>
+              </div>
+            </div>
+
+            <section
+              className="border-b border-[#e2e2e2] py-[28px]"
+              aria-labelledby="quick-start-title"
+            >
+              <div className="mb-[14px] flex flex-wrap items-baseline justify-between gap-[8px]">
+                <h2 id="quick-start-title" className="text-[14px] font-semibold text-[#000000]">
+                  Quick-start from a role template
+                </h2>
+                <p className="text-[12px] text-[#757575]">
+                  Pre-ordered sections &amp; ATS-safe formatting
+                </p>
+              </div>
+              <div className="grid gap-[10px] sm:grid-cols-2 lg:grid-cols-3">
+                {PROFESSION_PRESETS.map((preset) => (
                   <button
-                    key={mode}
+                    key={preset.id}
                     type="button"
-                    role="tab"
-                    aria-selected={creationMode === mode}
-                    onClick={() => {
-                      setCreationMode(mode);
-                      setNewProjectName(
-                        mode === "master"
-                          ? startingStructure === "blank"
-                            ? "Untitled Resume"
-                            : `${PROFESSION_PRESETS.find((preset) => preset.id === startingStructure)?.label ?? "Software Engineer"} Resume`
-                          : "Tailored Resume Copy",
-                      );
-                      setActionError("");
-                    }}
-                    className={`flex h-[38px] cursor-pointer items-center justify-center gap-[8px] rounded-[8px] text-[13px] font-medium transition-colors ${
-                      creationMode === mode
-                        ? "bg-white text-[#000000] shadow-sm"
-                        : "text-[#545454] hover:text-[#000000]"
-                    }`}
+                    onClick={() => openNewProject("master", preset.id)}
+                    className="group flex min-h-[84px] cursor-pointer items-start justify-between rounded-[13px] border border-[#e2e2e2] bg-white px-[16px] py-[13px] transition-colors duration-200 hover:border-[#000000]"
                   >
-                    <span aria-hidden="true">{mode === "master" ? "▧" : "▢"}</span>
-                    {label}
+                    <span>
+                      <span
+                        className="mb-[10px] block size-[10px] rounded-full"
+                        style={{ backgroundColor: preset.accentColor }}
+                      />
+                      <span className="block text-[14px] font-semibold text-[#000000]">
+                        {preset.label}
+                      </span>
+                      <span className="mt-[3px] block text-[12px] text-[#757575]">
+                        {preset.tagline}
+                      </span>
+                    </span>
+                    <span
+                      className="text-[18px] leading-none text-[#757575] transition-colors group-hover:text-[#000000]"
+                      aria-hidden="true"
+                    >
+                      ＋
+                    </span>
                   </button>
                 ))}
               </div>
+            </section>
 
-              <label className="mt-[18px] block text-[12px] font-medium text-[#545454]">
-                Project name
-                <input
-                  type="text"
-                  value={newProjectName}
-                  onChange={(event) => setNewProjectName(event.target.value)}
-                  maxLength={100}
-                  placeholder={
-                    creationMode === "master" ? "Software Engineer Resume" : "Tailored Resume Copy"
-                  }
-                  className="mt-[7px] h-[42px] w-full rounded-[10px] border border-[#e2e2e2] bg-white px-[13px] text-[14px] text-[#000000] outline-none placeholder:text-[#757575] focus:border-[#276ef1] focus:ring-2 focus:ring-[#276ef1]/15"
-                />
-              </label>
+            {actionError && (
+              <p
+                role="alert"
+                className="mt-[20px] rounded-[8px] border border-red-200 bg-red-50 px-[14px] py-[10px] text-[14px] text-red-700"
+              >
+                {actionError}
+              </p>
+            )}
 
-              {creationMode === "master" ? (
-                <section className="mt-[18px]" aria-labelledby="starting-structure-title">
-                  <div className="mb-[10px] flex flex-wrap items-baseline justify-between gap-[8px]">
-                    <h3
-                      id="starting-structure-title"
-                      className="text-[12px] font-medium text-[#545454]"
-                    >
-                      Choose a starting structure
-                    </h3>
-                    <p className="text-[11px] text-[#757575]">Editable anytime inside the studio</p>
-                  </div>
-                  <div className="grid gap-[8px] sm:grid-cols-2">
-                    {PROFESSION_PRESETS.map((preset) => (
+            <div className="mt-[24px] flex flex-col justify-between gap-[12px] lg:flex-row lg:items-center">
+              <div
+                className="flex w-fit items-center gap-[4px] rounded-[10px] border border-[#e2e2e2] bg-[#eeeeee] p-[4px]"
+                aria-label="Filter projects"
+              >
+                {(
+                  [
+                    ["all", "All", projects.length],
+                    ["master", "Master", masterProjects.length],
+                    ["tailored", "Tailored", tailoredProjects.length],
+                  ] as const
+                ).map(([filter, label, count]) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    aria-pressed={projectFilter === filter}
+                    onClick={() => setProjectFilter(filter)}
+                    className={`cursor-pointer rounded-[8px] px-[12px] py-[8px] text-[13px] transition-colors ${projectFilter === filter ? "bg-white font-semibold text-[#000000] shadow-sm" : "text-[#545454] hover:bg-white/70 hover:text-[#000000]"}`}
+                  >
+                    {label} <span className="ml-[3px] text-[11px] text-[#757575]">{count}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-col gap-[10px] sm:flex-row">
+                <label className="flex h-[42px] flex-1 items-center rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] transition-colors focus-within:border-[#276ef1] focus-within:ring-2 focus-within:ring-[#276ef1]/20">
+                  <span className="sr-only">Search projects</span>
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search projects or roles..."
+                    className="w-full bg-transparent text-[14px] text-[#000000] outline-none placeholder:text-[#757575]"
+                  />
+                </label>
+                <label className="flex h-[42px] items-center gap-[8px] rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] text-[13px] text-[#757575] transition-colors hover:border-[#000000]">
+                  Sort
+                  <select
+                    value={sortOrder}
+                    onChange={(event) => setSortOrder(event.target.value as SortOrder)}
+                    className="cursor-pointer bg-transparent font-semibold text-ink outline-none"
+                  >
+                    <option value="updated">Recently updated</option>
+                    <option value="name">Name</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            {loading && initialProjects === undefined ? (
+              <div
+                className="mt-[32px] grid gap-[16px] sm:grid-cols-2 lg:grid-cols-3"
+                aria-label="Loading projects"
+              >
+                {[0, 1, 2].map((item) => (
+                  <div
+                    key={item}
+                    className="h-[240px] viz-skeleton rounded-[12px] border border-[#e2e2e2]"
+                  />
+                ))}
+              </div>
+            ) : loadError ? (
+              <div className="mt-[32px] rounded-[12px] border border-[#e2e2e2] bg-white p-[28px] text-center">
+                <p role="alert" className="text-[14px] text-red-700">
+                  {loadError}
+                </p>
+                <Button
+                  className="mt-[16px]"
+                  onClick={() => {
+                    setLoading(true);
+                    setRefreshKey((key) => key + 1);
+                  }}
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : visibleProjects.length === 0 ? (
+              projects.length === 0 ? (
+                <div className="mt-[20px] grid gap-[20px] sm:grid-cols-2 lg:grid-cols-3">
+                  <button
+                    type="button"
+                    onClick={() => openNewProject()}
+                    disabled={busy}
+                    className="grid min-h-[360px] cursor-pointer place-items-center rounded-[16px] border border-dashed border-[#cbcbcb] bg-white/40 text-center transition-colors duration-200 hover:border-[#000000] hover:bg-white disabled:cursor-wait disabled:opacity-60"
+                  >
+                    <span>
+                      <span className="mx-auto grid size-[44px] place-items-center rounded-[14px] bg-[#eeeeee] text-[24px] text-[#000000]">
+                        +
+                      </span>
+                      <span className="mt-[12px] block text-[14px] font-semibold text-[#000000]">
+                        Create new project
+                      </span>
+                      <span className="mt-[4px] block text-[12px] text-[#757575]">
+                        Start from a profession preset or clone an existing resume for a new role.
+                      </span>
+                    </span>
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-[32px] rounded-[12px] border border-[#e2e2e2] bg-white px-[24px] py-[56px] text-center">
+                  <h2 className="text-[20px] font-bold text-ink">No projects match your search</h2>
+                  <p className="mx-auto mt-[8px] max-w-[420px] text-[14px] leading-6 text-ink3">
+                    Try another search or clear the field to see all projects.
+                  </p>
+                </div>
+              )
+            ) : (
+              <div className="mt-[20px] grid gap-[20px] sm:grid-cols-2 lg:grid-cols-3">
+                {visibleProjects.map((project) => (
+                  <article
+                    key={project.id}
+                    className="group overflow-hidden rounded-[12px] border border-[#e2e2e2] bg-white transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#cbcbcb] hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.14)] active:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                  >
+                    <div className="relative flex h-[228px] items-start justify-center overflow-hidden bg-[#f6f6f6]">
+                      {project.view === "resume" ? (
+                        <ResumeProjectThumbnail
+                          csv={project.csv}
+                          css={project.css}
+                          defaultCss={defaultResumeCss}
+                        />
+                      ) : (
+                        <div className="h-[280px] w-[68%] min-w-[210px] bg-white px-[18px] pt-[15px] shadow-[0_1px_4px_rgba(19,33,26,0.12)]">
+                          <p className="truncate text-[11px] font-semibold text-[#1f1f1f]">
+                            {project.name}
+                          </p>
+                          <p className="mt-[3px] text-[5px] uppercase tracking-[0.12em] text-[#276ef1]">
+                            {viewNames[project.view]}
+                          </p>
+                          <div className="mt-[9px] h-px bg-[#e2e2e2]" />
+                        </div>
+                      )}
                       <button
-                        key={preset.id}
                         type="button"
-                        aria-pressed={startingStructure === preset.id}
+                        aria-label={`Open ${project.name} in studio`}
+                        onClick={() => openProject(project)}
+                        disabled={busy}
+                        className="absolute inset-0 cursor-pointer disabled:cursor-wait"
+                      />
+                      <div className="absolute inset-x-0 bottom-[12px] z-10 flex justify-center gap-[8px] opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                        <button
+                          type="button"
+                          onClick={() => openProject(project)}
+                          disabled={busy}
+                          className="inline-flex h-[38px] cursor-pointer items-center gap-[7px] rounded-[9px] bg-[#000000] px-[14px] text-[13px] font-semibold text-white shadow-md hover:bg-[#292929] disabled:opacity-60"
+                        >
+                          Open studio <span aria-hidden="true">↗</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void duplicate(project)}
+                          disabled={busy}
+                          className="inline-flex h-[38px] cursor-pointer items-center gap-[7px] rounded-[9px] border border-[#e2e2e2] bg-white px-[14px] text-[13px] font-semibold text-[#000000] shadow-md hover:bg-[#ffffff] disabled:opacity-60"
+                        >
+                          <span aria-hidden="true">▢</span> Duplicate
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="px-[16px] pt-[14px]">
+                      {editingProjectId === project.id ? (
+                        <div className="flex items-center gap-[8px]">
+                          <input
+                            autoFocus
+                            aria-label="Project name"
+                            maxLength={100}
+                            value={editProjectName}
+                            onChange={(event) => setEditProjectName(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                void rename(project);
+                              } else if (event.key === "Escape") {
+                                cancelRename();
+                              }
+                            }}
+                            className="h-[40px] min-w-0 flex-1 rounded-[10px] border border-[#276ef1] bg-[#ffffff] px-[12px] text-[16px] font-semibold text-ink outline-none ring-2 ring-[#276ef1]/20"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Save project name"
+                            title="Save project name"
+                            onClick={() => void rename(project)}
+                            disabled={busy}
+                            className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[6px] text-[#000000] hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-[#276ef1] disabled:opacity-50"
+                          >
+                            <svg
+                              viewBox="0 0 20 20"
+                              className="size-[18px]"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              aria-hidden="true"
+                            >
+                              <path d="m3.5 10 4.2 4.2L16.5 5.5" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Cancel project rename"
+                            title="Cancel"
+                            onClick={cancelRename}
+                            disabled={busy}
+                            className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[6px] text-[#545454] hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-[#276ef1] disabled:opacity-50"
+                          >
+                            <svg
+                              viewBox="0 0 20 20"
+                              className="size-[18px]"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.6"
+                              aria-hidden="true"
+                            >
+                              <path d="m5 5 10 10M15 5 5 15" />
+                            </svg>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-start justify-between gap-[10px]">
+                          <h2 className="truncate text-[16px] font-semibold text-ink">
+                            {getProjectDisplayName(project)}
+                          </h2>
+                          {/master/i.test(project.name) && (
+                            <span className="shrink-0 font-mono text-[10px] text-[#276ef1]">
+                              Current
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <p className="mt-[5px] truncate text-[12px] text-[#545454]">
+                        {/master/i.test(project.name) ? "Master" : "Tailored"}
+                        <span className="mx-[6px]">·</span>
+                        {PROFESSION_PRESETS.find((preset) =>
+                          project.name
+                            .toLocaleLowerCase()
+                            .includes(preset.shortLabel.toLocaleLowerCase()),
+                        )?.shortLabel ?? viewNames[project.view]}
+                        <span className="mx-[6px]">·</span>
+                        A4
+                        <span className="mx-[6px]">·</span>
+                        <span suppressHydrationWarning>{formatUpdatedAt(project.updatedAt)}</span>
+                      </p>
+                    </div>
+
+                    <div className="mt-[12px] flex items-center justify-between border-t border-[#f6f6f6] px-[16px] py-[9px]">
+                      <button
+                        type="button"
+                        onClick={() => openProject(project)}
+                        disabled={busy}
+                        className="cursor-pointer text-[13px] font-semibold text-[#276ef1] hover:underline disabled:opacity-50"
+                      >
+                        Open project
+                      </button>
+                      <div className="flex items-center gap-[4px]">
+                        <button
+                          type="button"
+                          aria-label={`Rename ${project.name}`}
+                          title="Rename project"
+                          onClick={() => startRename(project)}
+                          disabled={busy}
+                          className="grid size-[30px] cursor-pointer place-items-center rounded-[7px] text-[#545454] hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-[#276ef1] disabled:opacity-50"
+                        >
+                          <svg
+                            viewBox="0 0 20 20"
+                            className="size-[15px]"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            aria-hidden="true"
+                          >
+                            <path d="m12.8 3.2 4 4M3 17l3.7-.8L17 5.9 14.1 3 3.8 13.3 3 17Z" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Duplicate ${project.name}`}
+                          title="Duplicate project"
+                          onClick={() => void duplicate(project)}
+                          disabled={busy}
+                          className="grid size-[30px] cursor-pointer place-items-center rounded-[7px] text-[#545454] hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-[#276ef1] disabled:opacity-50"
+                        >
+                          <svg
+                            viewBox="0 0 20 20"
+                            className="size-[15px]"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            aria-hidden="true"
+                          >
+                            <rect x="7" y="6" width="10" height="11" rx="1.5" />
+                            <path d="M13 6V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v8A1.5 1.5 0 0 0 4.5 14H7" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Export ${project.name} as HTML`}
+                          title="Export as HTML"
+                          onClick={() => void exportHtml(project)}
+                          disabled={busy}
+                          className="grid size-[30px] cursor-pointer place-items-center rounded-[7px] text-[#545454] hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-[#276ef1] disabled:opacity-50"
+                        >
+                          <svg
+                            viewBox="0 0 20 20"
+                            className="size-[15px]"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            aria-hidden="true"
+                          >
+                            <path d="M5 2.5h7l3 3V17a.5.5 0 0 1-.5.5h-9A.5.5 0 0 1 5 17V2.5Z" />
+                            <path d="M12 2.5V6h3M8 9l-2 2 2 2m4-4 2 2-2 2m-1-5-2 6" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${project.name}`}
+                          title="Delete project"
+                          onClick={() => void remove(project)}
+                          disabled={busy}
+                          className="grid size-[30px] cursor-pointer place-items-center rounded-[7px] text-[#545454] hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-[#276ef1] disabled:opacity-50"
+                        >
+                          <svg
+                            viewBox="0 0 20 20"
+                            className="size-[15px]"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            aria-hidden="true"
+                          >
+                            <path d="M4.5 6h11M8 6V4h4v2m2.5 0-.6 10H6.1L5.5 6M8.5 9v4m3-4v4" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => openNewProject()}
+                  disabled={busy}
+                  className="grid min-h-[360px] cursor-pointer place-items-center rounded-[16px] border border-dashed border-[#cbcbcb] bg-white/40 text-center transition-colors hover:border-[#276ef1] hover:bg-white disabled:cursor-wait disabled:opacity-60"
+                >
+                  <span>
+                    <span className="mx-auto grid size-[44px] place-items-center rounded-[14px] bg-[#eeeeee] text-[24px] text-[#000000]">
+                      +
+                    </span>
+                    <span className="mt-[12px] block text-[14px] font-semibold text-[#000000]">
+                      Create a new project
+                    </span>
+                    <span className="mt-[4px] block text-[12px] text-[#757575]">
+                      Start from a profession preset or clone an existing resume for a new role.
+                    </span>
+                  </span>
+                </button>
+              </div>
+            )}
+          </section>
+          <Dialog
+            open={newProjectOpen}
+            onClose={() => {
+              if (!busy) setNewProjectOpen(false);
+            }}
+            className="relative z-50"
+          >
+            <div className="fixed inset-0 bg-[#141414]/55 backdrop-blur-[3px]" aria-hidden="true" />
+            <div className="fixed inset-0 flex items-start justify-center overflow-y-auto p-[16px] sm:items-center sm:p-[28px]">
+              <DialogPanel className="my-auto flex max-h-[calc(100dvh-32px)] w-full max-w-[670px] flex-col overflow-hidden rounded-[18px] border border-[#e2e2e2] bg-[#ffffff] text-[#000000] shadow-[0_30px_90px_-28px_rgba(0,0,0,0.55)] sm:max-h-[calc(100dvh-56px)]">
+                <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#e2e2e2] px-4 py-4 sm:px-[26px] sm:py-[20px]">
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-medium text-[#545454]">New project</p>
+                    <DialogTitle className="mt-[3px] font-sans text-[21px] font-medium tracking-[-0.025em] sm:text-[24px]">
+                      Start a resume project.
+                    </DialogTitle>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close new project dialog"
+                    onClick={() => setNewProjectOpen(false)}
+                    disabled={busy}
+                    className="grid size-[34px] cursor-pointer place-items-center rounded-full text-[22px] leading-none text-[#545454] hover:bg-[#eeeeee] disabled:opacity-50"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-[26px] sm:py-[20px]">
+                  <div
+                    role="tablist"
+                    aria-label="Project creation mode"
+                    className="grid grid-cols-1 rounded-[11px] border border-[#e2e2e2] bg-[#eeeeee] p-[4px] min-[380px]:grid-cols-2"
+                  >
+                    {(
+                      [
+                        ["master", "New master resume"],
+                        ["tailored", "Tailor for a job"],
+                      ] as const
+                    ).map(([mode, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        role="tab"
+                        aria-selected={creationMode === mode}
                         onClick={() => {
-                          setStartingStructure(preset.id);
-                          setNewProjectName(`${preset.label} Resume`);
+                          setCreationMode(mode);
+                          setNewProjectName(
+                            mode === "master"
+                              ? startingStructure === "blank"
+                                ? "Untitled Resume"
+                                : `${PROFESSION_PRESETS.find((preset) => preset.id === startingStructure)?.label ?? "Software Engineer"} Resume`
+                              : "Tailored Resume Copy",
+                          );
+                          setActionError("");
                         }}
-                        className={`flex min-h-[62px] cursor-pointer items-center justify-between rounded-[12px] border px-[13px] py-[10px] text-left transition-colors ${
-                          startingStructure === preset.id
-                            ? "border-[#000000] bg-white ring-1 ring-[#000000]"
-                            : "border-[#e2e2e2] bg-white hover:border-[#cbcbcb]"
+                        className={`flex h-[38px] cursor-pointer items-center justify-center gap-[8px] rounded-[8px] text-[13px] font-medium transition-colors ${
+                          creationMode === mode
+                            ? "bg-white text-[#000000] shadow-sm"
+                            : "text-[#545454] hover:text-[#000000]"
                         }`}
                       >
-                        <span>
-                          <span className="block text-[13px] font-semibold">{preset.label}</span>
-                          <span className="mt-[3px] block text-[11px] text-[#757575]">
-                            {preset.tagline} · {preset.defaultStyle} layout
-                          </span>
-                        </span>
-                        <span
-                          className="size-[10px] shrink-0 rounded-full"
-                          style={{ backgroundColor: preset.accentColor }}
-                        />
+                        <span aria-hidden="true">{mode === "master" ? "▧" : "▢"}</span>
+                        {label}
                       </button>
                     ))}
-                    <button
-                      type="button"
-                      aria-pressed={startingStructure === "blank"}
-                      onClick={() => {
-                        setStartingStructure("blank");
-                        setNewProjectName("Untitled Resume");
-                      }}
-                      className={`flex min-h-[62px] cursor-pointer items-center justify-between rounded-[12px] border border-dashed px-[13px] py-[10px] text-left transition-colors ${
-                        startingStructure === "blank"
-                          ? "border-[#000000] bg-white ring-1 ring-[#000000]"
-                          : "border-[#cbcbcb] bg-white hover:border-[#276ef1]"
-                      }`}
-                    >
-                      <span>
-                        <span className="block text-[13px] font-semibold">Blank canvas</span>
-                        <span className="mt-[3px] block text-[11px] text-[#757575]">
-                          Clean A4 structure with empty sections
-                        </span>
-                      </span>
-                    </button>
                   </div>
-                </section>
-              ) : (
-                <>
-                  <label className="mt-[16px] block text-[12px] font-medium text-[#545454]">
-                    Target company (optional)
+
+                  <label className="mt-[18px] block text-[12px] font-medium text-[#545454]">
+                    Project name
                     <input
                       type="text"
-                      value={targetCompany}
-                      onChange={(event) => setTargetCompany(event.target.value)}
-                      placeholder="e.g. Stripe, Linear, Notion"
+                      value={newProjectName}
+                      onChange={(event) => setNewProjectName(event.target.value)}
+                      maxLength={100}
+                      placeholder={
+                        creationMode === "master"
+                          ? "Software Engineer Resume"
+                          : "Tailored Resume Copy"
+                      }
                       className="mt-[7px] h-[42px] w-full rounded-[10px] border border-[#e2e2e2] bg-white px-[13px] text-[14px] text-[#000000] outline-none placeholder:text-[#757575] focus:border-[#276ef1] focus:ring-2 focus:ring-[#276ef1]/15"
                     />
                   </label>
-                  <section className="mt-[18px]" aria-labelledby="clone-source-title">
-                    <h3
-                      id="clone-source-title"
-                      className="mb-[10px] text-[12px] font-medium text-[#545454]"
-                    >
-                      Clone from an existing resume
-                    </h3>
-                    <div className="grid gap-[8px]">
-                      {projects
-                        .filter((project) => project.view === "resume")
-                        .map((project) => (
+
+                  {creationMode === "master" ? (
+                    <section className="mt-[18px]" aria-labelledby="starting-structure-title">
+                      <div className="mb-[10px] flex flex-wrap items-baseline justify-between gap-[8px]">
+                        <h3
+                          id="starting-structure-title"
+                          className="text-[12px] font-medium text-[#545454]"
+                        >
+                          Choose a starting structure
+                        </h3>
+                        <p className="text-[11px] text-[#757575]">
+                          Editable anytime inside the studio
+                        </p>
+                      </div>
+                      <div className="grid gap-[8px] sm:grid-cols-2">
+                        {PROFESSION_PRESETS.map((preset) => (
                           <button
-                            key={project.id}
+                            key={preset.id}
                             type="button"
-                            aria-pressed={sourceProjectId === project.id}
-                            onClick={() => setSourceProjectId(project.id)}
-                            className={`flex min-h-[56px] cursor-pointer items-center justify-between rounded-[11px] border px-[13px] py-[9px] text-left transition-colors ${
-                              sourceProjectId === project.id
-                                ? "border-[#276ef1] bg-[#eff3fe]"
+                            aria-pressed={startingStructure === preset.id}
+                            onClick={() => {
+                              setStartingStructure(preset.id);
+                              setNewProjectName(`${preset.label} Resume`);
+                            }}
+                            className={`flex min-h-[62px] cursor-pointer items-center justify-between rounded-[12px] border px-[13px] py-[10px] text-left transition-colors ${
+                              startingStructure === preset.id
+                                ? "border-[#000000] bg-white ring-1 ring-[#000000]"
                                 : "border-[#e2e2e2] bg-white hover:border-[#cbcbcb]"
                             }`}
                           >
-                            <span className="min-w-0">
-                              <span className="block truncate text-[13px] font-semibold">
-                                {project.name}
+                            <span>
+                              <span className="block text-[13px] font-semibold">
+                                {preset.label}
                               </span>
                               <span className="mt-[3px] block text-[11px] text-[#757575]">
-                                {viewNames[project.view]} ·{" "}
-                                <span suppressHydrationWarning>
-                                  {formatUpdatedAt(project.updatedAt)}
-                                </span>
+                                {preset.tagline} · {preset.defaultStyle} layout
                               </span>
                             </span>
-                            {sourceProjectId === project.id && (
-                              <span className="ml-[12px] text-[#276ef1]" aria-hidden="true">
-                                ✓
-                              </span>
-                            )}
+                            <span
+                              className="size-[10px] shrink-0 rounded-full"
+                              style={{ backgroundColor: preset.accentColor }}
+                            />
                           </button>
                         ))}
-                      {projects.every((project) => project.view !== "resume") && (
-                        <p className="rounded-[10px] border border-dashed border-[#cbcbcb] px-[14px] py-[18px] text-center text-[12px] text-[#545454]">
-                          Create a master resume first, then you can tailor a copy for a role.
-                        </p>
-                      )}
-                    </div>
-                  </section>
-                </>
-              )}
-            </div>
+                        <button
+                          type="button"
+                          aria-pressed={startingStructure === "blank"}
+                          onClick={() => {
+                            setStartingStructure("blank");
+                            setNewProjectName("Untitled Resume");
+                          }}
+                          className={`flex min-h-[62px] cursor-pointer items-center justify-between rounded-[12px] border border-dashed px-[13px] py-[10px] text-left transition-colors ${
+                            startingStructure === "blank"
+                              ? "border-[#000000] bg-white ring-1 ring-[#000000]"
+                              : "border-[#cbcbcb] bg-white hover:border-[#276ef1]"
+                          }`}
+                        >
+                          <span>
+                            <span className="block text-[13px] font-semibold">Blank canvas</span>
+                            <span className="mt-[3px] block text-[11px] text-[#757575]">
+                              Clean A4 structure with empty sections
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                    </section>
+                  ) : (
+                    <>
+                      <label className="mt-[16px] block text-[12px] font-medium text-[#545454]">
+                        Target company (optional)
+                        <input
+                          type="text"
+                          value={targetCompany}
+                          onChange={(event) => setTargetCompany(event.target.value)}
+                          placeholder="e.g. Stripe, Linear, Notion"
+                          className="mt-[7px] h-[42px] w-full rounded-[10px] border border-[#e2e2e2] bg-white px-[13px] text-[14px] text-[#000000] outline-none placeholder:text-[#757575] focus:border-[#276ef1] focus:ring-2 focus:ring-[#276ef1]/15"
+                        />
+                      </label>
+                      <section className="mt-[18px]" aria-labelledby="clone-source-title">
+                        <h3
+                          id="clone-source-title"
+                          className="mb-[10px] text-[12px] font-medium text-[#545454]"
+                        >
+                          Clone from an existing resume
+                        </h3>
+                        <div className="grid gap-[8px]">
+                          {projects
+                            .filter((project) => project.view === "resume")
+                            .map((project) => (
+                              <button
+                                key={project.id}
+                                type="button"
+                                aria-pressed={sourceProjectId === project.id}
+                                onClick={() => setSourceProjectId(project.id)}
+                                className={`flex min-h-[56px] cursor-pointer items-center justify-between rounded-[11px] border px-[13px] py-[9px] text-left transition-colors ${
+                                  sourceProjectId === project.id
+                                    ? "border-[#276ef1] bg-[#eff3fe]"
+                                    : "border-[#e2e2e2] bg-white hover:border-[#cbcbcb]"
+                                }`}
+                              >
+                                <span className="min-w-0">
+                                  <span className="block truncate text-[13px] font-semibold">
+                                    {project.name}
+                                  </span>
+                                  <span className="mt-[3px] block text-[11px] text-[#757575]">
+                                    {viewNames[project.view]} ·{" "}
+                                    <span suppressHydrationWarning>
+                                      {formatUpdatedAt(project.updatedAt)}
+                                    </span>
+                                  </span>
+                                </span>
+                                {sourceProjectId === project.id && (
+                                  <span className="ml-[12px] text-[#276ef1]" aria-hidden="true">
+                                    ✓
+                                  </span>
+                                )}
+                              </button>
+                            ))}
+                          {projects.every((project) => project.view !== "resume") && (
+                            <p className="rounded-[10px] border border-dashed border-[#cbcbcb] px-[14px] py-[18px] text-center text-[12px] text-[#545454]">
+                              Create a master resume first, then you can tailor a copy for a role.
+                            </p>
+                          )}
+                        </div>
+                      </section>
+                    </>
+                  )}
+                </div>
 
-            <div className="flex shrink-0 flex-col items-stretch gap-2 border-t border-[#e2e2e2] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-[12px] sm:px-[26px] sm:py-[14px]">
-              {actionError ? (
-                <p role="alert" className="w-full text-[12px] text-red-700">
-                  {actionError}
-                </p>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setNewProjectOpen(false)}
-                disabled={busy}
-                className="h-[40px] w-full cursor-pointer rounded-[9px] px-[14px] text-[13px] font-medium text-[#545454] hover:bg-[#eeeeee] disabled:opacity-50 sm:ml-auto sm:w-auto"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void createProject()}
-                disabled={
-                  busy ||
-                  !newProjectName.trim() ||
-                  (creationMode === "tailored" && !sourceProjectId)
-                }
-                className="inline-flex h-[40px] w-full cursor-pointer items-center justify-center gap-[9px] rounded-[9px] bg-[#000000] px-[16px] text-[13px] font-semibold text-white transition-colors hover:bg-[#292929] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-              >
-                {busy
-                  ? "Creating…"
-                  : creationMode === "master"
-                    ? "Create & open editor"
-                    : "Clone & open editor"}
-                <span aria-hidden="true">→</span>
-              </button>
+                <div className="flex shrink-0 flex-col items-stretch gap-2 border-t border-[#e2e2e2] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-[12px] sm:px-[26px] sm:py-[14px]">
+                  {actionError ? (
+                    <p role="alert" className="w-full text-[12px] text-red-700">
+                      {actionError}
+                    </p>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setNewProjectOpen(false)}
+                    disabled={busy}
+                    className="h-[40px] w-full cursor-pointer rounded-[9px] px-[14px] text-[13px] font-medium text-[#545454] hover:bg-[#eeeeee] disabled:opacity-50 sm:ml-auto sm:w-auto"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void createProject()}
+                    disabled={
+                      busy ||
+                      !newProjectName.trim() ||
+                      (creationMode === "tailored" && !sourceProjectId)
+                    }
+                    className="inline-flex h-[40px] w-full cursor-pointer items-center justify-center gap-[9px] rounded-[9px] bg-[#000000] px-[16px] text-[13px] font-semibold text-white transition-colors hover:bg-[#292929] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                  >
+                    {busy
+                      ? "Creating…"
+                      : creationMode === "master"
+                        ? "Create & open editor"
+                        : "Clone & open editor"}
+                    <span aria-hidden="true">→</span>
+                  </button>
+                </div>
+              </DialogPanel>
             </div>
-          </DialogPanel>
-        </div>
-      </Dialog>
-    </main>,
+          </Dialog>
+        </main>,
+      )}
+    </>
   );
 }

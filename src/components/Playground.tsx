@@ -411,7 +411,9 @@ export default function Playground({
   const [simplePreviewZoom, setSimplePreviewZoom] = useState(100);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [guestDraftBannerVisible, setGuestDraftBannerVisible] = useState(true);
-  const [guestSession, setGuestSession] = useState({ mode: false, resolved: false });
+  const router = useRouter();
+  const guestQueryMode = searchParams.get("guest") === "1";
+  const [guestSession, setGuestSession] = useState({ mode: false, resolved: !guestQueryMode });
   const [quickSwitchOpen, setQuickSwitchOpen] = useState(false);
   // When a guestProject is known at render time (server-passed prop), we can
   // read localStorage synchronously in useLayoutEffect — before the browser
@@ -420,8 +422,6 @@ export default function Playground({
   const [isProjectReady, setIsProjectReady] = useState(!initialGuestProjectId);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
   const simplePreviewViewportRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
-  const guestQueryMode = searchParams.get("guest") === "1";
   const forceGuestMode = guestQueryMode || guestSession.mode;
   const requestedProfession = searchParams.get("profession");
   const requestedProfessionApplied = useRef(false);
@@ -1887,13 +1887,7 @@ export default function Playground({
   }
 
   if (requestedProjectId && !user && !userLoading) {
-    return (
-      <main aria-busy="true" aria-label="Opening sign-in" className="min-h-dvh bg-[#ffffff]">
-        <div className="sr-only" role="status">
-          Opening sign-in
-        </div>
-      </main>
-    );
+    return <EditorShellSkeleton immediate />;
   }
   if (requestedProjectId && projectLoadError) {
     return (
@@ -1923,8 +1917,8 @@ export default function Playground({
   }
   return (
     <div
-      aria-busy={!loaded || projectPending || !guestSession.resolved}
-      inert={!loaded || projectPending || !guestSession.resolved}
+      aria-busy={!loaded || projectPending || (!guestQueryMode ? false : !guestSession.resolved)}
+      inert={!loaded || projectPending || (!guestQueryMode ? false : !guestSession.resolved)}
       className={
         simpleResumeMode
           ? "flex min-h-dvh flex-col overflow-x-clip bg-[#f6f6f6]"
