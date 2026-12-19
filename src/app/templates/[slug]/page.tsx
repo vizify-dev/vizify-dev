@@ -58,7 +58,13 @@ export async function generateMetadata({
   }
 
   const title = `${blueprint.title} Resume Template`;
-  const description = `Build a ${blueprint.title} resume with role-focused skills and section guidance, live editing, and PDF export using Vizify's browser-first resume builder.`;
+  const descriptionTitle =
+    blueprint.title === "Finance & Accounting Analyst"
+      ? "Finance & Accounting"
+      : blueprint.title;
+  const article =
+    descriptionTitle === "ML/AI Engineer" || descriptionTitle === "Internship" ? "an" : "a";
+  const description = `Build ${article} ${descriptionTitle} resume with clear, role-focused skills, section guidance, live editing and PDF export in Vizify's browser-first resume builder.`;
   const socialTitle = `${title} | Vizify`;
   const canonicalUrl = getProfessionUrl(blueprint);
 
