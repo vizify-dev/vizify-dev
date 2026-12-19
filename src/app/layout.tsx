@@ -17,8 +17,12 @@ export const metadata: Metadata = {
     template: "%s · Vizify",
   },
   description:
-    "Create and edit a professional resume with profession-focused starting points, customizable themes, live preview, and PDF export. Start in your browser and choose whether to save locally or sign in to sync.",
+    "Build your resume in the browser with role-focused starting points, customizable themes, live preview and PDF export. Save locally or sign in to sync.",
   metadataBase: new URL("https://www.vizify.dev"),
+  robots: {
+    index: true,
+    follow: true,
+  },
   icons: {
     icon: "/images/vizify-logo-mark.png",
   },

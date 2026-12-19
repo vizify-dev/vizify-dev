@@ -65,9 +65,12 @@ describe("role template pages", () => {
     metadata.forEach((entry, index) => {
       const slug = SHORTLISTED_BLUEPRINTS[index].id.replace(/^role-/, "");
       const canonical = `https://www.vizify.dev/templates/${slug}`;
+      const description = String(entry.description);
 
       expect(entry.alternates?.canonical).toBe(canonical);
       expect(entry.openGraph?.url).toBe(entry.alternates?.canonical);
+      expect(description.length).toBeGreaterThanOrEqual(140);
+      expect(description.length).toBeLessThanOrEqual(160);
       expect(entry.twitter).toMatchObject({ card: "summary_large_image" });
       expect(entry.robots).toBeUndefined();
     });
@@ -81,26 +84,41 @@ describe("role template pages", () => {
     expect(metadata.robots).toEqual({ index: false, follow: false });
   });
 
-  it("includes valid visible FAQ and breadcrumb structured data", async () => {
-    const page = await RoleTemplatePage({
-      params: Promise.resolve({ slug: "software-engineer" }),
-    });
-    const scripts = findElements(
-      page,
-      (element) =>
-        element.type === "script" && element.props.type === "application/ld+json",
-    );
-    const schemas: Array<{ "@type": string; mainEntity?: unknown[] }> = scripts.map((script) =>
-      JSON.parse(
-        (script.props as { dangerouslySetInnerHTML: { __html: string } })
-          .dangerouslySetInnerHTML.__html,
+  it("includes valid visible FAQ and breadcrumb structured data for every profession", async () => {
+    const pages = await Promise.all(
+      SHORTLISTED_BLUEPRINTS.map((blueprint) =>
+        RoleTemplatePage({
+          params: Promise.resolve({ slug: blueprint.id.replace(/^role-/, "") }),
+        }),
       ),
     );
 
-    expect(schemas.map((schema) => schema["@type"])).toEqual([
-      "BreadcrumbList",
-      "FAQPage",
-    ]);
-    expect(schemas[1].mainEntity).toHaveLength(3);
+    pages.forEach((page, index) => {
+      const scripts = findElements(
+        page,
+        (element) =>
+          element.type === "script" && element.props.type === "application/ld+json",
+      );
+      const schemas: Array<{
+        "@type": string;
+        itemListElement?: Array<{ item: string }>;
+        mainEntity?: unknown[];
+      }> = scripts.map((script) =>
+        JSON.parse(
+          (script.props as { dangerouslySetInnerHTML: { __html: string } })
+            .dangerouslySetInnerHTML.__html,
+        ),
+      );
+      const slug = SHORTLISTED_BLUEPRINTS[index].id.replace(/^role-/, "");
+
+      expect(schemas.map((schema) => schema["@type"])).toEqual([
+        "BreadcrumbList",
+        "FAQPage",
+      ]);
+      expect(schemas[0].itemListElement?.[1]?.item).toBe(
+        `https://www.vizify.dev/templates/${slug}`,
+      );
+      expect(schemas[1].mainEntity).toHaveLength(3);
+    });
   });
 });

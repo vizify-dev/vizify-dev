@@ -27,14 +27,15 @@ const siteStructuredData = {
   ],
 };
 
-export const metadata: Metadata = {
-  alternates: { canonical: "https://www.vizify.dev/" },
-  openGraph: { url: "https://www.vizify.dev/" },
-};
+export const HOMEPAGE_CANONICAL = "https://www.vizify.dev/";
+
+export const metadata: Metadata = {};
 
 export default function Home() {
   return (
     <>
+      <link rel="canonical" href={HOMEPAGE_CANONICAL} />
+      <meta property="og:url" content={HOMEPAGE_CANONICAL} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

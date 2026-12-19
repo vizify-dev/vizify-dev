@@ -4,8 +4,8 @@ import LegalPage from "@/components/LegalPage";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "How Vizify handles local browser storage, optional cloud sync, cookies, and data deletion.",
-  alternates: { canonical: "/privacy" },
+    "Learn how Vizify handles local browser storage, optional cloud sync, cookies, account data and deletion choices for the resumes and projects you create.",
+  alternates: { canonical: "https://www.vizify.dev/privacy" },
   openGraph: { url: "https://www.vizify.dev/privacy" },
 };
 

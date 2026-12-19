@@ -4,8 +4,8 @@ import LegalPage from "@/components/LegalPage";
 export const metadata: Metadata = {
   title: "Terms of Service",
   description:
-    "Terms of service for using Vizify to edit, preview, export, and share resumes and documents.",
-  alternates: { canonical: "/terms" },
+    "Read Vizify terms for editing, previewing, exporting and sharing resumes and documents, including account, content and acceptable-use rules.",
+  alternates: { canonical: "https://www.vizify.dev/terms" },
   openGraph: { url: "https://www.vizify.dev/terms" },
 };
 
