@@ -62,10 +62,11 @@ describe("role template pages", () => {
 
     expect(new Set(titles).size).toBe(SHORTLISTED_BLUEPRINTS.length);
     expect(new Set(descriptions).size).toBe(SHORTLISTED_BLUEPRINTS.length);
-    metadata.forEach((entry) => {
-      expect(entry.alternates?.canonical).toMatch(
-        /^https:\/\/www\.vizify\.dev\/templates\/[a-z0-9-]+$/,
-      );
+    metadata.forEach((entry, index) => {
+      const slug = SHORTLISTED_BLUEPRINTS[index].id.replace(/^role-/, "");
+      const canonical = `https://www.vizify.dev/templates/${slug}`;
+
+      expect(entry.alternates?.canonical).toBe(canonical);
       expect(entry.openGraph?.url).toBe(entry.alternates?.canonical);
       expect(entry.twitter).toMatchObject({ card: "summary_large_image" });
       expect(entry.robots).toBeUndefined();

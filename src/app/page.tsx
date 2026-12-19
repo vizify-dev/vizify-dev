@@ -28,7 +28,7 @@ const siteStructuredData = {
 };
 
 export const metadata: Metadata = {
-  alternates: { canonical: "/" },
+  alternates: { canonical: "https://www.vizify.dev/" },
   openGraph: { url: "https://www.vizify.dev/" },
 };
 
