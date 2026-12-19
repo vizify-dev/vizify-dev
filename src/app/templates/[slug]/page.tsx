@@ -28,14 +28,20 @@ function getBlueprint(slug: string) {
   return getBlueprintById(`role-${slug}`);
 }
 
+function getProfessionSlug(blueprint: (typeof SHORTLISTED_BLUEPRINTS)[number]) {
+  return blueprint.id.replace(/^role-/, "");
+}
+
+function getProfessionUrl(blueprint: (typeof SHORTLISTED_BLUEPRINTS)[number]) {
+  return `${BASE_URL}/templates/${getProfessionSlug(blueprint)}`;
+}
+
 function serializeJsonLd(value: object) {
   return JSON.stringify(value).replace(/</g, "\\u003c");
 }
 
 export function generateStaticParams() {
-  return SHORTLISTED_BLUEPRINTS.map((blueprint) => ({
-    slug: blueprint.id.replace(/^role-/, ""),
-  }));
+  return SHORTLISTED_BLUEPRINTS.map((blueprint) => ({ slug: getProfessionSlug(blueprint) }));
 }
 
 export async function generateMetadata({
@@ -54,19 +60,20 @@ export async function generateMetadata({
   const title = `${blueprint.title} Resume Template`;
   const description = `Build a ${blueprint.title} resume with role-focused skills and section guidance, live editing, and PDF export using Vizify's browser-first resume builder.`;
   const socialTitle = `${title} | Vizify`;
+  const canonicalUrl = getProfessionUrl(blueprint);
 
   return {
     title,
     description,
     alternates: {
-      canonical: `${BASE_URL}/templates/${slug}`,
+      canonical: canonicalUrl,
     },
     openGraph: {
       type: "website",
       siteName: "Vizify",
       title: socialTitle,
       description,
-      url: `${BASE_URL}/templates/${slug}`,
+      url: canonicalUrl,
       images: [
         {
           url: OG_IMAGE,
@@ -114,7 +121,7 @@ export default async function RoleTemplatePage({ params }: PageProps) {
         "Yes. The resume creation dialog opens the existing guided flow. You can edit your content and design in the Resume Studio, preview changes, and export a PDF.",
     },
   ];
-  const canonicalUrl = `${BASE_URL}/templates/${blueprint.id.replace(/^role-/, "")}`;
+  const canonicalUrl = getProfessionUrl(blueprint);
   const breadcrumbStructuredData = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
