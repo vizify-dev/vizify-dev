@@ -75,10 +75,12 @@ export default function SignIn({
   newProjectIntent = false,
   initialErrorCode,
   reason,
+  onClose,
 }: {
   newProjectIntent?: boolean;
   initialErrorCode?: string;
   reason?: string;
+  onClose?: () => void;
 } = {}) {
   const supabase = createClient();
   const [mode, setMode] = useState<"in" | "up">("in");
@@ -161,7 +163,7 @@ export default function SignIn({
   }
 
   return (
-    <Dialog open onClose={() => goTo("/")} className="relative z-50">
+    <Dialog open onClose={() => (onClose ? onClose() : goTo("/"))} className="relative z-50">
       {/* Backdrop — Headless UI handles focus trap, Escape, and scroll lock automatically */}
       <div className="fixed inset-0 bg-[#111816]/55 backdrop-blur-[3px]" aria-hidden="true" />
 
@@ -224,13 +226,24 @@ export default function SignIn({
             className="relative order-1 bg-[#ffffff] p-5 text-[#000000] sm:p-[32px] md:order-2"
             aria-label="Sign in"
           >
-            <Link
-              href="/"
-              aria-label="Close sign-in"
-              className="absolute top-3 right-3 grid size-[36px] place-items-center rounded-full text-[24px] leading-none text-[#545454] hover:bg-[#eeeeee] focus-visible:outline-2 focus-visible:outline-[#276ef1] sm:top-[24px] sm:right-[24px]"
-            >
-              ×
-            </Link>
+            {onClose ? (
+              <button
+                type="button"
+                aria-label="Close sign-in"
+                onClick={onClose}
+                className="absolute top-3 right-3 grid size-[36px] place-items-center rounded-full text-[24px] leading-none text-[#545454] hover:bg-[#eeeeee] focus-visible:outline-2 focus-visible:outline-[#276ef1] sm:top-[24px] sm:right-[24px]"
+              >
+                ×
+              </button>
+            ) : (
+              <Link
+                href="/"
+                aria-label="Close sign-in"
+                className="absolute top-3 right-3 grid size-[36px] place-items-center rounded-full text-[24px] leading-none text-[#545454] hover:bg-[#eeeeee] focus-visible:outline-2 focus-visible:outline-[#276ef1] sm:top-[24px] sm:right-[24px]"
+              >
+                ×
+              </Link>
+            )}
             <p
               className={`text-[13px] font-medium ${newProjectIntent ? "text-[#276ef1]" : "text-[#545454]"}`}
             >
