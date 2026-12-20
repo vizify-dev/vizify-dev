@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SHORTLISTED_BLUEPRINTS } from "@/lib/resume/blueprints";
 import LaunchPage from "./LaunchPage";
 
 const mocks = vi.hoisted(() => ({
@@ -118,6 +120,39 @@ describe("Launch page interactions", () => {
     expect(document.querySelector("#how-it-works")).not.toBeInTheDocument();
     expect(document.querySelector("#career-stages")).not.toBeInTheDocument();
     expect(document.querySelector("#roadmap")).not.toBeInTheDocument();
+  });
+
+  it("links every profession landing page from the homepage", () => {
+    render(<LaunchPage />);
+    const templates = screen.getByRole("region", { name: "Explore Resume Templates" });
+    const links = within(templates).getAllByRole("link");
+
+    expect(links).toHaveLength(SHORTLISTED_BLUEPRINTS.length);
+    SHORTLISTED_BLUEPRINTS.forEach((blueprint) => {
+      const slug = blueprint.id.replace(/^role-/, "");
+      const link = within(templates).getByRole("link", {
+        name: `${blueprint.title} resume template`,
+      });
+
+      expect(link).toHaveAttribute("href", `/templates/${slug}`);
+      expect(link).toHaveTextContent(blueprint.title);
+      expect(link).toHaveTextContent("Resume template");
+    });
+    expect(links.every((link) => link.getAttribute("href") !== "/templates")).toBe(true);
+  });
+
+  it("server-renders every profession landing page link", () => {
+    const html = renderToStaticMarkup(<LaunchPage />);
+    const hrefs =
+      html.match(/href="\/templates\/[a-z0-9-]+"/g)?.map((href) => href.slice(6, -1)) ?? [];
+
+    expect(hrefs).toHaveLength(SHORTLISTED_BLUEPRINTS.length);
+    expect(new Set(hrefs).size).toBe(SHORTLISTED_BLUEPRINTS.length);
+    SHORTLISTED_BLUEPRINTS.forEach((blueprint) => {
+      const slug = blueprint.id.replace(/^role-/, "");
+      expect(hrefs).toContain(`/templates/${slug}`);
+    });
+    expect(html).not.toContain('href="/templates"');
   });
 
   it("matches the dark footer navigation without unavailable AI or ATS links", () => {

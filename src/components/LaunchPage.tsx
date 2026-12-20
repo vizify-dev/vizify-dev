@@ -6,6 +6,7 @@ import Logo from "@/components/Logo";
 import ResumeStartDialog from "@/components/ResumeStartDialog";
 import { useUser } from "@/app/hooks/useUser";
 import { listProjects } from "@/lib/cloud";
+import { SHORTLISTED_BLUEPRINTS } from "@/lib/resume/blueprints";
 
 function LandingLogo({
   onDark = false,
@@ -132,6 +133,10 @@ const DEMO_ACCENTS = [
 ] as const;
 const ORIGINAL_DEMO_BULLET =
   "Built reusable UI components and fixed frontend bugs for the analytics app.";
+const PROFESSION_TEMPLATE_LINKS = SHORTLISTED_BLUEPRINTS.map((blueprint) => ({
+  title: blueprint.title,
+  href: `/templates/${blueprint.id.replace(/^role-/, "")}`,
+}));
 
 function WorkspaceShortcutIcon({
   name,
@@ -1374,6 +1379,34 @@ export default function LaunchPage() {
                   </Link>
                 ))}
               </nav>
+            </div>
+          </div>
+        </section>
+
+        <section
+          aria-label="Explore Resume Templates"
+          className="bg-[#f8fafc] px-[24px] py-[96px] sm:px-[40px]"
+        >
+          <div className="mx-auto max-w-[1180px]">
+            <SectionHeading
+              eyebrow="Profession Templates"
+              title="Explore Resume Templates"
+              copy="Choose a profession-specific starting point with role-focused skills, sections, and guidance."
+            />
+            <div className="mt-[40px] grid gap-[12px] sm:grid-cols-2 lg:grid-cols-3">
+              {PROFESSION_TEMPLATE_LINKS.map(({ title, href }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-label={`${title} resume template`}
+                  className="group flex min-h-[82px] items-center justify-between gap-[16px] rounded-[14px] border border-[#d9dee8] bg-white px-[18px] py-[16px] text-[#101827] transition-all duration-200 hover:-translate-y-[2px] hover:border-[#3155c8] hover:shadow-[0_10px_24px_-16px_rgba(49,85,200,0.65)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3155c8]"
+                >
+                  <span className="text-[15px] font-semibold">{title}</span>
+                  <span className="shrink-0 text-[12px] font-medium text-[#3155c8]">
+                    Resume template →
+                  </span>
+                </Link>
+              ))}
             </div>
           </div>
         </section>
