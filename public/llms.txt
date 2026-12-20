@@ -1,25 +1,36 @@
 # Vizify
 
-Vizify is a free, browser-first resume builder and CSV career studio.
+Vizify is a free, browser-first resume builder for guided editing, live preview, and export.
 
-## Key facts
-- Website: https://www.vizify.dev
-- Repository: https://github.com/vizify-dev/vizify-dev
+## Features
+- Guided resume editing with profession-specific starting points.
+- Customizable resume themes and live preview.
+- Direct CSV and CSS editing.
+- PDF and HTML export.
+
+## Links
+- Homepage: https://www.vizify.dev/
+- Resume editor: https://www.vizify.dev/editor
+- Privacy policy: https://www.vizify.dev/privacy
+- Terms of service: https://www.vizify.dev/terms
+- GitHub: https://github.com/vizify-dev/vizify-dev
 - Contact: support@vizify.dev
-- Pricing: Free to build, edit, preview, and export in the browser. No signup is required for local editing.
-- License: Apache-2.0
 
-## Core capabilities
-- Guided resume studio and direct CSV + CSS editing
-- ATS-friendly resume themes with live preview and automatic layout reflow
-- Truth-Lock AI job tailoring that uses your existing profile without inventing experience
-- ATS readability checks
-- Instant PDF and HTML export
-- Portable CSV and CSS data
-
-## Important URLs
-- [Homepage](https://www.vizify.dev/)
-- [Resume Editor](https://www.vizify.dev/editor)
-- [Resume Templates](https://www.vizify.dev/templates)
-- [Privacy Policy](https://www.vizify.dev/privacy)
-- [Terms of Service](https://www.vizify.dev/terms)
+## Profession-specific starting points
+- Research Student: https://www.vizify.dev/templates/research-student
+- Bootcamp Graduate: https://www.vizify.dev/templates/bootcamp-graduate
+- Data Analyst: https://www.vizify.dev/templates/data-analyst
+- Project Manager: https://www.vizify.dev/templates/project-manager
+- Business Analyst: https://www.vizify.dev/templates/business-analyst
+- Finance & Accounting: https://www.vizify.dev/templates/finance-accounting
+- Software Engineer: https://www.vizify.dev/templates/software-engineer
+- Full-Stack Developer: https://www.vizify.dev/templates/full-stack-developer
+- DevOps / SRE: https://www.vizify.dev/templates/devops-sre
+- Mobile Developer: https://www.vizify.dev/templates/mobile-developer
+- Fresher / Campus: https://www.vizify.dev/templates/fresher-campus
+- Internship: https://www.vizify.dev/templates/internship
+- Data Scientist: https://www.vizify.dev/templates/data-scientist
+- ML / AI Engineer: https://www.vizify.dev/templates/ml-ai-engineer
+- Data Engineer: https://www.vizify.dev/templates/data-engineer
+- Product Manager: https://www.vizify.dev/templates/product-manager
+- UI / UX Designer: https://www.vizify.dev/templates/ui-ux-designer
