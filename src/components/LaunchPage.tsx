@@ -224,7 +224,7 @@ function WorkspaceShortcutIcon({
   );
 }
 
-function DataFlowIcon({ stage }: { stage: "editor" | "csv" | "versions" }) {
+function DataFlowIcon({ stage }: { stage: "editor" | "csv" | "preview" }) {
   const color =
     stage === "editor"
       ? "bg-zinc-900 text-white"
@@ -258,7 +258,7 @@ function DataFlowIcon({ stage }: { stage: "editor" | "csv" | "versions" }) {
             <path d="M8 12h8M8 15h8M11 12v5M15 12v5" />
           </>
         )}
-        {stage === "versions" && (
+        {stage === "preview" && (
           <>
             <path d="m12 4 8 4-8 4-8-4 8-4Z" />
             <path d="m4 12 8 4 8-4M4 16l8 4 8-4" />
@@ -316,8 +316,6 @@ function WorkspaceDemo({
   accent: string;
   setAccent: (accent: string) => void;
 }) {
-  const [view, setView] = useState<"Master Resume" | "Tailored Versions">("Master Resume");
-  const [selectedVersion, setSelectedVersion] = useState(0);
   const [profile, setProfile] = useState({
     name: "Ananya Sharma",
     role: "Frontend Software Engineer",
@@ -328,61 +326,12 @@ function WorkspaceDemo({
   const updateProfile = (key: keyof typeof profile, value: string) => {
     setProfile((current) => ({ ...current, [key]: value }));
   };
-  const orbitActions = [
-    {
-      label: "Roles",
-      accessibleName: "Switch centerpiece to tailored role versions",
-      title: "View tailored resume versions",
-      icon: "roles",
-      position: "-left-8 top-16",
-      rotation: "rotate-[-6deg]",
-      shape: "rounded-2xl",
-      appearance: "border-blue-200 bg-white text-blue-600",
-      active: view === "Tailored Versions",
-      activeAppearance: "",
-      onClick: () => setView("Tailored Versions"),
-    },
-    {
-      label: "",
-      accessibleName: "Show selected projects",
-      title: "Switch to selected projects",
-      icon: "projects",
-      position: "-left-8 top-[42%]",
-      rotation: "rotate-[7deg]",
-      shape: "rounded-full",
-      appearance: "border-[#111827] bg-[#111827] text-white",
-      active: view === "Master Resume",
-      activeAppearance: "",
-      onClick: () => setView("Master Resume"),
-    },
-  ] as const;
-
   return (
     <div className="vizify-hero-stage relative mx-auto mt-[52px] w-full max-w-[900px] pb-[70px]">
       <div
-        aria-label="Career workspace shortcuts"
+        aria-label="Resume builder shortcuts"
         className="pointer-events-none absolute inset-x-0 top-[18px] z-20 hidden h-[calc(100%-70px)] min-[890px]:block"
       >
-        {orbitActions.map((action) => (
-          <button
-            key={action.accessibleName}
-            type="button"
-            aria-label={action.accessibleName}
-            title={action.title}
-            aria-pressed={action.active}
-            onClick={action.onClick}
-            className={`pointer-events-auto absolute ${action.position} ${action.rotation} ${action.shape} ${action.appearance} ${action.active ? action.activeAppearance : ""} grid size-[60px] place-items-center border shadow-[0_16px_38px_-14px_rgba(9,9,11,0.18)] transition-[transform,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:z-30 hover:border-zinc-300 motion-safe:hover:scale-[1.18] motion-safe:hover:rotate-0 cursor-pointer lg:size-[68px]`}
-          >
-            <span className="flex flex-col items-center gap-[2px] leading-none">
-              <WorkspaceShortcutIcon name={action.icon} />
-              {action.label && (
-                <span className="text-[8px] font-bold tracking-[0.04em] opacity-80">
-                  {action.label}
-                </span>
-              )}
-            </span>
-          </button>
-        ))}
         <Link
           href="/editor"
           aria-label="Open PDF export"
@@ -472,115 +421,48 @@ function WorkspaceDemo({
                 />
               </div>
             </div>
-            <div
-              role="tablist"
-              aria-label="Hero workspace view"
-              className="mt-5 flex flex-wrap items-center gap-[5px] border-b border-[#e7ebf2] pb-3.5 sm:mt-6 sm:pb-4"
-            >
-              {(["Master Resume", "Tailored Versions"] as const).map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  role="tab"
-                  aria-selected={view === item}
-                  onClick={() => setView(item)}
-                  className={`flex min-h-[36px] shrink-0 items-center gap-[6px] whitespace-nowrap rounded-[8px] px-[10px] py-[6px] text-[12.5px] font-medium transition-colors sm:px-[12px] sm:text-[13px] ${view === item ? "bg-[#f1f2f4] text-[#202733]" : "text-[#7b8493] hover:bg-[#f8fafc] hover:text-[#202733]"}`}
-                >
-                  <span aria-hidden="true">
-                    {item === "Master Resume" ? (
-                      <WorkspaceShortcutIcon name="resume" size="tab" />
-                    ) : (
-                      <WorkspaceShortcutIcon name="roles" size="tab" />
-                    )}
-                  </span>
-                  {item}
-                </button>
-              ))}
-              <span className="hidden font-mono text-[11.5px] text-zinc-400 tabular-nums sm:inline">
-                {view === "Tailored Versions"
-                  ? "3 role-tailored PDFs"
-                  : "Click title or prompt to edit"}
-              </span>
-            </div>
-            {view === "Tailored Versions" && (
-              <div className="vizify-tab-panel mt-4 space-y-3">
-                <p className="text-[12px] text-[#697386]">
-                  Role-specific resumes generated from {profile.name}&apos;s profile:
-                </p>
-                <div className="rounded-[12px] border border-[#e1e5eb] bg-white">
-                  {careerVersions.map((version, index) => (
-                    <button
-                      key={version.name}
-                      type="button"
-                      aria-label={`${version.name} resume version`}
-                      aria-pressed={selectedVersion === index}
-                      onClick={() => setSelectedVersion(index)}
-                      className={`relative flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-all duration-200 hover:z-10 hover:scale-[1.015] hover:bg-zinc-50 hover:shadow-xs first:rounded-t-[12px] last:rounded-b-[12px] ${
-                        index > 0 ? "border-t border-[#edf0f4]" : ""
-                      } ${selectedVersion === index ? "bg-[#f8faff]" : "bg-white"}`}
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-[13px] font-semibold text-[#202733]">
-                          {version.name}
-                        </span>
-                        <span className="mt-0.5 block truncate text-[11.5px] text-[#697386]">
-                          {version.focus}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block font-mono text-[11px] font-semibold text-blue-600">
-                          {version.filename}
-                        </span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {view === "Master Resume" && (
-              <div className="vizify-preview-stage vizify-tab-panel mt-4">
-                <article
-                  className="vizify-resume-sheet mx-auto min-h-[218px] w-full max-w-[640px] bg-[#fff] px-0 py-[14px]"
-                  style={{ "--resume-accent": accent } as React.CSSProperties}
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-[10px] gap-y-[4px]">
-                    <p className="text-[15px] font-semibold text-[#202733]">
-                      {profile.company}{" "}
-                      <span className="ml-[4px] text-[13px] font-normal text-[#697386]">
-                        Frontend Engineer
-                      </span>
-                    </p>
-                    <span className="shrink-0 text-[12px] font-medium text-[#697386]">
-                      2024 – Present
+            <div className="vizify-preview-stage mt-4">
+              <article
+                className="vizify-resume-sheet mx-auto min-h-[218px] w-full max-w-[640px] bg-[#fff] px-0 py-[14px]"
+                style={{ "--resume-accent": accent } as React.CSSProperties}
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-[10px] gap-y-[4px]">
+                  <p className="text-[15px] font-semibold text-[#202733]">
+                    {profile.company}{" "}
+                    <span className="ml-[4px] text-[13px] font-normal text-[#697386]">
+                      Frontend Engineer
                     </span>
-                  </div>
-                  <div className="mt-[10px] rounded-[12px] bg-[#fafafa] px-[14px] py-[10px] text-[14px] leading-[1.55] text-[#3f3f46]">
-                    <textarea
-                      aria-label="Primary experience bullet"
-                      rows={2}
-                      value={profile.experience}
-                      onChange={(event) => updateProfile("experience", event.target.value)}
-                      className="w-full resize-none border-none bg-transparent leading-[1.55] outline-none"
-                    />
-                  </div>
-                  <div className="mt-[16px] flex flex-wrap items-baseline justify-between gap-x-[10px] gap-y-[4px] border-t border-[#edf0f4] pt-[14px]">
-                    <p className="min-w-0 text-[14.5px] font-medium text-[#202733]">
-                      CampusPulse{" "}
-                      <span className="text-[13px] font-normal text-[#697386]">
-                        Fullstack Event Platform · 1,200+ weekly active students
-                      </span>
-                    </p>
-                    <span className="shrink-0 font-mono text-[12px] text-[#697386]">2025</span>
-                  </div>
-                  <div className="mt-[17px] flex flex-wrap items-baseline justify-between gap-[8px] border-t border-[#edf0f4] pt-[14px]">
-                    <p className="text-[13.5px] font-medium text-[#697386]">Core Skills</p>
-                    <p className="min-w-0 text-[13.5px] text-[#4c5668]">
-                      {profile.skills.replaceAll(", ", " · ")}
-                    </p>
-                  </div>
-                </article>
-              </div>
-            )}
+                  </p>
+                  <span className="shrink-0 text-[12px] font-medium text-[#697386]">
+                    2024 – Present
+                  </span>
+                </div>
+                <div className="mt-[10px] rounded-[12px] bg-[#fafafa] px-[14px] py-[10px] text-[14px] leading-[1.55] text-[#3f3f46]">
+                  <textarea
+                    aria-label="Primary experience bullet"
+                    rows={2}
+                    value={profile.experience}
+                    onChange={(event) => updateProfile("experience", event.target.value)}
+                    className="w-full resize-none border-none bg-transparent leading-[1.55] outline-none"
+                  />
+                </div>
+                <div className="mt-[16px] flex flex-wrap items-baseline justify-between gap-x-[10px] gap-y-[4px] border-t border-[#edf0f4] pt-[14px]">
+                  <p className="min-w-0 text-[14.5px] font-medium text-[#202733]">
+                    CampusPulse{" "}
+                    <span className="text-[13px] font-normal text-[#697386]">
+                      Fullstack Event Platform · 1,200+ weekly active students
+                    </span>
+                  </p>
+                  <span className="shrink-0 font-mono text-[12px] text-[#697386]">2025</span>
+                </div>
+                <div className="mt-[17px] flex flex-wrap items-baseline justify-between gap-[8px] border-t border-[#edf0f4] pt-[14px]">
+                  <p className="text-[13.5px] font-medium text-[#697386]">Core Skills</p>
+                  <p className="min-w-0 text-[13.5px] text-[#4c5668]">
+                    {profile.skills.replaceAll(", ", " · ")}
+                  </p>
+                </div>
+              </article>
+            </div>
           </div>
         </div>
       </div>
@@ -591,7 +473,7 @@ function WorkspaceDemo({
 function CreateCardDemo() {
   const [accent, setAccent] = useState("#2563eb");
   const [fontPreset, setFontPreset] = useState<"Modern Sans" | "Editorial Serif">("Modern Sans");
-  const [autoReflow, setAutoReflow] = useState(false);
+  const [showSampleProject, setShowSampleProject] = useState(false);
   const accents = [
     ["Blue", "#2563eb"],
     ["Indigo", "#4f46e5"],
@@ -604,11 +486,11 @@ function CreateCardDemo() {
       <div className="flex flex-col justify-between gap-6 border-b border-zinc-200 bg-white p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r">
         <div>
           <h3 className="text-[20px] font-bold tracking-[-0.025em] text-zinc-950 sm:text-[22px]">
-            Clean structure that never breaks.
+            Customize your resume layout.
           </h3>
           <p className="mt-2.5 text-[14px] leading-relaxed text-zinc-600">
-            Fill simple guided fields and switch colors or typography in one click. Add a project
-            and margins reflow automatically—ready for crisp A4 or US Letter PDF export.
+            Use guided fields to edit resume content, choose a theme, and adjust typography. Preview
+            your changes, then export your resume as PDF or HTML.
           </p>
           <div className="mt-5 space-y-4">
             <div role="group" aria-label="Accent color">
@@ -661,11 +543,11 @@ function CreateCardDemo() {
               </div>
               <button
                 type="button"
-                aria-pressed={autoReflow}
-                onClick={() => setAutoReflow((current) => !current)}
+                aria-pressed={showSampleProject}
+                onClick={() => setShowSampleProject((current) => !current)}
                 className="cursor-pointer rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-[12px] font-medium text-zinc-800 transition-colors hover:border-zinc-900"
               >
-                {autoReflow ? "− Remove Project" : "+ Test Auto-Reflow"}
+                {showSampleProject ? "− Hide sample project" : "+ Show sample project"}
               </button>
             </div>
           </div>
@@ -736,13 +618,13 @@ function CreateCardDemo() {
             <p className="mt-0.5 text-[12px] leading-relaxed text-zinc-600">
               Schema validator and CSV diff utility with 840+ developer installs.
             </p>
-            {autoReflow && (
+            {showSampleProject && (
               <div className="mt-4 border-t border-zinc-100 pt-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-[12.5px] font-semibold text-zinc-950">
                     TransitPulse Live GTFS
                   </p>
-                  <span className="font-mono text-[10px] text-zinc-500">Auto-Reflowed</span>
+                  <span className="font-mono text-[10px] text-zinc-500">Sample project</span>
                 </div>
                 <p className="mt-0.5 text-[12px] leading-relaxed text-zinc-600">
                   Real-time commuter delay map handling 12k route pings/minute with margins
@@ -780,24 +662,18 @@ const csvCareerRows = [
   },
 ];
 
-const careerVersions = [
+const demoThemes = [
   {
-    name: "Software Engineer",
-    focus: "Kestrel Analytics · UI Library & Systems",
-    filename: "ananya_swe.pdf",
-    rows: ["Frontend Engineer", "Creator & Lead", "B.Tech Computer Science"],
+    name: "Plain",
+    focus: "A minimal resume theme",
   },
   {
-    name: "Product & Analytics",
-    focus: "Growth funnels · Cross-functional metrics",
-    filename: "ananya_pm.pdf",
-    rows: ["Product Analytics Intern", "Creator & Lead", "B.Tech Computer Science"],
+    name: "Ledger",
+    focus: "A structured resume theme",
   },
   {
-    name: "Campus & Projects",
-    focus: "CampusPulse Portal · Coursework highlights",
-    filename: "ananya_campus.pdf",
-    rows: ["Creator & Lead", "B.Tech Computer Science"],
+    name: "Margin",
+    focus: "An editorial resume theme",
   },
 ];
 
@@ -827,8 +703,8 @@ function ProductHuntBanner() {
           P
         </span>
         <span className="text-white/85">
-          Vizify is live on Product Hunt &mdash; support our launch &amp; share what career tools
-          you want next
+          Vizify is live on Product Hunt &mdash; support our launch and share feedback on the resume
+          builder.
         </span>
         <span className="shrink-0 font-semibold text-[#da552f]">View launch ↗</span>
       </a>
@@ -854,8 +730,12 @@ export default function LaunchPage() {
   const [heroAccent, setHeroAccent] = useState("#2563eb");
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
   const [selectedCsvRow, setSelectedCsvRow] = useState(0);
-  const [enabledCsvRows, setEnabledCsvRows] = useState<string[]>(careerVersions[0].rows);
-  const [activeCareerVersion, setActiveCareerVersion] = useState(0);
+  const [enabledCsvRows, setEnabledCsvRows] = useState<string[]>([
+    "Frontend Engineer",
+    "Creator & Lead",
+    "B.Tech Computer Science",
+  ]);
+  const [activeDemoTheme, setActiveDemoTheme] = useState(0);
   const { user } = useUser();
   const userId = user?.id;
   const projectsHref = user ? "/dashboard" : "/sign-in?next=%2Fdashboard";
@@ -1068,16 +948,15 @@ export default function LaunchPage() {
           />
           <div className="relative z-10">
             <p className="text-[14px] font-semibold sm:text-[15px]" style={{ color: heroAccent }}>
-              Build. Improve. Tailor. Get noticed.
+              Free browser-first resume builder
             </p>
             <h1 className="mx-auto mt-[18px] max-w-[560px] text-[34px] font-bold leading-[1.04] tracking-[-0.055em] text-black sm:text-[40px] md:max-w-[640px] md:text-[52px]">
-              Your career deserves
-              <br />
-              more than a resume.
+              Build a resume for your next role.
             </h1>
             <p className="mx-auto mt-[22px] max-w-[560px] text-[16px] leading-[1.55] text-[#545454] sm:text-[18px]">
-              One career profile that connects your experience, ATS checks, and role-specific
-              tailoring—ready to export cleanly whenever opportunity knocks.
+              Start with guided editing or a profession-specific starting point. Customize a theme,
+              preview changes live, and edit directly with CSV and CSS. Export your resume as PDF or
+              HTML.
             </p>
             <div className="mt-[30px] flex flex-col items-center justify-center gap-[12px] sm:flex-row">
               <button
@@ -1106,10 +985,10 @@ export default function LaunchPage() {
             <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
               <div className="max-w-xl">
                 <p className="text-[12.5px] font-semibold tracking-wide text-blue-600">
-                  All tools live in your browser
+                  Resume editing and preview in your browser
                 </p>
                 <h2 className="mt-2 text-[clamp(1.75rem,3.2vw,2.45rem)] leading-[1.1] font-bold tracking-[-0.03em] text-balance text-zinc-950">
-                  Everything you need in one workspace.
+                  Create and customize your resume in one place.
                 </h2>
               </div>
             </div>
@@ -1117,6 +996,16 @@ export default function LaunchPage() {
             <div className="mt-8">
               <CreateCardDemo />
             </div>
+            <p className="mx-auto mt-5 max-w-4xl text-sm leading-6 text-zinc-600">
+              Signed-out resume drafts are saved in this browser. Sign-in is optional. If you sign
+              in, your account details are handled by Vizify&apos;s authentication provider, and
+              your resume project syncs to cloud storage for access across devices. Synced content
+              can include your resume CSV, CSS, and photo.{" "}
+              <Link href="/privacy" className="underline underline-offset-2">
+                Read the Privacy Policy
+              </Link>
+              .
+            </p>
           </div>
         </section>
 
@@ -1132,43 +1021,40 @@ export default function LaunchPage() {
             <div className="mb-6 max-w-3xl">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="text-[12px] font-semibold tracking-wide text-blue-600">
-                  Write once, tailor for every role
+                  Edit your resume content and design
                 </span>
                 <span className="font-mono text-[10px] font-medium tracking-tight text-emerald-700">
                   Available Now
                 </span>
               </div>
               <h2 className="mt-2 text-[clamp(1.75rem,3.2vw,2.25rem)] leading-[1.08] font-bold tracking-[-0.04em] text-balance text-zinc-950">
-                One career profile.
+                Guided editing, CSV and CSS.
                 <br />
-                Every tailored resume.
+                One live resume preview.
               </h2>
               <p className="mt-2.5 max-w-3xl text-[13px] leading-relaxed text-zinc-600">
-                Keep all your roles, projects, and education in one place instead of juggling{" "}
-                <code className="rounded border border-zinc-200 bg-zinc-100 px-1 py-0.5 font-mono text-[11px] font-medium text-zinc-900">
-                  Resume_Final_v7_SWE.pdf
-                </code>{" "}
-                copies. Choose which highlights fit each application and export a clean PDF without
-                reformatting.
+                Use the guided editor for structured updates, or edit resume content in CSV and
+                styling in CSS. Choose a profession-specific starting point, customize a theme, and
+                see the result in the live preview before exporting PDF or HTML.
               </p>
             </div>
             <div className="rounded-xl border border-zinc-200 bg-white/90 p-3 shadow-xs backdrop-blur-md sm:p-4">
               <div className="grid grid-cols-1 items-stretch gap-3 min-[900px]:grid-cols-[minmax(0,1fr)_56px_minmax(0,1.8fr)_56px_minmax(0,1fr)] min-[900px]:gap-0">
                 <article
-                  aria-label="Career Profile"
+                  aria-label="Sample resume content"
                   className="flex min-w-0 flex-col rounded-lg border border-zinc-200 bg-zinc-50/90 p-3 sm:p-4"
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <DataFlowIcon stage="editor" />
                       <span className="truncate text-[13px] font-semibold text-zinc-950">
-                        1. Career Profile
+                        1. Resume content
                       </span>
                     </div>
                     <span className="shrink-0 font-mono text-[10px] text-blue-600">Details</span>
                   </div>
                   <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
-                    Click any experience in Step 2 to inspect it.
+                    Select a sample row below to inspect its resume content.
                   </p>
                   <div className="mt-2 space-y-2">
                     <div className="rounded-md border border-zinc-200 bg-white px-2.5 py-2">
@@ -1197,28 +1083,24 @@ export default function LaunchPage() {
                     </div>
                   </div>
                 </article>
-                <DataFlowConnector label="tailor" />
+                <DataFlowConnector label="edit" />
                 <article
-                  aria-label="Select Highlights"
+                  aria-label="Sample CSV content"
                   className="flex min-w-0 flex-col rounded-lg border border-zinc-300 bg-white p-3 shadow-xs sm:p-4"
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <DataFlowIcon stage="csv" />
                       <span className="truncate text-[13px] font-semibold text-zinc-950">
-                        2. Select Highlights
+                        2. CSV content
                       </span>
                     </div>
                     <span className="shrink-0 font-mono text-[10px] font-medium text-blue-600">
-                      Master Profile
+                      Sample CSV
                     </span>
                   </div>
                   <p className="mt-2 text-[11px] text-zinc-500">
-                    Choose items to include for{" "}
-                    <strong className="font-semibold text-zinc-800">
-                      {careerVersions[activeCareerVersion].name}
-                    </strong>
-                    :
+                    Select rows in this sample to view resume content.
                   </p>
                   <div className="mt-2 overflow-hidden rounded-md border border-zinc-200">
                     <table className="w-full table-fixed border-collapse text-left font-mono text-[11px] leading-5 tabular-nums">
@@ -1250,7 +1132,7 @@ export default function LaunchPage() {
                               <td className="px-2 py-1.5 text-center">
                                 <input
                                   type="checkbox"
-                                  aria-label={`Include ${row.role} in version`}
+                                  aria-label={`Include ${row.role} in sample CSV`}
                                   checked={isEnabled}
                                   onChange={(event) => {
                                     setSelectedCsvRow(index);
@@ -1285,63 +1167,53 @@ export default function LaunchPage() {
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-200 pt-2 font-mono text-[11px] text-zinc-500">
                     <span>
-                      {enabledCsvRows.length} / {csvCareerRows.length} items included
+                      {enabledCsvRows.length} / {csvCareerRows.length} sample rows selected
                     </span>
                     <Link
                       href="/editor"
                       className="shrink-0 cursor-pointer whitespace-nowrap font-sans text-[11px] font-medium text-blue-600 hover:text-blue-700"
                     >
-                      Open Studio →
+                      Open CSV editor →
                     </Link>
                   </div>
                 </article>
-                <DataFlowConnector label="export" />
+                <DataFlowConnector label="preview" />
                 <article
-                  aria-label="Tailored Resumes"
+                  aria-label="Resume themes"
                   className="flex min-w-0 flex-col rounded-lg border border-zinc-200 bg-zinc-50/90 p-3 sm:p-4"
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <DataFlowIcon stage="versions" />
+                      <DataFlowIcon stage="preview" />
                       <span className="truncate text-[13px] font-semibold text-zinc-950">
-                        3. Tailored Resumes
+                        3. Resume themes
                       </span>
                     </div>
-                    <span className="shrink-0 font-mono text-[8px] text-zinc-500">PDFs</span>
+                    <span className="shrink-0 font-mono text-[8px] text-zinc-500">Styles</span>
                   </div>
                   <div className="mt-2 space-y-2">
-                    {careerVersions.map((version, index) => (
+                    {demoThemes.map((theme, index) => (
                       <button
-                        key={version.name}
+                        key={theme.name}
                         type="button"
-                        aria-pressed={activeCareerVersion === index}
-                        onClick={() => {
-                          setActiveCareerVersion(index);
-                          setEnabledCsvRows(version.rows);
-                          const firstIncludedRow = csvCareerRows.findIndex((row) =>
-                            version.rows.includes(row.role),
-                          );
-                          setSelectedCsvRow(Math.max(firstIncludedRow, 0));
-                        }}
+                        aria-pressed={activeDemoTheme === index}
+                        onClick={() => setActiveDemoTheme(index)}
                         className={`relative w-full cursor-pointer rounded-md border px-2.5 py-2 text-left transition-colors hover:z-10 hover:shadow-sm ${
-                          activeCareerVersion === index
+                          activeDemoTheme === index
                             ? "border-zinc-400 bg-white shadow-xs"
                             : "border-zinc-200 bg-white/70 hover:bg-white"
                         }`}
                       >
                         <span className="flex justify-between gap-1">
                           <span className="truncate text-[12px] font-semibold text-zinc-950">
-                            {version.name}
+                            {theme.name}
                           </span>
                           <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-zinc-600">
-                            {version.rows.length} items
+                            Theme
                           </span>
                         </span>
                         <span className="mt-0.5 block truncate text-[10px] text-zinc-500">
-                          {version.focus}
-                        </span>
-                        <span className="mt-1 block truncate font-mono text-[10px] text-zinc-400">
-                          {version.filename}
+                          {theme.focus}
                         </span>
                       </button>
                     ))}
@@ -1417,20 +1289,20 @@ export default function LaunchPage() {
             <div className="mt-6 max-w-[1028px] space-y-2.5">
               {[
                 [
-                  "Can I create multiple tailored resumes from one profile?",
-                  "Yes. Keep one master profile, select the experience that fits each role, and create separate resume versions to export.",
+                  "How can I edit my resume?",
+                  "Use guided editing or edit resume content directly with CSV and CSS.",
                 ],
                 [
-                  "What tools are available right now?",
-                  "The Resume Builder, live preview, themes, optional CSV editing, and PDF/HTML export are available now.",
+                  "Can I start with a profession-specific resume?",
+                  "Yes. Choose a profession-specific starting point, then customize the content and theme.",
                 ],
                 [
-                  "Does Vizify promise a 100% ATS score or guaranteed interviews?",
-                  "No. Vizify cannot guarantee an ATS score, screening result, or interview. It helps you build a clear, structured resume, but hiring decisions depend on each employer and role.",
+                  "Can I preview and export my resume?",
+                  "See changes in the live preview and export your resume as PDF or HTML.",
                 ],
                 [
                   "Where is my resume saved, and do I need an account?",
-                  "Unsynced work saves directly in your browser on this device. Sign in to save projects to your account and access them across devices. You can also export your resume as PDF or HTML.",
+                  "When you edit while signed out, your draft is saved in this browser. Signing in is optional. If you sign in, your account details are stored remotely and your resume project is saved to your account and synced through cloud storage for access across devices. Synced project content can include your resume CSV, CSS, and photo.",
                 ],
               ].map(([question, answer], i) => (
                 <div
@@ -1470,6 +1342,15 @@ export default function LaunchPage() {
                       <div className="overflow-hidden">
                         <p className="px-5 pb-5 pr-10 text-[14px] leading-relaxed text-zinc-600">
                           {answer}
+                          {question.startsWith("Where is my resume saved") && (
+                            <>
+                              {" "}
+                              <Link href="/privacy" className="underline underline-offset-2">
+                                Read the Privacy Policy
+                              </Link>
+                              .
+                            </>
+                          )}
                         </p>
                       </div>
                     </div>
@@ -1493,14 +1374,14 @@ export default function LaunchPage() {
               />
               <div className="relative z-10">
                 <p className="text-[12.5px] font-semibold tracking-wide text-blue-400">
-                  Free · Private · Instant in your browser
+                  Free · Browser-first resume builder
                 </p>
                 <h2 className="mx-auto mt-2.5 max-w-xl text-[clamp(1.75rem,3.4vw,2.55rem)] leading-[1.1] font-bold tracking-[-0.03em] text-balance text-white">
                   Build a cleaner resume in minutes.
                 </h2>
                 <p className="mx-auto mt-3 max-w-lg text-[14.5px] leading-relaxed text-zinc-300 sm:text-[15.5px]">
-                  Edit visually, tailor role-focused versions, and export a print-ready PDF—no
-                  signup required.
+                  Edit with guided fields or CSV and CSS, preview your changes, and export PDF or
+                  HTML. Sign in is optional for local editing.
                 </p>
                 <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                   <button
@@ -1537,8 +1418,9 @@ export default function LaunchPage() {
               <LandingLogo onDark size="sm" />
             </Link>
             <p className="mt-[12px] max-w-[260px] text-[13px] leading-6 text-[#a6a6a6]">
-              A growing career platform starting with a minimalist resume studio, live themes, CSV
-              data, and instant PDF export.
+              A free, browser-first resume builder with guided editing, profession-specific starting
+              points, customizable themes, live preview, CSV and CSS editing, and PDF or HTML
+              export.
             </p>
             <a
               href="https://www.producthunt.com/products/vizify-2?launch=vizify-2"
@@ -1588,8 +1470,8 @@ export default function LaunchPage() {
           ))}
         </div>
         <div className="mx-auto mt-[36px] flex max-w-[1180px] flex-col justify-between gap-[8px] border-t border-white/10 pt-[18px] text-[11px] text-[#a6a6a6] sm:flex-row">
-          <span>Vizify Career Workspace</span>
-          <span>Local-First · Structured CSV Portability</span>
+          <span>Vizify Resume Builder</span>
+          <span>Local drafts · CSV and CSS editing</span>
           <span>© 2026 Vizify. All rights reserved.</span>
         </div>
       </footer>
