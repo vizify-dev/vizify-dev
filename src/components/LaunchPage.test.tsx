@@ -201,42 +201,40 @@ describe("Launch page interactions", () => {
     expect(hero.style.getPropertyValue("--grid-spot-opacity")).toBe("0");
   });
 
-  it("hides AI features from the launch page while keeping available tools visible", () => {
+  it("describes the live resume builder features on the launch page", () => {
     render(<LaunchPage />);
-    expect(
-      screen.queryByRole("tablist", { name: "Vizify workspace tools" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Clean structure that never breaks." }),
-    ).toBeVisible();
-    expect(document.body).not.toHaveTextContent(/AI Tailor|AI Resume Chat|ATS Observer/i);
-    expect(screen.queryByRole("button", { name: /AI bullet rewrite/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Customize your resume layout." })).toBeVisible();
+    expect(screen.getByText("Free browser-first resume builder")).toBeVisible();
+    expect(screen.getByText(/guided editing, CSV and CSS/i)).toBeVisible();
+    expect(screen.getByText(/PDF or HTML export/i)).toBeVisible();
   });
 
-  it("keeps the data-flow view and its active CSV rows in sync with the selected version", async () => {
+  it("shows sample resume content, themes, and profession starting points", async () => {
     render(<LaunchPage />);
     const user = userEvent.setup();
     const dataControl = within(document.querySelector("#data-control") as HTMLElement);
-    const csvCard = dataControl.getByRole("article", { name: "Select Highlights" });
+    const csvCard = dataControl.getByRole("article", { name: "Sample CSV content" });
     const productRow = within(csvCard).getByRole("checkbox", {
-      name: "Include Product Analytics Intern in version",
+      name: "Include Product Analytics Intern in sample CSV",
     });
-    const formCard = dataControl.getByRole("article", { name: "Career Profile" });
+    const formCard = dataControl.getByRole("article", { name: "Sample resume content" });
 
     expect(
       dataControl.getByRole("heading", {
-        name: /One career profile\.?\s*Every tailored resume\./,
+        name: /Guided editing, CSV and CSS\.?\s*One live resume preview\./,
       }),
     ).toBeInTheDocument();
-    expect(dataControl.getByText("Resume_Final_v7_SWE.pdf")).toBeInTheDocument();
     expect(dataControl.getByText("Details")).toBeInTheDocument();
-    expect(dataControl.getByText("tailor")).toBeInTheDocument();
-    expect(dataControl.getByText("export")).toBeInTheDocument();
-    expect(dataControl.getByText("PDFs")).toBeInTheDocument();
+    expect(dataControl.getByText("edit")).toBeInTheDocument();
+    expect(dataControl.getByText("preview")).toBeInTheDocument();
+    expect(dataControl.getByText("Sample CSV")).toBeInTheDocument();
+    expect(dataControl.getByRole("article", { name: "Resume themes" })).toHaveTextContent(
+      /Plain[\s\S]*Ledger[\s\S]*Margin/,
+    );
     expect(formCard).toHaveTextContent("Frontend Engineer");
-    expect(csvCard).toHaveTextContent("3 / 4 items included");
+    expect(csvCard).toHaveTextContent("3 / 4 sample rows selected");
     expect(productRow).not.toBeChecked();
-    expect(within(csvCard).getByRole("link", { name: /Open Studio/ })).toHaveAttribute(
+    expect(within(csvCard).getByRole("link", { name: /Open CSV editor/ })).toHaveAttribute(
       "href",
       "/editor",
     );
@@ -244,9 +242,13 @@ describe("Launch page interactions", () => {
     await user.click(csvCard.querySelectorAll("tbody tr")[2]);
     expect(formCard).toHaveTextContent("CampusPulse Portal");
 
-    await user.click(dataControl.getByRole("button", { name: /Product & Analytics/ }));
-    expect(csvCard).toHaveTextContent("3 / 4 items included");
+    await user.click(productRow);
+    expect(csvCard).toHaveTextContent("4 / 4 sample rows selected");
     expect(productRow).toBeChecked();
+
+    const marginTheme = dataControl.getByRole("button", { name: /Margin/ });
+    await user.click(marginTheme);
+    expect(marginTheme).toHaveAttribute("aria-pressed", "true");
 
     const rolePresets = within(
       dataControl.getByRole("navigation", { name: "Jump in with a role preset" }),
@@ -261,27 +263,13 @@ describe("Launch page interactions", () => {
     );
   });
 
-  it("keeps the workspace form and tailored versions available without CSV, score, or prompt UI", async () => {
+  it("keeps the hero resume preview editable without extra workspace tabs", () => {
     render(<LaunchPage />);
 
-    expect(screen.getByRole("tab", { name: "Master Resume" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByRole("tab", { name: "Tailored Versions" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "CSV Source" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "ATS Match" })).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "View ATS structural match score" }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText("Click title or prompt to edit")).toHaveClass(
-      "font-mono",
-      "text-[11.5px]",
-      "tabular-nums",
-    );
-    expect(screen.queryByRole("group", { name: "AI rewrite prompt" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Apply Rewrite" })).not.toBeInTheDocument();
     const preview = within(document.querySelector(".vizify-preview-column") as HTMLElement);
+    expect(preview.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(screen.getByText("Resume Preview")).toBeInTheDocument();
+    expect(preview.getByRole("textbox", { name: "Target role" })).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole("textbox", { name: "Candidate name" }), {
       target: { value: "Priya Sharma" },
@@ -307,35 +295,20 @@ describe("Launch page interactions", () => {
     expect(forestAccent).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("supports the editable resume bullet and role workspace shortcut", async () => {
+  it("supports editing the resume bullet and opening the resume editor", async () => {
     render(<LaunchPage />);
     const user = userEvent.setup();
-    const shortcuts = within(screen.getByLabelText("Career workspace shortcuts"));
-    expect(screen.getByLabelText("Career workspace shortcuts")).toHaveClass("min-[890px]:block");
-    const rolesShortcut = shortcuts.getByRole("button", {
-      name: "Switch centerpiece to tailored role versions",
-    });
-    expect(rolesShortcut).toHaveClass("cursor-pointer", "size-[60px]");
-    expect(rolesShortcut).toHaveAttribute("title", "View tailored resume versions");
-    expect(
-      shortcuts.queryByRole("button", { name: "Switch centerpiece to ATS Match view" }),
-    ).not.toBeInTheDocument();
-    expect(shortcuts.queryByRole("button", { name: /AI bullet rewrite/i })).not.toBeInTheDocument();
+    const shortcuts = within(screen.getByLabelText("Resume builder shortcuts"));
+    expect(screen.getByLabelText("Resume builder shortcuts")).toHaveClass("min-[890px]:block");
+    expect(shortcuts.getByRole("link", { name: "Open PDF export" })).toHaveAttribute(
+      "href",
+      "/editor",
+    );
 
     const bullet = screen.getByRole("textbox", { name: "Primary experience bullet" });
     await user.clear(bullet);
     await user.type(bullet, "Shipped accessible product experiences.");
     expect(bullet).toHaveValue("Shipped accessible product experiences.");
-
-    await user.click(rolesShortcut);
-    expect(screen.getByRole("tab", { name: "Tailored Versions" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(
-      screen.getByRole("button", { name: "Software Engineer resume version" }),
-    ).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("3 role-tailored PDFs")).toBeInTheDocument();
   });
 
   it("hides CSV and ATS controls from the hero workspace", () => {
@@ -390,40 +363,48 @@ describe("Launch page interactions", () => {
       color: "#4f46e5",
     });
 
-    await user.click(within(panel).getByRole("button", { name: "+ Test Auto-Reflow" }));
+    await user.click(within(panel).getByRole("button", { name: "+ Show sample project" }));
     expect(within(panel).getByText("TransitPulse Live GTFS")).toBeInTheDocument();
-    expect(within(panel).getByText("Auto-Reflowed")).toBeInTheDocument();
+    expect(within(panel).getByText("Sample project")).toBeInTheDocument();
 
-    await user.click(within(panel).getByRole("button", { name: "− Remove Project" }));
+    await user.click(within(panel).getByRole("button", { name: "− Hide sample project" }));
     expect(within(panel).queryByText("TransitPulse Live GTFS")).not.toBeInTheDocument();
   });
 
   it("opens one FAQ answer at a time", async () => {
     render(<LaunchPage />);
     const user = userEvent.setup();
-    const tailoredResumesQuestion = screen.getByRole("button", {
-      name: "Can I create multiple tailored resumes from one profile?",
+    const editingQuestion = screen.getByRole("button", {
+      name: "How can I edit my resume?",
     });
-    const featuresQuestion = screen.getByRole("button", {
-      name: "What tools are available right now?",
+    const professionQuestion = screen.getByRole("button", {
+      name: "Can I start with a profession-specific resume?",
     });
     const storageQuestion = screen.getByRole("button", {
       name: "Where is my resume saved, and do I need an account?",
     });
 
-    expect(screen.getAllByRole("button", { name: /ATS score/ })).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: /Tailor Chat/ })).not.toBeInTheDocument();
-    expect(tailoredResumesQuestion).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText(/Keep one master profile/)).toBeInTheDocument();
+    expect(editingQuestion).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByText("Use guided editing or edit resume content directly with CSV and CSS."),
+    ).toBeInTheDocument();
 
-    await user.click(featuresQuestion);
-    expect(featuresQuestion).toHaveAttribute("aria-expanded", "true");
-    expect(tailoredResumesQuestion).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByText(/Resume Builder, live preview, themes/)).toBeInTheDocument();
+    await user.click(professionQuestion);
+    expect(professionQuestion).toHaveAttribute("aria-expanded", "true");
+    expect(editingQuestion).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getByText(
+        "Yes. Choose a profession-specific starting point, then customize the content and theme.",
+      ),
+    ).toBeInTheDocument();
 
     await user.click(storageQuestion);
-    expect(featuresQuestion).toHaveAttribute("aria-expanded", "false");
+    expect(professionQuestion).toHaveAttribute("aria-expanded", "false");
     expect(storageQuestion).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText(/saves directly in your browser/)).toBeInTheDocument();
+    expect(screen.getByText(/your account details are stored remotely/)).toBeInTheDocument();
+    const privacyAnswer = screen.getByText(/your account details are stored remotely/).closest("p");
+    expect(
+      within(privacyAnswer as HTMLElement).getByRole("link", { name: "Read the Privacy Policy" }),
+    ).toHaveAttribute("href", "/privacy");
   });
 });
