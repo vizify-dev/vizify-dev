@@ -54,6 +54,10 @@ describe("exact Vizify landing page", () => {
         name: "Three clean styles. Every word stays ATS-safe.",
       }),
     ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Build with my facts" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /Explore all .* role templates/ }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText(
         "Switch visual hierarchy in one click without breaking reading order or altering a single fact.",

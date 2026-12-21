@@ -1198,11 +1198,11 @@ export function VizifyHome({
 
                 <button
                   type="button"
-                  onClick={() => onNavigate("templates")}
-                  className="group mt-7 inline-flex items-center gap-2 text-[14.5px] font-bold text-[#2563EB] hover:underline cursor-pointer"
+                  onClick={() => onStartStudio(1)}
+                  className="viz-btn-sheen mt-7 inline-flex items-center gap-2 rounded-full bg-[#0B1220] px-6 py-3 text-[14px] font-semibold text-white hover:bg-[#1E293B] transition-colors cursor-pointer"
                 >
-                  <span>Explore all {templateCount} role templates</span>
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  <span>Build with my facts</span>
+                  <ArrowRight className="h-4 w-4" />
                 </button>
               </motion.div>
 
