@@ -5,10 +5,14 @@ import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 
 export function useUser(initialUser?: User) {
+  const supabaseConfigured = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  );
   const [user, setUser] = useState<User | null>(initialUser ?? null);
-  const [loading, setLoading] = useState(initialUser === undefined);
+  const [loading, setLoading] = useState(initialUser === undefined && supabaseConfigured);
 
   useEffect(() => {
+    if (!supabaseConfigured) return;
     const supabase = createClient();
     let active = true;
     let authStateRevision = 0;
@@ -31,7 +35,7 @@ export function useUser(initialUser?: User) {
       active = false;
       subscription.unsubscribe();
     };
-  }, [initialUser]);
+  }, [initialUser, supabaseConfigured]);
 
   return { user, loading };
 }

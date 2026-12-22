@@ -98,7 +98,7 @@ describe("AuthButton", () => {
     const menuContents = within(menu);
     expect(menuContents.getByText("Alex Morgan")).toBeInTheDocument();
     expect(menuContents.getByText("alex.morgan@vizify.dev")).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "All projects (3)" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "My Resumes (3)" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Quick switch drawer" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Open active resume" })).toHaveAttribute(
       "href",
@@ -112,7 +112,7 @@ describe("AuthButton", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
     fireEvent.click(accountButton);
-    fireEvent.click(await screen.findByRole("menuitem", { name: "All projects (3)" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "My Resumes (3)" }));
     expect(onOpenProjects).toHaveBeenCalledOnce();
   });
 });

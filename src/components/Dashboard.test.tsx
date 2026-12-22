@@ -47,7 +47,7 @@ describe("Dashboard", () => {
       <Dashboard defaultResumeCss="" defaultResumeThemeId={null} mode="panel" onClose={vi.fn()} />,
     );
 
-    expect(await screen.findByRole("heading", { name: "My resumes" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "My Resumes" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Close quick switch drawer" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Back to Vizify overview/ })).toHaveAttribute(
       "href",
@@ -87,22 +87,15 @@ describe("Dashboard", () => {
     expect(await screen.findByRole("heading", { name: "Start a resume project." })).toBeVisible();
   });
 
-  it("shows a create-project card for a signed-in user with no projects", async () => {
+  it("shows an empty resume state and offers to create a resume", async () => {
     render(<Dashboard defaultResumeCss="" defaultResumeThemeId={null} />);
 
     const header = within(screen.getByRole("banner"));
     expect(header.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/");
     expect(header.queryByText("new", { exact: true })).not.toBeInTheDocument();
 
-    const createProjectCard = await screen.findByRole("button", {
-      name: /Create new project/,
-    });
-
-    expect(createProjectCard).toHaveTextContent(
-      "Start from a profession preset or clone an existing resume for a new role.",
-    );
-
-    fireEvent.click(createProjectCard);
+    expect(await screen.findByText(/No resumes yet/)).toBeVisible();
+    fireEvent.click(screen.getAllByRole("button", { name: "New resume" }).at(-1)!);
     expect(await screen.findByRole("heading", { name: "Start a resume project." })).toBeVisible();
   });
 });

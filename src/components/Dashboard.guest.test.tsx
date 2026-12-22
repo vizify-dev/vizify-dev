@@ -55,7 +55,7 @@ describe("guest Dashboard project limit", () => {
     createProjects(GUEST_PROJECT_LIMIT - 1);
     render(<Dashboard defaultResumeCss="" defaultResumeThemeId={null} />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /Create new project/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: "New project" })[0]);
 
     await waitFor(() => expect(listGuestProjects()).toHaveLength(GUEST_PROJECT_LIMIT));
     expect(router.push).toHaveBeenCalledWith(

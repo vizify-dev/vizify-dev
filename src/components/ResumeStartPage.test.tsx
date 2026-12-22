@@ -86,7 +86,7 @@ describe("Resume start page", () => {
     expect(mocks.push).toHaveBeenCalledWith("/?tab=job#start");
   });
 
-  it("renders target fields and every resume starting option", () => {
+  it("renders target fields and the available resume starting options", () => {
     render(<ResumeStartPage />);
 
     expect(screen.getByRole("img", { name: "Tru, the Vizify resume mascot" })).toBeVisible();
@@ -104,12 +104,8 @@ describe("Resume start page", () => {
     expect(screen.getByRole("button", { name: /Upload existing resume/ })).toBeVisible();
     expect(screen.getByRole("button", { name: /Paste resume text/ })).toBeVisible();
     expect(screen.getByRole("button", { name: /Import from LinkedIn/ })).toBeVisible();
-    expect(screen.getByRole("button", { name: /Guided Q&A/ })).toBeVisible();
-    expect(screen.getByRole("link", { name: /Try sample resume/ })).toHaveAttribute(
-      "href",
-      "/editor?template=role-software-engineer",
-    );
-    expect(screen.getByText("Explore with pre-filled example data")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Guided Q&A/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Try sample resume/ })).not.toBeInTheDocument();
   });
 
   it("starts from a blank, editable resume instead of a profession template", async () => {
@@ -189,29 +185,22 @@ describe("Resume start page", () => {
     });
   });
 
-  it("updates suggested skills when the target field changes", async () => {
+  it("opens the selected profession resume immediately", () => {
     render(<ResumeStartPage />);
 
     const design = screen.getByRole("button", { name: "Design" });
     fireEvent.click(design);
 
-    expect(design).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText(/Suggested skills for Design:/)).toBeVisible();
-    expect(screen.getByText(/Figma · User research · Prototyping/)).toBeVisible();
-    expect(screen.getByRole("button", { name: /Start from scratch/ })).toBeVisible();
-    expect(screen.getByRole("link", { name: /Try sample resume/ })).toHaveAttribute(
-      "href",
-      "/editor?template=role-ui-ux-designer",
-    );
+    expect(mocks.push).toHaveBeenCalledWith("/editor?template=role-ui-ux-designer");
   });
 
-  it("opens the matching starter template for every target field", () => {
+  it("navigates directly to each target field's resume", () => {
     render(<ResumeStartPage />);
 
     const targets = [
-      ["Software Engineer", "/editor?template=role-software-engineer"],
-      ["Data / Analyst", "/editor?template=role-data-analyst"],
-      ["Product", "/editor?template=role-product-manager"],
+      ["Software Engineer", "/editor?profession=engineer&theme=resume-software-engineer"],
+      ["Data / Analyst", "/editor?profession=analyst&theme=resume-data-analyst"],
+      ["Product", "/editor?profession=product&theme=resume-product-manager"],
       ["Design", "/editor?template=role-ui-ux-designer"],
       ["Marketing", "/editor?profession=growth"],
       ["Finance / Ops", "/editor?template=role-finance-accounting"],
@@ -220,22 +209,15 @@ describe("Resume start page", () => {
 
     for (const [label, href] of targets) {
       fireEvent.click(screen.getByRole("button", { name: label }));
-      expect(screen.getByRole("link", { name: /Try sample resume/ })).toHaveAttribute("href", href);
+      expect(mocks.push).toHaveBeenLastCalledWith(href);
     }
   });
 
-  it("opens guided Q&A in fresh-start mode with the selected target", async () => {
-    const user = userEvent.setup();
+  it("does not show the removed guided Q&A or sample resume options", () => {
     render(<ResumeStartPage />);
 
-    await user.click(screen.getByRole("button", { name: /Guided Q&A/ }));
-
-    expect(screen.getByRole("heading", { name: "Let's set up your resume" })).toBeVisible();
-    expect(screen.getByRole("button", { name: /Start fresh/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.getByRole("combobox", { name: "Target job title" })).toHaveValue("engineer");
+    expect(screen.queryByRole("button", { name: /Guided Q&A/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Try sample resume/ })).not.toBeInTheDocument();
   });
 
   it("offers PDF upload as an alternative to pasted LinkedIn text", async () => {
