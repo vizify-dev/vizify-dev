@@ -1227,258 +1227,256 @@ export default function Dashboard({
         </div>
       </header>
 
-      {mode !== "panel" && (
-        <section className="min-h-[calc(100vh-64px)] bg-[radial-gradient(ellipse_at_top,_#e0eee9_0%,_#eff5f2_48%,_#eff5f2_100%)] px-5 py-9 text-[#10202b] sm:px-8 sm:py-10">
-          <div className="mx-auto max-w-[925px]">
-            {(migratingDraft || migrationNotice) && (
-              <div
-                role={migrationNotice ? "status" : undefined}
-                className="mb-5 rounded-xl border border-[#cbded6] bg-white/80 px-4 py-3 text-[13px] text-[#526077]"
-              >
-                {migratingDraft ? "Saving your guest draft to this workspace…" : migrationNotice}
-              </div>
-            )}
-            <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-              <div>
-                <h1 className="text-[36px] font-semibold leading-tight tracking-[-0.045em] text-[#10202b] sm:text-[40px]">
-                  My Resumes
-                </h1>
-                <p className="mt-1.5 text-[14px] text-[#607789]">
-                  {resumeProjects.length} {resumeProjects.length === 1 ? "resume" : "resumes"} in
-                  your workspace
-                  {user?.email ? ` · ${user.email}` : ""}
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    activeResumeProject ? openProject(activeResumeProject) : router.push("/editor")
-                  }
-                  disabled={busy}
-                  className="inline-flex h-[38px] items-center rounded-full border border-[#bdd1c9] bg-white/90 px-4 text-[13px] font-medium text-[#10202b] transition hover:bg-white disabled:opacity-60"
-                >
-                  Open your draft
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openNewProject()}
-                  disabled={busy}
-                  className="inline-flex h-[38px] items-center gap-2 rounded-full bg-[#286273] px-4 text-[13px] font-semibold text-white transition hover:bg-[#1f5361] disabled:opacity-60"
-                >
-                  <span aria-hidden="true" className="text-[16px] leading-none">
-                    +
-                  </span>{" "}
-                  New resume
-                </button>
-              </div>
+      <section className="min-h-[calc(100vh-64px)] bg-[radial-gradient(ellipse_at_top,_#e0eee9_0%,_#eff5f2_48%,_#eff5f2_100%)] px-5 py-9 text-[#10202b] sm:px-8 sm:py-10">
+        <div className="mx-auto max-w-[925px]">
+          {(migratingDraft || migrationNotice) && (
+            <div
+              role={migrationNotice ? "status" : undefined}
+              className="mb-5 rounded-xl border border-[#cbded6] bg-white/80 px-4 py-3 text-[13px] text-[#526077]"
+            >
+              {migratingDraft ? "Saving your guest draft to this workspace…" : migrationNotice}
             </div>
-
-            {actionError && (
-              <p
-                role="alert"
-                className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700"
-              >
-                {actionError}
+          )}
+          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <h1 className="text-[36px] font-semibold leading-tight tracking-[-0.045em] text-[#10202b] sm:text-[40px]">
+                My Resumes
+              </h1>
+              <p className="mt-1.5 text-[14px] text-[#607789]">
+                {resumeProjects.length} {resumeProjects.length === 1 ? "resume" : "resumes"} in your
+                workspace
+                {user?.email ? ` · ${user.email}` : ""}
               </p>
-            )}
-
-            {loading && initialProjects === undefined ? (
-              <div
-                className="mt-6 h-[102px] animate-pulse rounded-2xl border border-[#d1e0da] bg-white/70"
-                aria-label="Loading resumes"
-              />
-            ) : loadError ? (
-              <div className="mt-6 rounded-2xl border border-[#d1e0da] bg-white/80 p-5">
-                <p role="alert" className="text-[13px] text-red-700">
-                  {loadError}
-                </p>
-                <Button
-                  className="mt-3"
-                  onClick={() => {
-                    setLoading(true);
-                    setRefreshKey((key) => key + 1);
-                  }}
-                >
-                  Try again
-                </Button>
-              </div>
-            ) : resumeProjects.length === 0 ? (
-              <div className="mt-6 rounded-2xl border border-[#d1e0da] bg-white/65 px-6 py-8 text-[14px] text-[#607789]">
-                No resumes yet. Choose{" "}
-                <span className="font-semibold text-[#10202b]">New resume</span> to get started.
-              </div>
-            ) : (
-              <div className="mt-6 space-y-3">
-                {resumeProjects.map((project, index) => {
-                  let role = "Resume";
-                  try {
-                    role = parseResume(project.csv ?? "").profile.title || "Resume";
-                  } catch {
-                    // Keep a neutral label for older or malformed resume data.
-                  }
-                  return (
-                    <article
-                      key={project.id}
-                      className="flex min-h-[102px] flex-col justify-between gap-4 rounded-2xl border border-[#d1e0da] bg-white/65 px-5 py-4 sm:flex-row sm:items-center sm:px-6"
-                    >
-                      <div className="min-w-0">
-                        {editingProjectId === project.id ? (
-                          <input
-                            autoFocus
-                            aria-label="Resume name"
-                            maxLength={100}
-                            value={editProjectName}
-                            onChange={(event) => setEditProjectName(event.target.value)}
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter") {
-                                event.preventDefault();
-                                void rename(project);
-                              } else if (event.key === "Escape") cancelRename();
-                            }}
-                            className="h-8 w-full max-w-[360px] rounded-lg border border-[#276ef1] bg-white px-2.5 text-[15px] font-semibold outline-none"
-                          />
-                        ) : (
-                          <h2 className="truncate text-[16px] font-semibold text-[#10202b]">
-                            {getProjectDisplayName(project)}
-                            {index === 0 && (
-                              <span className="ml-2 text-[12px] font-medium text-[#286273]">
-                                Current draft
-                              </span>
-                            )}
-                          </h2>
-                        )}
-                        <p className="mt-1.5 text-[13px] text-[#607789]">
-                          {project.name.toLocaleLowerCase().includes("master")
-                            ? "Base draft"
-                            : "Resume"}
-                          <span className="mx-2">·</span>
-                          {role}
-                          <span className="mx-2">·</span>
-                          <span suppressHydrationWarning>{formatUpdatedAt(project.updatedAt)}</span>
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
-                        <button
-                          type="button"
-                          onClick={() => openProject(project)}
-                          disabled={busy}
-                          className="inline-flex h-8 items-center rounded-full bg-[#0d1c26] px-4 text-[13px] font-semibold text-white hover:bg-[#203544] disabled:opacity-60"
-                        >
-                          Open
-                        </button>
-                        {editingProjectId === project.id ? (
-                          <>
-                            <button
-                              type="button"
-                              aria-label="Save resume name"
-                              onClick={() => void rename(project)}
-                              className="grid size-8 place-items-center rounded-full border border-[#d1e0da] bg-white text-[#286273] hover:bg-[#f7faf8]"
-                            >
-                              ✓
-                            </button>
-                            <button
-                              type="button"
-                              aria-label="Cancel resume rename"
-                              onClick={cancelRename}
-                              className="grid size-8 place-items-center rounded-full border border-[#d1e0da] bg-white text-[#607789] hover:bg-[#f7faf8]"
-                            >
-                              ×
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              aria-label={`Rename ${project.name}`}
-                              title="Rename"
-                              onClick={() => startRename(project)}
-                              disabled={busy}
-                              className="grid size-8 place-items-center rounded-full border border-[#d1e0da] bg-white text-[#426377] hover:bg-[#f7faf8] disabled:opacity-60"
-                            >
-                              <svg
-                                viewBox="0 0 20 20"
-                                className="size-4"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.5"
-                                aria-hidden="true"
-                              >
-                                <path d="m12.8 3.2 4 4M3 17l3.7-.8L17 5.9 14.1 3 3.8 13.3 3 17Z" />
-                              </svg>
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Duplicate ${project.name}`}
-                              title="Duplicate"
-                              onClick={() => void duplicate(project)}
-                              disabled={busy}
-                              className="grid size-8 place-items-center rounded-full border border-[#d1e0da] bg-white text-[#426377] hover:bg-[#f7faf8] disabled:opacity-60"
-                            >
-                              <svg
-                                viewBox="0 0 20 20"
-                                className="size-4"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.5"
-                                aria-hidden="true"
-                              >
-                                <rect x="7" y="6" width="10" height="11" rx="1.5" />
-                                <path d="M13 6V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v8A1.5 1.5 0 0 0 4.5 14H7" />
-                              </svg>
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Print ${project.name}`}
-                              title="Print"
-                              onClick={() => void printProject(project)}
-                              disabled={busy}
-                              className="grid size-8 place-items-center rounded-full border border-[#d1e0da] bg-white text-[#426377] hover:bg-[#f7faf8] disabled:opacity-60"
-                            >
-                              <svg
-                                viewBox="0 0 20 20"
-                                className="size-4"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.5"
-                                aria-hidden="true"
-                              >
-                                <path d="M6 6V2.8h8V6M5 14H3.5A1.5 1.5 0 0 1 2 12.5v-4A1.5 1.5 0 0 1 3.5 7h13A1.5 1.5 0 0 1 18 8.5v4a1.5 1.5 0 0 1-1.5 1.5H15" />
-                                <path d="M5 11h10v6H5zM15 9.5h.01" />
-                              </svg>
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Delete ${project.name}`}
-                              title="Delete"
-                              onClick={() => void remove(project)}
-                              disabled={busy}
-                              className="grid size-8 place-items-center rounded-full border border-[#d1e0da] bg-white text-red-600 hover:bg-red-50 disabled:opacity-60"
-                            >
-                              <svg
-                                viewBox="0 0 20 20"
-                                className="size-4"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.5"
-                                aria-hidden="true"
-                              >
-                                <path d="M4.5 6h11M8 6V4h4v2m2.5 0-.6 10H6.1L5.5 6M8.5 9v4m3-4v4" />
-                              </svg>
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
+            </div>
+            <div className="flex shrink-0 gap-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  activeResumeProject ? openProject(activeResumeProject) : router.push("/editor")
+                }
+                disabled={busy}
+                className="inline-flex h-[38px] items-center rounded-full border border-[#bdd1c9] bg-white/90 px-4 text-[13px] font-medium text-[#10202b] transition hover:bg-white disabled:opacity-60"
+              >
+                Open your draft
+              </button>
+              <button
+                type="button"
+                onClick={() => openNewProject()}
+                disabled={busy}
+                className="inline-flex h-[38px] items-center gap-2 rounded-full bg-[#286273] px-4 text-[13px] font-semibold text-white transition hover:bg-[#1f5361] disabled:opacity-60"
+              >
+                <span aria-hidden="true" className="text-[16px] leading-none">
+                  +
+                </span>{" "}
+                New resume
+              </button>
+            </div>
           </div>
-        </section>
-      )}
 
-      {mode === "panel" && (
+          {actionError && (
+            <p
+              role="alert"
+              className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700"
+            >
+              {actionError}
+            </p>
+          )}
+
+          {loading && initialProjects === undefined ? (
+            <div
+              className="mt-6 h-[102px] animate-pulse rounded-2xl border border-[#d1e0da] bg-white/70"
+              aria-label="Loading resumes"
+            />
+          ) : loadError ? (
+            <div className="mt-6 rounded-2xl border border-[#d1e0da] bg-white/80 p-5">
+              <p role="alert" className="text-[13px] text-red-700">
+                {loadError}
+              </p>
+              <Button
+                className="mt-3"
+                onClick={() => {
+                  setLoading(true);
+                  setRefreshKey((key) => key + 1);
+                }}
+              >
+                Try again
+              </Button>
+            </div>
+          ) : resumeProjects.length === 0 ? (
+            <div className="mt-6 rounded-2xl border border-[#d1e0da] bg-white/65 px-6 py-8 text-[14px] text-[#607789]">
+              No resumes yet. Choose{" "}
+              <span className="font-semibold text-[#10202b]">New resume</span> to get started.
+            </div>
+          ) : (
+            <div className="mt-6 space-y-3">
+              {resumeProjects.map((project, index) => {
+                let role = "Resume";
+                try {
+                  role = parseResume(project.csv ?? "").profile.title || "Resume";
+                } catch {
+                  // Keep a neutral label for older or malformed resume data.
+                }
+                return (
+                  <article
+                    key={project.id}
+                    className="flex min-h-[102px] flex-col justify-between gap-4 rounded-2xl border border-[#d1e0da] bg-white/65 px-5 py-4 sm:flex-row sm:items-center sm:px-6"
+                  >
+                    <div className="min-w-0">
+                      {editingProjectId === project.id ? (
+                        <input
+                          autoFocus
+                          aria-label="Resume name"
+                          maxLength={100}
+                          value={editProjectName}
+                          onChange={(event) => setEditProjectName(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              void rename(project);
+                            } else if (event.key === "Escape") cancelRename();
+                          }}
+                          className="h-8 w-full max-w-[360px] rounded-lg border border-[#276ef1] bg-white px-2.5 text-[15px] font-semibold outline-none"
+                        />
+                      ) : (
+                        <h2 className="truncate text-[16px] font-semibold text-[#10202b]">
+                          {getProjectDisplayName(project)}
+                          {index === 0 && (
+                            <span className="ml-2 text-[12px] font-medium text-[#286273]">
+                              Current draft
+                            </span>
+                          )}
+                        </h2>
+                      )}
+                      <p className="mt-1.5 text-[13px] text-[#607789]">
+                        {project.name.toLocaleLowerCase().includes("master")
+                          ? "Base draft"
+                          : "Resume"}
+                        <span className="mx-2">·</span>
+                        {role}
+                        <span className="mx-2">·</span>
+                        <span suppressHydrationWarning>{formatUpdatedAt(project.updatedAt)}</span>
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+                      <button
+                        type="button"
+                        onClick={() => openProject(project)}
+                        disabled={busy}
+                        className="inline-flex h-8 items-center rounded-full bg-[#0d1c26] px-4 text-[13px] font-semibold text-white hover:bg-[#203544] disabled:opacity-60"
+                      >
+                        Open
+                      </button>
+                      {editingProjectId === project.id ? (
+                        <>
+                          <button
+                            type="button"
+                            aria-label="Save resume name"
+                            onClick={() => void rename(project)}
+                            className="grid size-8 place-items-center rounded-full border border-[#d1e0da] bg-white text-[#286273] hover:bg-[#f7faf8]"
+                          >
+                            ✓
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Cancel resume rename"
+                            onClick={cancelRename}
+                            className="grid size-8 place-items-center rounded-full border border-[#d1e0da] bg-white text-[#607789] hover:bg-[#f7faf8]"
+                          >
+                            ×
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            aria-label={`Rename ${project.name}`}
+                            title="Rename"
+                            onClick={() => startRename(project)}
+                            disabled={busy}
+                            className="grid size-8 place-items-center rounded-full border border-[#d1e0da] bg-white text-[#426377] hover:bg-[#f7faf8] disabled:opacity-60"
+                          >
+                            <svg
+                              viewBox="0 0 20 20"
+                              className="size-4"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              aria-hidden="true"
+                            >
+                              <path d="m12.8 3.2 4 4M3 17l3.7-.8L17 5.9 14.1 3 3.8 13.3 3 17Z" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Duplicate ${project.name}`}
+                            title="Duplicate"
+                            onClick={() => void duplicate(project)}
+                            disabled={busy}
+                            className="grid size-8 place-items-center rounded-full border border-[#d1e0da] bg-white text-[#426377] hover:bg-[#f7faf8] disabled:opacity-60"
+                          >
+                            <svg
+                              viewBox="0 0 20 20"
+                              className="size-4"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              aria-hidden="true"
+                            >
+                              <rect x="7" y="6" width="10" height="11" rx="1.5" />
+                              <path d="M13 6V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v8A1.5 1.5 0 0 0 4.5 14H7" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Print ${project.name}`}
+                            title="Print"
+                            onClick={() => void printProject(project)}
+                            disabled={busy}
+                            className="grid size-8 place-items-center rounded-full border border-[#d1e0da] bg-white text-[#426377] hover:bg-[#f7faf8] disabled:opacity-60"
+                          >
+                            <svg
+                              viewBox="0 0 20 20"
+                              className="size-4"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              aria-hidden="true"
+                            >
+                              <path d="M6 6V2.8h8V6M5 14H3.5A1.5 1.5 0 0 1 2 12.5v-4A1.5 1.5 0 0 1 3.5 7h13A1.5 1.5 0 0 1 18 8.5v4a1.5 1.5 0 0 1-1.5 1.5H15" />
+                              <path d="M5 11h10v6H5zM15 9.5h.01" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${project.name}`}
+                            title="Delete"
+                            onClick={() => void remove(project)}
+                            disabled={busy}
+                            className="grid size-8 place-items-center rounded-full border border-[#d1e0da] bg-white text-red-600 hover:bg-red-50 disabled:opacity-60"
+                          >
+                            <svg
+                              viewBox="0 0 20 20"
+                              className="size-4"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              aria-hidden="true"
+                            >
+                              <path d="M4.5 6h11M8 6V4h4v2m2.5 0-.6 10H6.1L5.5 6M8.5 9v4m3-4v4" />
+                            </svg>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {String(mode) === "panel" && (
         <section>
           {(migratingDraft || migrationNotice) && (
             <div
