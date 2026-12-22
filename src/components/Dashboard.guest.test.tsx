@@ -69,7 +69,9 @@ describe("guest Dashboard project limit", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Sign in to add more/ }));
 
-    expect(router.push).toHaveBeenCalledWith("/sign-in?next=%2Fdashboard&intent=new-project");
+    expect(router.push).toHaveBeenCalledWith(
+      "/sign-in?next=%2Fdashboard&returnTo=%2Fdashboard&intent=new-project",
+    );
     expect(listGuestProjects()).toHaveLength(GUEST_PROJECT_LIMIT);
   });
 });

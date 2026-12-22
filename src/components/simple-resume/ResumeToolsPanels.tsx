@@ -135,7 +135,10 @@ export function AiTailorPanel({
       </p>
       {!signedIn && (
         <p className="mt-3 text-sm text-ink3">
-          <Link className="font-semibold text-[#276ef1] underline" href="/sign-in?next=%2Feditor">
+          <Link
+            className="font-semibold text-[#276ef1] underline"
+            href="/sign-in?next=%2Feditor&returnTo=%2Feditor"
+          >
             Sign in
           </Link>{" "}
           to use AI Tailor and your available credits.
@@ -278,7 +281,7 @@ export function AiResumeHelper({
                   </p>
                   {!signedIn && (
                     <Link
-                      href="/sign-in?next=%2Feditor"
+                      href="/sign-in?next=%2Feditor&returnTo=%2Feditor"
                       className="mt-2 inline-flex font-semibold text-[#276ef1] underline"
                     >
                       Sign in

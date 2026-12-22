@@ -1014,6 +1014,14 @@ ${sectionOrderCss}
 ${hiddenSectionCss}
 ${RESUME_STYLE_LAYOUTS[style.typography] ?? ""}
 html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head h1,
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-id h1,
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-title,
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec h2,
+html body .resume--ats > header h1,
+html body .resume--ats .r-sec h2 {
+  color: var(--accent) !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head h1,
 html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec h2 {
   font-weight: ${headingWeight} !important;
 }

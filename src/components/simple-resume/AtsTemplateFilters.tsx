@@ -34,7 +34,7 @@ export default function AtsTemplateFilters({
   return (
     <section
       aria-label="ATS resume templates"
-      className="border-b border-line bg-white p-4 sm:p-5"
+      className="rounded-2xl border border-[#0B1220]/[0.08] bg-white p-4 shadow-sm sm:p-5"
       style={{ fontFamily: '"Hanken Grotesk", sans-serif' }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -56,9 +56,9 @@ export default function AtsTemplateFilters({
             onClick={() => setCategory(id)}
             className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
               category === id
-                ? "border-[#111] bg-[#111] text-white"
-                : "border-line bg-white text-ink hover:border-[#777]"
-            }`}
+                ? "border-[#0B1220] bg-[#0B1220] text-white"
+                : "border-line bg-white text-[#0B1220] hover:border-[#2563EB]"
+            } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]`}
           >
             {label}
           </button>
@@ -76,12 +76,13 @@ export default function AtsTemplateFilters({
             type="button"
             aria-label={`${theme.name} ATS-friendly`}
             aria-pressed={selectedThemeId === theme.id}
+            title={theme.name}
             onClick={() => onSelect(theme.id)}
             className={`min-w-0 rounded-lg border p-3 text-left transition-colors ${
               selectedThemeId === theme.id
-                ? "border-[#111] bg-[#f7f7f7]"
-                : "border-line bg-white hover:border-[#777]"
-            }`}
+                ? "border-[#0B1220] bg-[#EFF7FF]"
+                : "border-line bg-white hover:border-[#2563EB]"
+            } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]`}
           >
             <span className="flex items-center justify-between gap-2">
               <span className="truncate text-sm font-semibold text-ink">{theme.name}</span>

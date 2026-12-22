@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_RESUME_STYLE } from "@/lib/resume/form";
-import { DEFAULT_RESUME_THEME_ID, RESUME_THEME_DEFS } from "@/lib/resume/resume";
+import { RESUME_THEME_DEFS } from "@/lib/resume/resume";
 import DesignStudioPanel from "./DesignStudioPanel";
 
 describe("Design Studio", () => {
@@ -33,6 +33,8 @@ describe("Design Studio", () => {
         screen.getByRole("button", { name: `Select ${name} resume theme` }),
       ).toBeInTheDocument();
     }
+    expect(screen.getByText("Plain")).toHaveAttribute("title", "Plain");
+    expect(screen.getByText("Modern")).toHaveAttribute("title", "Modern");
     expect(screen.getByRole("combobox", { name: "Font family" })).toHaveValue("Plus Jakarta Sans");
     expect(screen.getAllByRole("option", { name: /pt ·/ })).toHaveLength(3);
     expect(
@@ -162,7 +164,46 @@ describe("Design Studio", () => {
     const editorialStyle = screen.getByRole("button", { name: "Select Editorial resume style" });
     expect(editorialStyle).toHaveClass("cursor-pointer");
     fireEvent.click(editorialStyle);
-    expect(onThemeChange).toHaveBeenCalledWith(DEFAULT_RESUME_THEME_ID);
+    expect(onThemeChange).not.toHaveBeenCalled();
+    expect(onStyleChange).toHaveBeenCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      typography: "editorial-pair",
+      headingFont: "Fraunces",
+      bodyFont: "Source Sans 3",
+    });
+  });
+
+  it("keeps the selected ATS template when applying a resume style", () => {
+    const onThemeChange = vi.fn();
+    const onStyleChange = vi.fn();
+    const atsThemes = RESUME_THEME_DEFS.filter(({ ats }) => ats).map(
+      ({ id, name, hint, category, ats }) => ({ id, name, hint, category, ats }),
+    );
+    const selectedTemplate = atsThemes[0];
+    if (!selectedTemplate) throw new Error("Expected an ATS resume template.");
+
+    render(
+      <DesignStudioPanel
+        style={DEFAULT_RESUME_STYLE}
+        onStyleChange={onStyleChange}
+        themeId={selectedTemplate.id}
+        onThemeChange={onThemeChange}
+        onResetStyle={vi.fn()}
+        customCss={false}
+        themes={[...themes, ...atsThemes]}
+      />,
+    );
+
+    const templateButton = screen.getByRole("button", {
+      name: `${selectedTemplate.name} ATS-friendly`,
+    });
+    expect(templateButton).toHaveAttribute("aria-pressed", "true");
+    expect(templateButton).toHaveAttribute("title", selectedTemplate.name);
+
+    fireEvent.click(screen.getByRole("button", { name: "Select Editorial resume style" }));
+
+    expect(onThemeChange).not.toHaveBeenCalled();
+    expect(templateButton).toHaveAttribute("aria-pressed", "true");
     expect(onStyleChange).toHaveBeenCalledWith({
       ...DEFAULT_RESUME_STYLE,
       typography: "editorial-pair",

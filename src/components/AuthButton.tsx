@@ -17,6 +17,7 @@ export default function AuthButton({
   projectCount,
   onOpenProjects,
   onQuickSwitch,
+  appearance = "dark",
 }: {
   user: User | null;
   onSignOut: () => void;
@@ -24,6 +25,7 @@ export default function AuthButton({
   projectCount?: number;
   onOpenProjects?: () => void;
   onQuickSwitch?: () => void;
+  appearance?: "dark" | "light";
 }) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
@@ -93,14 +95,19 @@ export default function AuthButton({
           aria-label="Account menu"
           aria-expanded={openMenu}
           onClick={() => setOpenMenu((value) => !value)}
-          className="flex h-[40px] max-w-[180px] cursor-pointer items-center gap-[8px] rounded-[9px] border border-white/10 bg-white/[0.06] px-[8px] text-left text-[13px] font-medium text-white transition-colors hover:bg-white/[0.1]"
+          className={`flex h-[42px] max-w-[220px] cursor-pointer items-center gap-[9px] rounded-full px-[10px] text-left text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245B6C] ${appearance === "light" ? "border border-[#0B1220]/10 bg-white/80 text-[#0B1220] shadow-sm hover:border-[#245B6C]/25 hover:bg-white" : "border border-white/10 bg-white/[0.06] text-white hover:bg-white/[0.1]"}`}
         >
-          <span className="grid size-[24px] shrink-0 place-items-center rounded-[6px] bg-white text-[11px] font-semibold text-black">
+          <span
+            className={`grid size-[28px] shrink-0 place-items-center rounded-full text-[11px] font-semibold ${appearance === "light" ? "bg-[#245B6C] text-white" : "bg-white text-black"}`}
+          >
             {initials}
           </span>
+          {appearance === "light" ? (
+            <span className="max-w-[128px] truncate text-[13px] font-semibold">{displayName}</span>
+          ) : null}
           <svg
             viewBox="0 0 16 16"
-            className="size-[12px] shrink-0 text-white/60"
+            className={`size-[14px] shrink-0 ${appearance === "light" ? "text-[#526077]" : "text-white/60"}`}
             fill="none"
             stroke="currentColor"
             strokeWidth="1.5"
@@ -130,7 +137,7 @@ export default function AuthButton({
                 }}
                 className="block w-full cursor-pointer px-[14px] py-[10px] text-left text-[13px] text-ink transition-colors hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none"
               >
-                All projects{projectCount !== undefined ? ` (${projectCount})` : ""}
+                My Resumes{projectCount !== undefined ? ` (${projectCount})` : ""}
               </button>
             )}
             {onQuickSwitch && (
@@ -184,11 +191,19 @@ export default function AuthButton({
     );
   }
 
+  function getCallbackUrl() {
+    const destination = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const callback = new URL("/auth/callback", window.location.origin);
+    callback.searchParams.set("next", destination || "/");
+    callback.searchParams.set("returnTo", destination || "/");
+    return callback.toString();
+  }
+
   async function google() {
     setError("");
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: { redirectTo: getCallbackUrl() },
     });
     if (error) setError(error.message);
   }
@@ -203,7 +218,7 @@ export default function AuthButton({
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { name }, emailRedirectTo: `${location.origin}/auth/callback` },
+        options: { data: { name }, emailRedirectTo: getCallbackUrl() },
       });
       if (error) setError(error.message);
       else if (data.session) setOpen(false);

@@ -365,6 +365,25 @@ function createInitialWork(
   return work;
 }
 
+function getEditorResumeMode(scope: string, openDesignPanel: boolean): ResumeEditorMode {
+  return openDesignPanel ? "simple" : restoreResumeMode(scope);
+}
+
+function getTemplateSignInHref(templateId: string): string {
+  const params = new URLSearchParams({
+    next: `/editor?template=${encodeURIComponent(templateId)}`,
+    returnTo: "/start",
+    intent: "new-project",
+  });
+  return `/sign-in?${params.toString()}`;
+}
+
+function getGuestProjectHref(projectId: string, openDesignPanel: boolean): string {
+  const params = new URLSearchParams({ guestProject: projectId });
+  if (openDesignPanel) params.set("panel", "design");
+  return `/editor?${params.toString()}`;
+}
+
 export default function Playground({
   themes,
   resumeThemes,
@@ -385,7 +404,21 @@ export default function Playground({
   initialTemplate?: string | null;
 }) {
   const searchParams = useSearchParams();
+  const openDesignPanel = searchParams.get("panel") === "design";
+  const localDraftMode = searchParams.get("localDraft") === "1";
+  const editorEntryMode = localDraftMode ? "localDraft" : openDesignPanel ? "design" : "default";
   const requestedProjectId = projectId ?? searchParams.get("p");
+  const search = searchParams.toString();
+  const signInReturnTo =
+    projectId || searchParams.has("p") ? "/editor" : `/editor${search ? `?${search}` : ""}`;
+  const signInHref = useCallback(
+    (next: string, intent?: string) => {
+      const params = new URLSearchParams({ next, returnTo: signInReturnTo });
+      if (intent) params.set("intent", intent);
+      return `/sign-in?${params.toString()}`;
+    },
+    [signInReturnTo],
+  );
   // Prefer server-passed values; fall back to searchParams only for other
   // query params (guest, profession) that don't trigger a Suspense boundary
   // issue because they aren't the primary cause of the skeleton flash.
@@ -423,14 +456,17 @@ export default function Playground({
   const [cssCollapsed, setCssCollapsed] = useState(false);
   const [resumeMode, setResumeMode] = useState<ResumeEditorMode>("simple");
   const [resumeModeError, setResumeModeError] = useState("");
-  const [builderSection, setBuilderSection] = useState<ResumeBuilderSection>("content");
+  const [builderSection, setBuilderSection] = useState<ResumeBuilderSection>(
+    openDesignPanel ? "design" : "content",
+  );
   const [inlineEditError, setInlineEditError] = useState("");
+  const [inlineEditDraft, setInlineEditDraft] = useState<ResumeInlineEdit[]>([]);
   const [uploadError, setUploadError] = useState("");
   const [isImportingPdf, setIsImportingPdf] = useState(false);
   const [resumeStyle, setResumeStyle] =
     useState<NormalizedResumeStyleSettings>(DEFAULT_RESUME_STYLE);
-  const [simpleMobilePreview, setSimpleMobilePreview] = useState(true);
-  const [simpleQuickFormOpen, setSimpleQuickFormOpen] = useState(false);
+  const [simpleMobilePreview, setSimpleMobilePreview] = useState(!openDesignPanel);
+  const [simpleQuickFormOpen, setSimpleQuickFormOpen] = useState(openDesignPanel);
   const [simplePreviewContentHeight, setSimplePreviewContentHeight] = useState(0);
   const [atsPreviewMetrics, setAtsPreviewMetrics] = useState({
     pageCount: 1,
@@ -464,8 +500,8 @@ export default function Playground({
     if (!requestedProjectId || user || userLoading) return;
 
     const next = `/editor/${encodeURIComponent(requestedProjectId)}`;
-    window.location.replace(`/sign-in?next=${encodeURIComponent(next)}`);
-  }, [requestedProjectId, user, userLoading]);
+    window.location.replace(signInHref(next));
+  }, [requestedProjectId, signInHref, user, userLoading]);
   useEffect(() => {
     if (!requestedProjectId || !userId) return;
     let active = true;
@@ -517,7 +553,7 @@ export default function Playground({
       viewRef.current = "resume";
       setProjectName(guestProject.name);
       setNameDraft(guestProject.name);
-      setResumeMode(restoreResumeMode(guestProject.id));
+      setResumeMode(getEditorResumeMode(guestProject.id, openDesignPanel));
       setResumeStyle(guestResume.style);
       if (guestResume.recoveryError) setResumeModeError(guestResume.recoveryError);
       photoRef.current = guestProject.photo;
@@ -531,7 +567,9 @@ export default function Playground({
     // are stable and re-running would clobber user edits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [cloudReady, setCloudReady] = useState(Boolean(initialProject));
+  const [cloudLoaded, setCloudLoaded] = useState(Boolean(initialProject));
+  const cloudReady =
+    cloudLoaded || Boolean((initialTemplate || requestedProfession) && !requestedProjectId);
   const projectPending = Boolean(
     requestedProjectId && ((!initialProject && userLoading) || (user && !cloudReady)),
   );
@@ -570,11 +608,11 @@ export default function Playground({
   useEffect(() => {
     if (!initialProject || initialProject.view !== "resume") return;
     const timer = window.setTimeout(() => {
-      setResumeMode(restoreResumeMode(initialProject.id));
+      setResumeMode(getEditorResumeMode(initialProject.id, openDesignPanel));
       setResumeStyle(restoreResumeStyle(initialProject.id));
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [initialProject]);
+  }, [initialProject, openDesignPanel]);
   const conflictSaveRef = useRef<ConflictSave | null>(null);
   const conflictNameRef = useRef<string | null>(null);
   const retryTimersRef = useRef<number[]>([]);
@@ -607,7 +645,8 @@ export default function Playground({
   const parsedResume = useMemo(() => {
     if (view !== "resume") return null;
     try {
-      return { data: parseResume(csv, { preserveWhitespace: true }), error: "" };
+      const formCsv = inlineEditDraft.length ? updateResumeCsvFields(csv, inlineEditDraft) : csv;
+      return { data: parseResume(formCsv, { preserveWhitespace: true }), error: "" };
     } catch (error) {
       return {
         data: null,
@@ -615,7 +654,7 @@ export default function Playground({
           error instanceof ResumeCsvError ? error.message : "The resume CSV could not be read.",
       };
     }
-  }, [csv, view]);
+  }, [csv, inlineEditDraft, view]);
   const csvPhoto = useMemo(
     () =>
       parseCsv(resumeCsv)
@@ -637,8 +676,7 @@ export default function Playground({
               : certificatesThemeOptions;
   const theme = themeList.find((t) => t.css === css);
   const themeId = theme?.id;
-  const resumePreviewCss =
-    view === "resume" && !theme?.ats ? applyResumeStyle(css, resumeStyle) : css;
+  const resumePreviewCss = view === "resume" ? applyResumeStyle(css, resumeStyle) : css;
   useLayoutEffect(() => {
     themeIdRef.current = themeId ?? null;
   }, [themeId]);
@@ -703,7 +741,7 @@ export default function Playground({
       viewRef.current = "resume";
       setProjectName(guestProject.name);
       setNameDraft(guestProject.name);
-      setResumeMode(restoreResumeMode(guestProject.id));
+      setResumeMode(getEditorResumeMode(guestProject.id, openDesignPanel));
       setResumeStyle(guestResume.style);
       if (guestResume.recoveryError) setResumeModeError(guestResume.recoveryError);
       setPhoto(guestProject.photo);
@@ -715,7 +753,7 @@ export default function Playground({
 
     const saved = restore();
     // Restore browser-only preferences after hydration so the server and first client render match.
-    setResumeMode(restoreResumeMode("draft"));
+    setResumeMode(getEditorResumeMode("draft", openDesignPanel));
     setResumeStyle(restoreResumeStyle("draft"));
     const cssForTheme = (
       list: { id: string; css: string }[],
@@ -798,7 +836,7 @@ export default function Playground({
     photoRef.current = saved.photo;
     if (saved.photo) setPhoto(saved.photo);
     setLoaded(true);
-  }, [requestedProjectId, requestedGuestProjectId, resumeThemes, themes]);
+  }, [openDesignPanel, requestedProjectId, requestedGuestProjectId, resumeThemes, themes]);
 
   useEffect(() => {
     if (
@@ -806,7 +844,9 @@ export default function Playground({
       userId ||
       !guestSession.resolved ||
       !loaded ||
+      editorEntryMode === "localDraft" ||
       initialTemplate ||
+      requestedProfession ||
       requestedProjectId ||
       requestedGuestProjectId
     ) {
@@ -816,7 +856,7 @@ export default function Playground({
     const guestProjects = listGuestProjects();
     const activeProject = guestProjects.find((project) => project.id === getActiveGuestProjectId());
     if (activeProject) {
-      router.replace(`/editor?guestProject=${encodeURIComponent(activeProject.id)}`, {
+      router.replace(getGuestProjectHref(activeProject.id, editorEntryMode === "design"), {
         scroll: false,
       });
       return;
@@ -835,10 +875,14 @@ export default function Playground({
       return;
     }
 
-    router.replace(`/editor?guestProject=${encodeURIComponent(created.id)}`, { scroll: false });
+    router.replace(getGuestProjectHref(created.id, editorEntryMode === "design"), {
+      scroll: false,
+    });
   }, [
     guestSession.resolved,
+    editorEntryMode,
     loaded,
+    requestedProfession,
     requestedGuestProjectId,
     requestedProjectId,
     router,
@@ -876,6 +920,7 @@ export default function Playground({
   // Signed in: load the user's latest project for each view.
   useEffect(() => {
     if (!userId) return;
+    if ((initialTemplate || requestedProfession) && !requestedProjectId) return;
     if (requestedProjectId && projectLoadAttempt === 0 && (initialProject || initialProjectError)) {
       return;
     }
@@ -921,7 +966,7 @@ export default function Playground({
           viewRef.current = project.view;
           setView(project.view);
           if (project.view === "resume") {
-            setResumeMode(restoreResumeMode(project.id));
+            setResumeMode(getEditorResumeMode(project.id, openDesignPanel));
             setResumeStyle(restoreResumeStyle(project.id));
           }
           setStatus("saved");
@@ -968,7 +1013,7 @@ export default function Playground({
           });
           const resumeProject = full.find((project) => project.view === "resume");
           if (resumeProject) {
-            setResumeMode(restoreResumeMode(resumeProject.id));
+            setResumeMode(getEditorResumeMode(resumeProject.id, openDesignPanel));
             setResumeStyle(restoreResumeStyle(resumeProject.id));
           }
           if (!photoDirty.current) {
@@ -988,7 +1033,7 @@ export default function Playground({
           );
         }
       } finally {
-        if (!cancelled && !projectLoadFailed) setCloudReady(true);
+        if (!cancelled && !projectLoadFailed) setCloudLoaded(true);
       }
     })();
 
@@ -998,10 +1043,13 @@ export default function Playground({
   }, [
     userId,
     requestedProjectId,
+    requestedProfession,
+    initialTemplate,
     resumeThemes,
     projectLoadAttempt,
     initialProject,
     initialProjectError,
+    openDesignPanel,
   ]);
 
   const applyRemoteProject = useCallback(
@@ -1497,7 +1545,7 @@ export default function Playground({
     etags.current = {};
     updatedAts.current = {};
     revisions.current = {};
-    setCloudReady(false);
+    setCloudLoaded(false);
     photoDirty.current = false;
     photoRef.current = "";
     setPhoto("");
@@ -1529,6 +1577,7 @@ export default function Playground({
     if (field === "csv" && view === "resume" && !applyingResumeHistoryRef.current) {
       resumeHistoryRef.current = { past: [], future: [] };
     }
+    if (field === "csv") setInlineEditDraft([]);
     dirty.current[view] = true;
     revisions.current[view] = (revisions.current[view] ?? 0) + 1;
     setStatus("idle");
@@ -1638,8 +1687,14 @@ export default function Playground({
         photo: "",
       });
       if (!created) {
-        setResumeModeError("Could not save this template as a local project.");
-        setStatus("failed");
+        if (persistProjectLocally("resume", nextCsv, nextCss, selectedTheme?.id ?? "", "")) {
+          setResumeModeError("");
+          setStatus("saved");
+          router.replace("/editor?localDraft=1", { scroll: false });
+          return;
+        }
+        setResumeModeError("");
+        router.replace(getTemplateSignInHref(initialTemplate), { scroll: false });
         return;
       }
       if (!persistResumeStyle(created.id, nextStyle)) {
@@ -1651,9 +1706,30 @@ export default function Playground({
       return;
     }
 
-    dirty.current.resume = true;
-    revisions.current.resume = (revisions.current.resume ?? 0) + 1;
-    router.replace("/editor", { scroll: false });
+    void saveProject(
+      undefined,
+      "resume",
+      nextCsv,
+      nextCss,
+      selectedTheme?.id ?? null,
+      undefined,
+      "",
+      false,
+      blueprint.title,
+    )
+      .then((saved) => {
+        projectIds.current.resume = saved.id;
+        if (saved.updatedAt) updatedAts.current.resume = saved.updatedAt;
+        if (saved.etag !== undefined) etags.current.resume = saved.etag;
+        setStatus("saved");
+        setCloudLoaded(true);
+        router.replace(`/editor?p=${encodeURIComponent(saved.id)}`, { scroll: false });
+      })
+      .catch((error: unknown) => {
+        setProjectLoadError(
+          error instanceof Error ? error.message : "Could not create this resume.",
+        );
+      });
   }, [
     cloudReady,
     guestSession.resolved,
@@ -1675,6 +1751,7 @@ export default function Playground({
       !requestedProfession ||
       !loaded ||
       userLoading ||
+      !guestSession.resolved ||
       requestedProjectId ||
       (userId && !cloudReady)
     ) {
@@ -1689,6 +1766,7 @@ export default function Playground({
     }
 
     const requestedResumeTheme = resumeThemes.find((item) => item.id === requestedTheme);
+    const nextThemeId = requestedResumeTheme?.id ?? themeIdRef.current;
     const next = {
       ...dataRef.current,
       resume: {
@@ -1697,16 +1775,79 @@ export default function Playground({
         ...(requestedResumeTheme ? { css: requestedResumeTheme.css } : {}),
       },
     };
+    const nextStyle = getProfessionResumeStyle(preset, resumeStyle);
+    const projectName = `${preset.label} Resume`;
+    themeIdRef.current = nextThemeId;
+
+    if (userId) {
+      void saveProject(
+        undefined,
+        "resume",
+        preset.csv,
+        next.resume.css,
+        nextThemeId,
+        undefined,
+        "",
+        false,
+        projectName,
+      )
+        .then((saved) => {
+          projectIds.current.resume = saved.id;
+          if (saved.updatedAt) updatedAts.current.resume = saved.updatedAt;
+          if (saved.etag !== undefined) etags.current.resume = saved.etag;
+          dataRef.current = next;
+          setData(next);
+          setCandidateIndex(0);
+          viewRef.current = "resume";
+          setView("resume");
+          setResumeMode(getEditorResumeMode(saved.id, false));
+          setResumeStyle(nextStyle);
+          setProjectName(projectName);
+          setNameDraft(projectName);
+          setStatus("saved");
+          setCloudLoaded(true);
+          router.replace(`/editor?p=${encodeURIComponent(saved.id)}`, { scroll: false });
+        })
+        .catch((error: unknown) => {
+          setProjectLoadError(
+            error instanceof Error ? error.message : "Could not create this resume.",
+          );
+        });
+      return;
+    }
+
+    const created = createGuestProject({
+      name: projectName,
+      csv: preset.csv,
+      css: next.resume.css,
+      themeId: nextThemeId,
+      photo: "",
+    });
+    if (!created) {
+      router.replace(
+        `/sign-in?next=${encodeURIComponent(`/editor?profession=${requestedProfession}${requestedTheme ? `&theme=${requestedTheme}` : ""}`)}&returnTo=%2Fstart&intent=new-project&reason=project_limit_reached`,
+        { scroll: false },
+      );
+      return;
+    }
+
     dataRef.current = next;
     setData(next);
     setCandidateIndex(0);
     viewRef.current = "resume";
     setView("resume");
-    setStatus("idle");
-    updateResumeStyle(getProfessionResumeStyle(preset, resumeStyle));
-    router.replace("/editor", { scroll: false });
+    setResumeMode(getEditorResumeMode(created.id, false));
+    setResumeStyle(nextStyle);
+    setProjectName(projectName);
+    setNameDraft(projectName);
+    setStatus("saved");
+    if (!persistResumeStyle(created.id, nextStyle)) {
+      setResumeModeError("The resume was created, but its style could not be saved.");
+    }
+    router.replace(`/editor?guestProject=${encodeURIComponent(created.id)}`, { scroll: false });
   }, [
     cloudReady,
+    guestSession.resolved,
     loaded,
     requestedProfession,
     requestedTheme,
@@ -1916,6 +2057,12 @@ export default function Playground({
     !requestedGuestProjectId &&
     !requestedTemplateApplied.current,
   );
+  const professionPending = Boolean(
+    requestedProfession &&
+    !requestedProjectId &&
+    !requestedGuestProjectId &&
+    !requestedProfessionApplied.current,
+  );
   const guestResumeRole = parsedResume?.data?.profile.title?.trim();
   const guestResumePreset = PROFESSION_PRESETS.find(
     (preset) => preset.title.toLocaleLowerCase() === guestResumeRole?.toLocaleLowerCase(),
@@ -1947,8 +2094,16 @@ export default function Playground({
   const activeBuilderContent = resumeBuilderCopy[activeBuilderSection];
   const simplePreviewDocument = useMemo(() => buildResumePreviewDocument(""), []);
   const simplePreviewHtml = useMemo(
-    () => resumeToHtml(resumeCsv, photo, resumeLayout, resumeFallbackPhoto, resumeCsv === csv),
-    [csv, resumeCsv, photo, resumeLayout, resumeFallbackPhoto],
+    () =>
+      resumeToHtml(
+        resumeCsv,
+        photo,
+        resumeLayout,
+        resumeFallbackPhoto,
+        resumeCsv === csv,
+        resumeStyle.hiddenSections,
+      ),
+    [csv, resumeCsv, photo, resumeLayout, resumeFallbackPhoto, resumeStyle.hiddenSections],
   );
   const simplePreviewUpdate = useMemo(
     () => ({
@@ -2062,6 +2217,7 @@ export default function Playground({
 
         const nextCsv = updateResumeCsvFields(currentCsv, updates);
         applyResumeCsv(nextCsv);
+        setInlineEditDraft([]);
         setInlineEditError("");
         respond(true);
       } catch (error) {
@@ -2070,6 +2226,22 @@ export default function Playground({
         setInlineEditError(message);
         respond(false, message);
       }
+    }
+
+    function handleInlineResumeEditDraft(event: MessageEvent) {
+      if (
+        event.source !== previewFrameRef.current?.contentWindow ||
+        event.data?.type !== "vizify:resume-inline-edit-draft" ||
+        !Array.isArray(event.data.updates)
+      ) {
+        return;
+      }
+      const updates = event.data.updates;
+      if (updates.length === 0) {
+        setInlineEditDraft([]);
+        return;
+      }
+      if (updates.every(isResumeInlineEdit)) setInlineEditDraft(updates);
     }
 
     function handleResumeBlockCommand(event: MessageEvent) {
@@ -2165,10 +2337,12 @@ export default function Playground({
     }
 
     window.addEventListener("message", handleInlineResumeEdit);
+    window.addEventListener("message", handleInlineResumeEditDraft);
     window.addEventListener("message", handleResumeBlockCommand);
     window.addEventListener("message", handleInlineResumeEditError);
     return () => {
       window.removeEventListener("message", handleInlineResumeEdit);
+      window.removeEventListener("message", handleInlineResumeEditDraft);
       window.removeEventListener("message", handleResumeBlockCommand);
       window.removeEventListener("message", handleInlineResumeEditError);
     };
@@ -2325,13 +2499,13 @@ export default function Playground({
         photo: photoRef.current,
       });
       if (!activeProject) {
-        router.push("/sign-in?next=%2Fdashboard&intent=new-project");
+        router.push(signInHref("/dashboard", "new-project"));
         return;
       }
     }
 
     if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) {
-      router.push("/sign-in?next=%2Fdashboard&intent=new-project");
+      router.push(signInHref("/dashboard", "new-project"));
       return;
     }
 
@@ -2343,7 +2517,7 @@ export default function Playground({
       photo: photoRef.current,
     });
     if (!copy) {
-      router.push("/sign-in?next=%2Fdashboard&intent=new-project");
+      router.push(signInHref("/dashboard", "new-project"));
       return;
     }
     router.push(`/editor?guestProject=${encodeURIComponent(copy.id)}`);
@@ -2499,34 +2673,60 @@ export default function Playground({
   if (templatePending) {
     return <EditorShellSkeleton immediate />;
   }
+  if (professionPending) {
+    return <EditorShellSkeleton immediate />;
+  }
   return (
     <div
       aria-busy={!loaded || projectPending || !guestSession.resolved}
       inert={!loaded || projectPending || !guestSession.resolved}
       className={
         simpleResumeMode
-          ? "flex h-dvh min-h-0 flex-col overflow-hidden bg-[#f6f6f6]"
-          : "flex h-dvh flex-col overflow-hidden bg-[#f6f6f6]"
+          ? "flex h-dvh min-h-0 flex-col overflow-hidden bg-[#F7F8FC]"
+          : "flex h-dvh flex-col overflow-hidden bg-[#F7F8FC]"
       }
     >
       <header
         aria-hidden={guestHeaderPending}
         className={
           simpleResumeMode
-            ? "sticky top-0 z-40 flex h-auto min-h-[44px] shrink-0 items-center border-b border-[#e2e2e2] bg-white px-4 text-black sm:px-8 lg:px-6"
-            : "sticky top-0 z-40 flex min-h-[58px] shrink-0 items-center bg-[#0D0D0D] px-4 text-white shadow-sm sm:px-8 lg:px-6"
+            ? "sticky top-0 z-40 flex h-auto min-h-[56px] shrink-0 items-center border-b border-[#0B1220]/[0.08] bg-[#EFF7FF]/95 px-4 text-[#0B1220] backdrop-blur-md sm:px-8 lg:px-6"
+            : "sticky top-0 z-40 flex min-h-[58px] shrink-0 items-center bg-[#0B1220] px-4 text-white shadow-sm sm:px-8 lg:px-6"
         }
       >
         {simpleResumeMode ? (
           <>
             <input ref={fileInput} type="file" accept={PDF_ACCEPT} hidden onChange={onUpload} />
-            <div className="resume-fluid-shell relative mx-auto grid min-h-[44px] w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 max-[640px]:grid-rows-[44px_36px] min-[641px]:h-11">
-              <Link href="/" aria-label="Vizify home" className="shrink-0 rounded-md">
-                <Logo size="sm" />
-              </Link>
+            <div className="resume-fluid-shell relative mx-auto grid min-h-[64px] w-full grid-cols-[minmax(220px,auto)_1fr_auto] items-center gap-x-4 max-[640px]:grid-rows-[44px_36px] min-[641px]:h-16">
+              <div className="col-start-1 flex min-w-0 items-center gap-3">
+                <Link href="/" aria-label="Vizify home" className="shrink-0 rounded-md">
+                  <Logo size="sm" />
+                </Link>
+                <span aria-hidden="true" className="h-8 w-px shrink-0 bg-[#D8E1DF]" />
+                <div className="min-w-0 leading-tight">
+                  <p className="truncate text-[14px] font-semibold text-[#0B1220]">
+                    {nameDraft.trim() || projectName || "Untitled Resume"}
+                  </p>
+                  <p
+                    className="truncate text-[11px] text-[#64748B]"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    {status === "saving"
+                      ? "Saving…"
+                      : status === "failed"
+                        ? "Save failed"
+                        : guestResumeMode
+                          ? "Saved locally"
+                          : userId
+                            ? "Saved to your workspace"
+                            : "Saved locally"}
+                  </p>
+                </div>
+              </div>
               <nav
                 aria-label="Editor tools"
-                className="absolute left-1/2 flex -translate-x-1/2 items-center gap-1 max-[640px]:static max-[640px]:col-span-3 max-[640px]:row-start-2 max-[640px]:min-w-0 max-[640px]:w-full max-[640px]:translate-x-0 max-[640px]:justify-center max-[640px]:overflow-x-auto max-[640px]:gap-0"
+                className="col-start-2 flex items-center gap-0.5 justify-self-center rounded-full border border-[#D8E4DF] bg-[#EAF1EE] p-1 max-[640px]:col-span-3 max-[640px]:row-start-2 max-[640px]:min-w-0 max-[640px]:w-full max-[640px]:justify-center max-[640px]:overflow-x-auto"
               >
                 {[
                   { id: "content" as const, label: "Edit", enabled: true },
@@ -2560,11 +2760,11 @@ export default function Playground({
                           chooseBuilderSection(id);
                         }
                       }}
-                      className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors sm:px-3 ${
+                      className={`whitespace-nowrap rounded-[9px] px-3.5 py-2 text-[14px] font-medium transition-colors ${
                         selected
-                          ? "bg-black text-white"
+                          ? "bg-white text-[#0B1220] shadow-sm"
                           : enabled
-                            ? "text-[#545454] hover:bg-[#f1f1f1] hover:text-black"
+                            ? "text-[#526077] hover:bg-white/60 hover:text-[#0B1220]"
                             : "cursor-not-allowed text-[#a0a0a0]"
                       }`}
                     >
@@ -2582,32 +2782,31 @@ export default function Playground({
                   aria-expanded={simpleQuickFormOpen}
                   aria-controls="resume-builder-panel"
                   onClick={() => {
-                    const open = !simpleQuickFormOpen;
-                    setSimpleQuickFormOpen(open);
-                    setSimpleMobilePreview(!open);
-                    if (open) setBuilderSection("content");
+                    setBuilderSection("content");
+                    setSimpleQuickFormOpen(true);
+                    setSimpleMobilePreview(false);
                   }}
-                  className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors sm:px-3 ${
+                  className={`whitespace-nowrap rounded-[9px] px-3.5 py-2 text-[14px] font-medium transition-colors ${
                     simpleQuickFormOpen &&
                     builderSection !== "design" &&
                     builderSection !== "layout"
-                      ? "bg-black text-white"
-                      : "text-[#545454] hover:bg-[#f1f1f1] hover:text-black"
+                      ? "bg-white text-[#0B1220] shadow-sm"
+                      : "text-[#526077] hover:bg-white/60 hover:text-[#0B1220]"
                   }`}
                 >
                   Quick Form
                 </button>
               </nav>
-              <div className="col-start-3 row-start-1 ml-auto flex shrink-0 items-center gap-2">
-                {userId && (
-                  <Link
-                    href="/dashboard"
-                    onClick={(event) => void leaveEditor(event)}
-                    className="hidden rounded-md px-2 py-1.5 text-[12px] font-medium text-[#545454] hover:bg-[#f1f1f1] sm:inline-flex"
-                  >
-                    My projects
-                  </Link>
-                )}
+              <div className="col-start-3 row-start-1 ml-auto flex shrink-0 items-center gap-2 max-[900px]:gap-1">
+                <button
+                  type="button"
+                  disabled={isImportingPdf}
+                  onClick={() => fileInput.current?.click()}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-[#334155] transition-colors hover:bg-white/75 disabled:opacity-60 max-[900px]:px-2"
+                >
+                  <UploadIcon />
+                  <span className="hidden min-[720px]:inline">Upload</span>
+                </button>
                 <button
                   type="button"
                   onClick={() =>
@@ -2615,12 +2814,21 @@ export default function Playground({
                       fitResumeToPage: true,
                     })
                   }
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-[#111111] px-3 text-[12px] font-semibold text-white transition-colors hover:bg-[#333333]"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#C8D8D3] bg-white px-3.5 text-[13px] font-medium text-[#1F2937] transition-colors hover:bg-[#F8FBFA] max-[900px]:px-2.5"
                 >
                   <DownloadIcon />
                   <span className="hidden min-[420px]:inline">Download PDF</span>
                   <span className="min-[420px]:hidden">PDF</span>
                 </button>
+                <Link
+                  href="/?tab=job#start"
+                  className="inline-flex h-9 shrink-0 items-center rounded-full bg-[#245B6C] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#194655] max-[900px]:hidden"
+                >
+                  Tailor to job{" "}
+                  <span className="ml-2" aria-hidden="true">
+                    →
+                  </span>
+                </Link>
               </div>
             </div>
           </>
@@ -2653,7 +2861,7 @@ export default function Playground({
                   >
                     <path d="M1.75 4.25h4l1.5 1.5h7v6.5h-12.5z" />
                   </svg>
-                  My projects
+                  My Resumes
                   {projectCount !== null && <span className="text-white/55">({projectCount})</span>}
                 </Link>
               ) : userId ? (
@@ -2672,12 +2880,12 @@ export default function Playground({
                   >
                     <path d="M1.75 4.25h4l1.5 1.5h7v6.5h-12.5z" />
                   </svg>
-                  My projects
+                  My Resumes
                   {projectCount !== null && <span className="text-white/55">({projectCount})</span>}
                 </Link>
               ) : (
                 <Link
-                  href={guestResumeMode ? "/sign-in?next=%2Fdashboard" : "/dashboard"}
+                  href={guestResumeMode ? signInHref("/dashboard") : "/dashboard"}
                   className="flex shrink-0 items-center gap-[6px] text-[13px] font-medium text-white/75 hover:text-white"
                 >
                   {guestResumeMode && (
@@ -2705,7 +2913,7 @@ export default function Playground({
                       <path d="M1.75 4.25h4l1.5 1.5h7v6.5h-12.5z" />
                     </svg>
                   )}
-                  My projects
+                  My Resumes
                   {projectCount !== null && <span className="text-white/55">({projectCount})</span>}
                 </Link>
               )}
@@ -2754,7 +2962,13 @@ export default function Playground({
             <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-1 overflow-visible sm:justify-end sm:gap-2 lg:w-auto">
               {guestResumeMode && status === "saved" ? (
                 <Link
-                  href={`/sign-in?next=${encodeURIComponent(requestedGuestProjectId || guestResumeMode ? "/dashboard" : requestedProjectId ? `/editor/${encodeURIComponent(requestedProjectId)}` : "/editor")}`}
+                  href={signInHref(
+                    requestedGuestProjectId || guestResumeMode
+                      ? "/dashboard"
+                      : requestedProjectId
+                        ? `/editor/${encodeURIComponent(requestedProjectId)}`
+                        : "/editor",
+                  )}
                   aria-label="Saved locally. Sign in to save."
                   className="inline-flex h-8 shrink-0 items-center gap-[6px] rounded-[9px] px-3 text-[12px] font-medium text-white/85 transition-colors hover:bg-[#242424] focus-visible:bg-[#242424] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
                 >
@@ -2789,7 +3003,13 @@ export default function Playground({
               ) : null}
               {!userId && !guestResumeMode && (
                 <Link
-                  href={`/sign-in?next=${encodeURIComponent(requestedGuestProjectId || guestResumeMode ? "/dashboard" : requestedProjectId ? `/editor/${encodeURIComponent(requestedProjectId)}` : "/editor")}`}
+                  href={signInHref(
+                    requestedGuestProjectId || guestResumeMode
+                      ? "/dashboard"
+                      : requestedProjectId
+                        ? `/editor/${encodeURIComponent(requestedProjectId)}`
+                        : "/editor",
+                  )}
                   className="hidden h-9 shrink-0 items-center rounded-md border border-[#276ef1]/50 px-3 text-[13px] font-medium text-[#276ef1] transition-colors hover:bg-[#276ef1]/10 sm:inline-flex"
                 >
                   Sign in to save
@@ -2913,7 +3133,7 @@ export default function Playground({
                   </Menu>
                   {!userId && (
                     <Link
-                      href="/sign-in?next=%2Feditor"
+                      href={signInHref("/editor")}
                       className="inline-flex h-9 shrink-0 items-center rounded-md border border-white/25 px-3 text-[13px] font-medium text-white transition-colors hover:bg-white/10"
                     >
                       Sign in
@@ -2969,7 +3189,9 @@ export default function Playground({
             Edit and export free. Sign in to keep multiple role-specific versions safe.
           </p>
           <Link
-            href={`/sign-in?next=${encodeURIComponent(requestedProjectId ? `/editor/${encodeURIComponent(requestedProjectId)}` : "/editor")}`}
+            href={signInHref(
+              requestedProjectId ? `/editor/${encodeURIComponent(requestedProjectId)}` : "/editor",
+            )}
             className="inline-flex h-[28px] shrink-0 items-center rounded-[7px] bg-black px-3 text-[12px] font-semibold text-white hover:bg-[#292929]"
           >
             Sign in
@@ -3039,17 +3261,17 @@ export default function Playground({
           className={
             simpleResumeMode
               ? "w-full shrink-0 px-4 pt-2 min-[900px]:hidden"
-              : "resume-fluid-shell mx-auto w-full shrink-0 bg-[#f6f6f6] px-4 pt-6 sm:px-8 lg:px-6"
+              : "resume-fluid-shell mx-auto w-full shrink-0 bg-[#F7F8FC] px-4 pt-6 sm:px-8 lg:px-6"
           }
           aria-label="Resume builder"
         >
           {!simpleResumeMode && (
             <div className="flex flex-col items-start gap-3">
               <div className="min-w-0">
-                <h1 className="font-sans text-[32px] leading-[1.12] tracking-[-0.02em] text-black sm:text-[34px]">
+                <h1 className="font-sans text-[32px] leading-[1.12] tracking-[-0.02em] text-[#0B1220] sm:text-[34px]">
                   {activeBuilderContent.title}
                 </h1>
-                <p className="mt-1 text-[13.5px] text-[#545454] sm:text-[14.5px]">
+                <p className="mt-1 text-[13.5px] text-[#526077] sm:text-[14.5px]">
                   {activeBuilderContent.description}
                 </p>
               </div>
@@ -3059,15 +3281,15 @@ export default function Playground({
             <div
               role="group"
               aria-label="Resume editor view"
-              className="mt-2 grid grid-cols-2 gap-1 rounded-xl border border-[#e2e2e2] bg-[#eeeeee] p-1 min-[900px]:hidden"
+              className="mt-2 grid grid-cols-2 gap-1 rounded-xl border border-[#0B1220]/[0.08] bg-[#EAF3F7] p-1 min-[900px]:hidden"
             >
               <button
                 type="button"
                 aria-pressed={!simpleMobilePreview}
                 className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-uber-accent ${
                   simpleMobilePreview
-                    ? "text-[#545454] hover:text-black"
-                    : "bg-white text-black shadow-sm"
+                    ? "text-[#526077] hover:text-[#0B1220]"
+                    : "bg-white text-[#0B1220] shadow-sm"
                 }`}
                 onClick={() => {
                   setSimpleQuickFormOpen(true);
@@ -3094,8 +3316,8 @@ export default function Playground({
                 aria-pressed={simpleMobilePreview}
                 className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-uber-accent ${
                   simpleMobilePreview
-                    ? "bg-white text-black shadow-sm"
-                    : "text-[#545454] hover:text-black"
+                    ? "bg-white text-[#0B1220] shadow-sm"
+                    : "text-[#526077] hover:text-[#0B1220]"
                 }`}
                 onClick={() => {
                   setSimpleQuickFormOpen(false);
@@ -3123,7 +3345,7 @@ export default function Playground({
             <nav
               aria-label="Resume builder sections"
               role="tablist"
-              className="mt-5 flex w-fit max-w-full min-w-0 gap-1 overflow-x-auto rounded-xl border border-[#e2e2e2] bg-[#eeeeee] p-1"
+              className="mt-5 flex w-fit max-w-full min-w-0 gap-1 overflow-x-auto rounded-xl border border-[#0B1220]/[0.08] bg-[#EAF3F7] p-1"
             >
               {visibleResumeBuilderSections.map(({ id, label, icon }) => {
                 const selected =
@@ -3142,8 +3364,8 @@ export default function Playground({
                     onClick={() => chooseBuilderSection(id)}
                     className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1] sm:px-4 sm:text-[13.5px] ${
                       selected
-                        ? "bg-white font-semibold text-ink shadow-sm"
-                        : "font-medium text-ink3 hover:bg-white/70 hover:text-ink"
+                        ? "bg-white font-semibold text-[#0B1220] shadow-sm"
+                        : "font-medium text-[#526077] hover:bg-white/70 hover:text-[#0B1220]"
                     }`}
                   >
                     <svg
@@ -3171,8 +3393,8 @@ export default function Playground({
       <main
         className={
           simpleResumeMode
-            ? "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-[#f6f6f6] px-4 pb-5 sm:px-8 lg:overflow-hidden lg:px-6"
-            : "flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden"
+            ? "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-[#F7F8FC] px-4 pb-5 sm:px-8 lg:overflow-hidden lg:px-6"
+            : "flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto bg-[#F7F8FC] p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden"
         }
       >
         {simpleResumeMode && <span className="sr-only">Simple resume editor</span>}
@@ -3405,7 +3627,7 @@ export default function Playground({
             <div
               className={`flex shrink-0 border-b border-[#e2e2e2] bg-white ${
                 simpleResumeMode
-                  ? "resume-preview-toolbar-container min-h-10 border-b border-[#e2e2e2] bg-white px-0 py-1 font-sans text-[12px] text-[#545454]"
+                  ? "hidden"
                   : "h-10 items-center justify-between gap-2 bg-[#ffffff] px-4 font-mono text-[12px] text-ink3"
               }`}
             >
@@ -3529,7 +3751,7 @@ export default function Playground({
               ref={simplePreviewViewportRef}
               className={
                 simpleResumeMode
-                  ? `viz-scroll flex min-h-0 flex-1 overflow-auto bg-[#f6f6f6] py-2 ${
+                  ? `viz-scroll flex min-h-0 flex-1 overflow-auto bg-[#F7F8FC] py-2 ${
                       resumeStyle.orientation === "landscape" ? "px-0" : "px-2"
                     }`
                   : "flex min-h-0 flex-1"
