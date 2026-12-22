@@ -1,7 +1,7 @@
 "use client";
 
 import type { NormalizedResumeStyleSettings } from "@/lib/resume/form";
-import { DEFAULT_RESUME_THEME_ID, type ThemeOption } from "@/lib/resume/resume";
+import type { ThemeOption } from "@/lib/resume/resume";
 import { RESUME_TYPOGRAPHY_PRESETS } from "@/lib/resume/typography";
 import AtsTemplateFilters from "./AtsTemplateFilters";
 
@@ -125,7 +125,16 @@ export default function DesignStudioPanel({
   const standardThemes = themes.filter((theme) => !theme.ats);
 
   return (
-    <section className="p-4 sm:p-5">
+    <section className="space-y-4 bg-[#F7F8FC] p-4 sm:p-5">
+      <header className="rounded-2xl border border-[#0B1220]/[0.08] bg-white px-4 py-4 shadow-sm sm:px-5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">
+          Design studio
+        </p>
+        <h2 className="mt-1 text-lg font-semibold text-[#0B1220]">Make this resume yours</h2>
+        <p className="mt-1 text-sm leading-5 text-[#526077]">
+          Choose a template, then refine its style, typography, and colors.
+        </p>
+      </header>
       {atsThemes.length > 0 && (
         <AtsTemplateFilters
           themes={atsThemes}
@@ -134,8 +143,11 @@ export default function DesignStudioPanel({
           onSelect={onThemeChange}
         />
       )}
-      <div>
-        <h2 className="text-base font-semibold text-ink">Resume style</h2>
+      <div className="rounded-2xl border border-[#0B1220]/[0.08] bg-white p-4 shadow-sm sm:p-5">
+        <h2 className="text-base font-semibold text-[#0B1220]">Resume style</h2>
+        <p className="mt-1 text-sm text-[#526077]">
+          Preview layout and typography options before choosing.
+        </p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {standardThemes.map((theme) => (
             <button
@@ -160,9 +172,9 @@ export default function DesignStudioPanel({
               }}
               className={`min-w-0 cursor-pointer rounded-lg border p-2 text-left transition-colors ${
                 !selectedQuickStyle && themeId === theme.id
-                  ? "border-[#276ef1] bg-[#eff3fe]"
-                  : "border-line bg-[#f6f6f6] hover:border-[#276ef1]"
-              }`}
+                  ? "border-[#2563EB] bg-[#EFF4FF]"
+                  : "border-line bg-[#F7F8FC] hover:border-[#2563EB]"
+              } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]`}
             >
               <span
                 aria-hidden="true"
@@ -190,9 +202,11 @@ export default function DesignStudioPanel({
                 <span className="mt-[5px] h-[3px] w-[58%] rounded-full bg-[#dfe4e7]" />
               </span>
               <span className="mt-2 flex items-center justify-between gap-1">
-                <span className="truncate text-xs font-semibold text-ink">{theme.name}</span>
+                <span title={theme.name} className="truncate text-xs font-semibold text-ink">
+                  {theme.name}
+                </span>
                 {!selectedQuickStyle && themeId === theme.id && (
-                  <span aria-label="Selected" className="text-xs font-bold text-[#276ef1]">
+                  <span aria-label="Selected" className="text-xs font-bold text-[#2563EB]">
                     ✓
                   </span>
                 )}
@@ -216,7 +230,6 @@ export default function DesignStudioPanel({
                 aria-label={`Select ${quickStyleNames[preset.id]} resume style`}
                 aria-pressed={selected}
                 onClick={() => {
-                  onThemeChange(DEFAULT_RESUME_THEME_ID);
                   onStyleChange({
                     ...style,
                     typography: preset.id,
@@ -227,9 +240,9 @@ export default function DesignStudioPanel({
                 }}
                 className={`min-w-0 cursor-pointer rounded-lg border p-2 text-left transition-colors ${
                   selected
-                    ? "border-[#276ef1] bg-[#eff3fe]"
-                    : "border-line bg-[#f6f6f6] hover:border-[#276ef1]"
-                }`}
+                    ? "border-[#2563EB] bg-[#EFF4FF]"
+                    : "border-line bg-[#F7F8FC] hover:border-[#2563EB]"
+                } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]`}
               >
                 <span
                   aria-hidden="true"
@@ -254,7 +267,10 @@ export default function DesignStudioPanel({
                   <span className="mt-[5px] h-[3px] w-[76%] rounded-full bg-[#dfe4e7]" />
                   <span className="mt-[5px] h-[3px] w-[58%] rounded-full bg-[#dfe4e7]" />
                 </span>
-                <span className="mt-2 block truncate text-xs font-semibold text-ink">
+                <span
+                  title={quickStyleNames[preset.id]}
+                  className="mt-2 block truncate text-xs font-semibold text-ink"
+                >
                   {quickStyleNames[preset.id]}
                 </span>
                 <span className="mt-1 block min-h-8 text-[10px] leading-4 text-ink3">
@@ -290,7 +306,7 @@ export default function DesignStudioPanel({
             Font family
             <select
               aria-label="Font family"
-              className="mt-2 h-12 w-full rounded-xl border border-line bg-white px-4 text-sm text-ink outline-none focus:border-[#276ef1] focus:ring-2 focus:ring-[#276ef1]/15"
+              className="mt-2 h-12 w-full rounded-xl border border-line bg-white px-4 text-sm text-ink outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15"
               value={selectedFont}
               onChange={(event) => {
                 const font =
@@ -317,7 +333,7 @@ export default function DesignStudioPanel({
             Body size
             <select
               aria-label="Body size"
-              className="mt-2 h-12 w-full rounded-xl border border-line bg-white px-4 text-sm text-ink outline-none focus:border-[#276ef1] focus:ring-2 focus:ring-[#276ef1]/15"
+              className="mt-2 h-12 w-full rounded-xl border border-line bg-white px-4 text-sm text-ink outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15"
               value={style.textSize}
               onChange={(event) =>
                 onStyleChange({ ...style, textSize: Number(event.target.value) })
@@ -343,9 +359,9 @@ export default function DesignStudioPanel({
               onClick={() => onStyleChange({ ...style, fontWeight: weight })}
               className={`h-12 flex-1 rounded-xl border text-sm capitalize transition-colors ${
                 style.fontWeight === weight
-                  ? "border-[#276ef1] bg-[#eff3fe] font-semibold text-ink"
-                  : "border-line text-ink3 hover:bg-[#f6f6f6]"
-              }`}
+                  ? "border-[#2563EB] bg-[#EFF4FF] font-semibold text-[#0B1220]"
+                  : "border-line text-ink3 hover:bg-[#F7F8FC]"
+              } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]`}
             >
               {weight[0].toUpperCase() + weight.slice(1)}
             </button>
@@ -371,13 +387,13 @@ export default function DesignStudioPanel({
               onClick={() => onStyleChange({ ...style, accent: value })}
               className={`size-11 rounded-full border-2 border-white shadow-sm transition-shadow ${
                 style.accent === value
-                  ? "ring-2 ring-[#276ef1] ring-offset-1"
-                  : "hover:ring-1 hover:ring-[#276ef1]/50"
-              }`}
+                  ? "ring-2 ring-[#2563EB] ring-offset-1"
+                  : "hover:ring-1 hover:ring-[#2563EB]/50"
+              } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]`}
               style={{ backgroundColor: value }}
             />
           ))}
-          <label className="relative flex h-11 cursor-pointer items-center gap-3 rounded-full border border-line px-4 text-sm text-ink transition-colors hover:border-[#276ef1]">
+          <label className="relative flex h-11 cursor-pointer items-center gap-3 rounded-full border border-line px-4 text-sm text-ink transition-colors hover:border-[#2563EB]">
             Custom
             <span
               aria-hidden="true"
@@ -424,8 +440,8 @@ export default function DesignStudioPanel({
                 aria-hidden="true"
                 className={`relative flex h-[80px] flex-col justify-end gap-1 overflow-hidden rounded-xl border p-3 transition-colors ${
                   style.paperStock === stock.id
-                    ? "border-2 border-[#17392d] shadow-[inset_0_0_0_1px_white]"
-                    : "border-[#e2e2e2] hover:border-[#276ef1]"
+                    ? "border-2 border-[#0B1220] shadow-[inset_0_0_0_1px_white]"
+                    : "border-[#e2e2e2] hover:border-[#2563EB]"
                 }`}
                 style={{
                   backgroundColor: stock.color,
@@ -439,7 +455,7 @@ export default function DesignStudioPanel({
                 }}
               >
                 {style.paperStock === stock.id && (
-                  <span className="absolute right-2 top-2 grid size-5 place-items-center rounded-full bg-[#17392d] text-xs font-bold text-white">
+                  <span className="absolute right-2 top-2 grid size-5 place-items-center rounded-full bg-[#0B1220] text-xs font-bold text-white">
                     ✓
                   </span>
                 )}

@@ -348,6 +348,26 @@ function replacementValuesForFields(edit, replacementText) {
   while (lines.length < edit.fields.length) lines.push("");
   return lines;
 }
+function postInlineEditDraft(edit) {
+  var updates = edit.fields.map(function(field) {
+    var value = (field.element.innerText || field.element.textContent || "")
+      .replace(/\\r/g, "")
+      .replace(/\\n+/g, " ")
+      .trim();
+    return {
+      rowIndex: field.rowIndex,
+      field: field.field,
+      value: value + field.suffix,
+      itemIndex: field.itemIndex
+    };
+  }).filter(function(update, index) {
+    return update.value !== edit.fields[index].originalText + edit.fields[index].suffix;
+  });
+  window.parent.postMessage({
+    type: "vizify:resume-inline-edit-draft",
+    updates: updates
+  }, "*");
+}
 function finishInlineEdit(commit) {
   if (!activeEdit) return;
   var edit = activeEdit;
@@ -360,6 +380,7 @@ function finishInlineEdit(commit) {
     original.target.style.display = original.display;
   });
   if (!commit) {
+    window.parent.postMessage({ type: "vizify:resume-inline-edit-draft", updates: [] }, "*");
     restoreInlineEdit(edit);
     drawSelection();
     return;
@@ -390,10 +411,12 @@ function finishInlineEdit(commit) {
     return update.value !== edit.fields[index].originalText + edit.fields[index].suffix;
   });
   if (!updates.length) {
+    window.parent.postMessage({ type: "vizify:resume-inline-edit-draft", updates: [] }, "*");
     restoreInlineEdit(edit);
     drawSelection();
     return;
   }
+  window.parent.postMessage({ type: "vizify:resume-inline-edit-draft", updates: [] }, "*");
   var requestId = String(Date.now()) + "-" + String(++editCounter);
   pendingEdit = { requestId: requestId, originals: edit.originals };
   var message = {
@@ -404,6 +427,12 @@ function finishInlineEdit(commit) {
   window.parent.postMessage(message, "*");
 }
 if (content) {
+  content.addEventListener("input", function(event) {
+    if (!activeEdit || !(event.target instanceof Element)) return;
+    if (activeEdit.targets.some(function(target) {
+      return target === event.target || target.contains(event.target);
+    })) postInlineEditDraft(activeEdit);
+  });
   content.addEventListener("click", function(event) {
     if (activeEdit || !(event.target instanceof Element)) return;
     var blockId = blockIdFromTarget(event.target);
@@ -1026,6 +1055,7 @@ function atsSection(
   rows: Row[],
   withBlocks: boolean,
   sectionId: string,
+  resumeSectionId: string,
   sectionOrder: number,
 ): string {
   if (name === "Summary") {
@@ -1042,7 +1072,7 @@ function atsSection(
     const body = withBlocks
       ? `<div data-vizify-edit-container="${sectionId}-body" style="display:contents">${paragraphs}</div>`
       : paragraphs;
-    return `<section data-ats-section="Summary"${sectionAttributes(
+    return `<section class="r-sec" data-s="${resumeSectionId}" data-ats-section="Summary"${sectionAttributes(
       withBlocks,
       sectionId,
       sectionOrder,
@@ -1075,7 +1105,7 @@ function atsSection(
     )
     .join("");
   return content
-    ? `<section data-ats-section="${esc(name)}"${sectionAttributes(
+    ? `<section class="r-sec" data-s="${resumeSectionId}" data-ats-section="${esc(name)}"${sectionAttributes(
         withBlocks,
         sectionId,
         sectionOrder,
@@ -1083,7 +1113,11 @@ function atsSection(
     : "";
 }
 
-function renderAtsResume(rows: Row[], withBlocks = false): string {
+function renderAtsResume(
+  rows: Row[],
+  withBlocks = false,
+  hiddenSections: readonly string[] = [],
+): string {
   let name = "";
   let nameRow: Row | undefined;
   let role = "";
@@ -1097,11 +1131,11 @@ function renderAtsResume(rows: Row[], withBlocks = false): string {
       if (row.title) {
         name = row.title;
         nameRow = row;
-      }
+      } else if (!nameRow) nameRow = row;
       if (row.subtitle) {
         role = row.subtitle;
         roleRow = row;
-      }
+      } else if (!roleRow) roleRow = row;
       continue;
     }
     if (key === "contact" || key === "email" || key === "phone") {
@@ -1115,15 +1149,17 @@ function renderAtsResume(rows: Row[], withBlocks = false): string {
     if (section) sections.set(section, [...(sections.get(section) ?? []), row]);
   }
 
-  const header = `<header${blockAttributes(withBlocks, "header", "header", "header", 0)}><h1>${editableValue(nameRow, "title", esc(name), withBlocks)}</h1>${role ? `<p>${editableValue(roleRow, "subtitle", esc(role), withBlocks)}</p>` : ""}<p class="ats-contact">${contacts
+  const header = `<header${blockAttributes(withBlocks, "header", "header", "header", 0)}><h1>${editableValue(nameRow, "title", esc(name || (nameRow ? "YOUR NAME" : "")), withBlocks)}</h1>${role || roleRow ? `<p>${editableValue(roleRow, "subtitle", esc(role || "ROLE TITLE"), withBlocks)}</p>` : ""}<p class="ats-contact">${contacts
     .map(({ value, row, index }) => editableValue(row, "details", esc(value), withBlocks, index))
     .join(" · ")}</p></header>`;
   const body = [...sections]
-    .map(([section, sectionRows], index) =>
-      atsSection(section, sectionRows, withBlocks, `section-${index}`, index),
+    .map(([section, sectionRows], index) => ({ section, sectionRows, index }))
+    .filter(({ section }) => !hiddenSections.includes(kindOf(section)))
+    .map(({ section, sectionRows, index }) =>
+      atsSection(section, sectionRows, withBlocks, `section-${index}`, kindOf(section), index),
     )
     .join("");
-  return `<article class="resume resume--ats">${header}<main>${body}</main></article>`;
+  return `<article class="resume resume--ats">${header}<main class="r-body">${body}</main></article>`;
 }
 
 function emptyResume(layout?: ResumeLayout, withBlocks = false): string {
@@ -1179,6 +1215,7 @@ export function resumeToHtml(
   layout?: ResumeLayout,
   fallbackPhoto = "",
   withBlocks = false,
+  hiddenSections: readonly string[] = [],
 ): string {
   const { rows, missing } = readRows(csv);
   if (missing.length) {
@@ -1187,7 +1224,7 @@ export function resumeToHtml(
     });
   }
   if (rows.length === 0) return emptyResume(layout, withBlocks);
-  if (layout === "ats") return renderAtsResume(rows, withBlocks);
+  if (layout === "ats") return renderAtsResume(rows, withBlocks, hiddenSections);
 
   let name = "";
   let nameRow: Row | undefined;
@@ -1210,11 +1247,11 @@ export function resumeToHtml(
       if (row.title) {
         name = row.title;
         nameRow = row;
-      }
+      } else if (!nameRow) nameRow = row;
       if (row.subtitle) {
         role = row.subtitle;
         roleRow = row;
-      }
+      } else if (!roleRow) roleRow = row;
     } else if (key === "photo") {
       photo = safePhotoSrc(row.details) || photo;
     } else if (key === "contact" || key === "email") {
@@ -1250,18 +1287,19 @@ export function resumeToHtml(
             ? render("name-graphic", { FIRST: esc(parts[1]), LAST: esc(parts[2]) })
             : render("name", { VALUE: esc(name) });
         })()
-      : render("name", { VALUE: esc(name) });
+      : render("name", { VALUE: esc(name || (nameRow ? "YOUR NAME" : "")) });
   const headerBlockAttrs = blockAttributes(withBlocks, "header", "header", "header", 0);
   const head = render("header", {
     BLOCK_ATTRS: headerBlockAttrs,
     PHOTO: shownPhoto ? render("photo", { SRC: esc(shownPhoto) }) : "",
     IDENTITY: render("identity", {
-      NAME: name ? editableValue(nameRow, "title", displayName, withBlocks) : "",
-      ROLE: role
-        ? render("role", {
-            VALUE: editableValue(roleRow, "subtitle", esc(role), withBlocks),
-          })
-        : "",
+      NAME: nameRow ? editableValue(nameRow, "title", displayName, withBlocks) : "",
+      ROLE:
+        role || roleRow
+          ? render("role", {
+              VALUE: editableValue(roleRow, "subtitle", esc(role || "ROLE TITLE"), withBlocks),
+            })
+          : "",
     }),
     CONTACTS:
       contactItems && !contactsInSection
@@ -1277,13 +1315,15 @@ export function resumeToHtml(
           ITEMS: contactItems,
         })
       : "";
-  const renderedSections = [...sections].map(([sectionName, sectionRows], index) => {
-    const sectionId = `section-${index}`;
-    return {
-      kind: kindOf(sectionName),
-      html: renderSection(sectionName, sectionRows, layout, withBlocks, sectionId, index),
-    };
-  });
+  const renderedSections = [...sections]
+    .map(([sectionName, sectionRows], index) => {
+      const sectionId = `section-${index}`;
+      return {
+        kind: kindOf(sectionName),
+        html: renderSection(sectionName, sectionRows, layout, withBlocks, sectionId, index),
+      };
+    })
+    .filter(({ kind }) => !hiddenSections.includes(kind));
 
   if (layout === "uiux") {
     return render("article-uiux", {

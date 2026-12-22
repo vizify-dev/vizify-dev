@@ -167,7 +167,21 @@ export default function SimpleResumeForm({
   }
 
   return (
-    <div ref={formRef} className="flex min-w-0 flex-col rounded-xl border border-line bg-white">
+    <div
+      ref={formRef}
+      className="flex min-w-0 flex-col rounded-2xl border border-[#0B1220]/[0.08] bg-white shadow-sm"
+    >
+      {!showTabs && activeTab === "content" && (
+        <header className="border-b border-line px-4 py-4 sm:px-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">
+            Quick form
+          </p>
+          <h2 className="mt-1 text-lg font-semibold text-[#0B1220]">Your content</h2>
+          <p className="mt-1 text-sm leading-5 text-[#526077]">
+            Update your resume details section by section.
+          </p>
+        </header>
+      )}
       {showTabs && (
         <div
           role="tablist"
@@ -187,7 +201,7 @@ export default function SimpleResumeForm({
           >
             Your content
             {activeTab === "content" && (
-              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#276ef1]" />
+              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#2563EB]" />
             )}
           </button>
           <button
@@ -203,7 +217,7 @@ export default function SimpleResumeForm({
           >
             Design &amp; layout
             {activeTab === "design" && (
-              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#276ef1]" />
+              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#2563EB]" />
             )}
           </button>
         </div>
@@ -218,7 +232,7 @@ export default function SimpleResumeForm({
         {showSectionGuide && (
           <nav
             aria-label="Resume content sections"
-            className="flex flex-wrap gap-2 border-b border-line bg-[#f6f6f6] p-3"
+            className="flex flex-wrap gap-2 border-b border-line bg-[#F7F8FC] p-3"
           >
             {[
               ["about", "About you"],
@@ -232,23 +246,23 @@ export default function SimpleResumeForm({
                 key={section}
                 type="button"
                 onClick={() => focusResumeSection(section)}
-                className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-[#276ef1] hover:text-[#276ef1] focus-visible:outline-2 focus-visible:outline-[#276ef1]"
+                className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-[#2563EB] hover:text-[#2563EB] focus-visible:outline-2 focus-visible:outline-[#2563EB]"
               >
                 {label}
               </button>
             ))}
           </nav>
         )}
-        <section className="rounded-xl border border-[#e2e2e2] bg-[#f6f6f6] p-4 sm:p-5">
+        <section className="rounded-xl border border-[#0B1220]/[0.08] bg-[#EFF7FF] p-4 sm:p-5">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-[12px] leading-[18px] text-[#545454]">
+              <p className="text-[12px] leading-[18px] text-[#526077]">
                 Tailored to your profession
               </p>
               <label className="mt-1 block">
                 <select
                   aria-label="Switch profession template"
-                  className="h-8 max-w-full cursor-pointer bg-transparent pr-2 text-[16px] font-semibold text-[#000000] focus:outline-none"
+                  className="h-8 max-w-full cursor-pointer bg-transparent pr-2 text-[16px] font-semibold text-[#0B1220] focus:outline-none"
                   value={activeProfession}
                   onChange={(event) => {
                     const preset = PROFESSION_PRESETS.find(
@@ -272,7 +286,7 @@ export default function SimpleResumeForm({
             </div>
             <svg
               aria-hidden="true"
-              className="mt-1 size-4 shrink-0 text-[#276ef1]"
+              className="mt-1 size-4 shrink-0 text-[#2563EB]"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -283,10 +297,10 @@ export default function SimpleResumeForm({
               <path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16" />
             </svg>
           </div>
-          <p className="mt-2 flex items-start gap-2 text-[12px] leading-[18px] text-[#545454]">
+          <p className="mt-2 flex items-start gap-2 text-[12px] leading-[18px] text-[#526077]">
             <svg
               aria-hidden="true"
-              className="mt-0.5 size-3.5 shrink-0 text-[#276ef1]"
+              className="mt-0.5 size-3.5 shrink-0 text-[#2563EB]"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"

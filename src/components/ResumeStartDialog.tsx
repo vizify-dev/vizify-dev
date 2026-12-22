@@ -13,6 +13,7 @@ import {
 } from "@/lib/storage";
 import { toCsv as serializeRows } from "@/lib/csv-serialize";
 import { parseResume, toCsv as serializeResume } from "@/lib/resume/form";
+import { importResumeFileToCsv } from "@/lib/resume/import-file";
 import {
   getProfessionResumeStyle,
   PROFESSION_PRESETS,
@@ -180,15 +181,24 @@ function Field({
 export default function ResumeStartDialog({
   open,
   onClose,
+  initialRole = "",
+  initialSource = "upload",
 }: {
   open: boolean;
   onClose: () => void;
+  initialRole?: string;
+  initialSource?: StartSource;
 }) {
   const router = useRouter();
   const [step, setStep] = useState(1);
-  const [details, setDetails] = useState(EMPTY_DETAILS);
-  const [source, setSource] = useState<StartSource>("upload");
-  const [professionChoice, setProfessionChoice] = useState<ProfessionChoice>("");
+  const [details, setDetails] = useState({ ...EMPTY_DETAILS, role: initialRole });
+  const [source, setSource] = useState<StartSource>(initialSource);
+  const [professionChoice, setProfessionChoice] = useState<ProfessionChoice>(() => {
+    const preset = PROFESSION_PRESETS.find(
+      (item) => item.label.toLowerCase() === initialRole.toLowerCase(),
+    );
+    return preset?.id ?? (initialRole ? "other" : "");
+  });
   const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>("1 year");
   const [importedCsv, setImportedCsv] = useState("");
   const [importedResume, setImportedResume] = useState<ReturnType<typeof parseResume> | null>(null);
@@ -233,20 +243,7 @@ export default function ResumeStartDialog({
     clearError();
     setIsImporting(true);
     try {
-      let csv: string;
-      if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
-        const { importPdfResume } = await import("@/lib/resume/import-pdf");
-        csv = await importPdfResume(file);
-      } else if (file.type === "text/plain" || /\.txt$/i.test(file.name)) {
-        const text = (await file.text()).trim();
-        if (!text) throw new Error("The text file is empty.");
-        csv = serializeRows([
-          ["section", "title", "subtitle", "date", "details"],
-          ["About Me", "", "", "", text],
-        ]);
-      } else {
-        throw new Error("Choose a PDF or plain text (.txt) resume file.");
-      }
+      const csv = await importResumeFileToCsv(file);
 
       const imported = parseResume(csv);
       const importedRole = details.role || imported.profile.title;
@@ -301,6 +298,11 @@ export default function ResumeStartDialog({
       setUploadedFileName("");
     }
     clearError();
+  }
+
+  function openResumeFilePicker() {
+    selectSource("upload");
+    fileInput.current?.click();
   }
 
   function saveAndOpenInStudio() {
@@ -369,9 +371,9 @@ export default function ResumeStartDialog({
     <Dialog open={open} onClose={onClose} className="relative z-50">
       <div className="fixed inset-0 bg-black/55 backdrop-blur-[3px]" aria-hidden="true" />
       <div className="fixed inset-0 flex items-start justify-center overflow-y-auto p-3 sm:items-center sm:p-6">
-        <DialogPanel className="my-auto flex w-full max-w-[900px] flex-col text-ink">
+        <DialogPanel className="my-auto flex w-full max-w-[960px] flex-col text-ink">
           <section className="flex max-h-[calc(100dvh-24px)] min-h-0 flex-col overflow-hidden rounded-uber-lg border border-line bg-surface shadow-uber-lg sm:max-h-[calc(100dvh-48px)]">
-            <div className="flex shrink-0 items-start justify-between gap-4 px-4 pt-4 sm:px-7 sm:pt-6">
+            <div className="flex shrink-0 items-start justify-between gap-4 px-4 pt-4 sm:px-8 sm:pt-7">
               <div className="min-w-0">
                 <DialogTitle className="mt-1 text-[21px] font-semibold tracking-[-0.035em] sm:text-[24px]">
                   {headings[step - 1]}
@@ -389,10 +391,18 @@ export default function ResumeStartDialog({
             </div>
 
             <form onSubmit={submitResume} className="min-h-0 flex-1 overflow-y-auto">
-              <div className="px-4 py-6 sm:px-7 sm:py-7">
+              <div className="px-4 py-6 sm:px-8 sm:py-8">
                 {step === 1 && (
                   <div className="space-y-4">
                     <div className="grid gap-2 sm:grid-cols-2">
+                      <input
+                        ref={fileInput}
+                        type="file"
+                        accept="application/pdf,text/plain,.pdf,.txt"
+                        aria-label="Choose a resume file"
+                        className="sr-only"
+                        onChange={(event) => void importResumeFile(event)}
+                      />
                       {(
                         [
                           ["upload", "Upload my resume", "PDF or text"],
@@ -403,7 +413,11 @@ export default function ResumeStartDialog({
                           key={sourceOption}
                           type="button"
                           aria-pressed={source === sourceOption}
-                          onClick={() => selectSource(sourceOption)}
+                          onClick={() =>
+                            sourceOption === "upload"
+                              ? openResumeFilePicker()
+                              : selectSource(sourceOption)
+                          }
                           className={`min-h-[64px] cursor-pointer rounded-uber-md border px-3 py-2.5 text-left transition-colors ${
                             source === sourceOption
                               ? "border-uber-black bg-uber-black text-uber-white"
@@ -453,14 +467,6 @@ export default function ResumeStartDialog({
 
                     {source === "upload" && (
                       <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-3">
-                        <input
-                          ref={fileInput}
-                          type="file"
-                          accept="application/pdf,text/plain,.pdf,.txt"
-                          aria-label="Choose a resume file"
-                          className="sr-only"
-                          onChange={(event) => void importResumeFile(event)}
-                        />
                         <p className="text-[12px] text-ink3">
                           {uploadedFileName
                             ? `Ready to preview: ${uploadedFileName}`
@@ -514,7 +520,7 @@ export default function ResumeStartDialog({
                         label="Preferred location"
                         value={details.location}
                         onChange={(value) => update("location", value)}
-                        placeholder="City, region, or remote"
+                        placeholder="City, state, or Remote"
                       />
                     </div>
                     <div>
@@ -559,21 +565,21 @@ export default function ResumeStartDialog({
                         label="Full name"
                         value={details.name}
                         onChange={(value) => update("name", value)}
-                        placeholder="Your name"
+                        placeholder="e.g. Alex Morgan"
                       />
                       <Field
                         label="Email"
                         type="email"
                         value={details.email}
                         onChange={(value) => update("email", value)}
-                        placeholder="you@example.com"
+                        placeholder="name@example.com"
                       />
                       <Field
                         label="Phone"
                         type="tel"
                         value={details.phone}
                         onChange={(value) => update("phone", value)}
-                        placeholder="Phone number"
+                        placeholder="+1 (555) 123-4567"
                       />
                       <Field
                         label="LinkedIn"
@@ -586,7 +592,7 @@ export default function ResumeStartDialog({
                       label="Professional summary"
                       value={details.summary}
                       onChange={(value) => update("summary", value)}
-                      placeholder="A short introduction about your experience and strengths"
+                      placeholder="2–3 lines about your role, strengths, and impact"
                       multiline
                     />
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -600,26 +606,26 @@ export default function ResumeStartDialog({
                         label="Company"
                         value={details.company}
                         onChange={(value) => update("company", value)}
-                        placeholder="Company name"
+                        placeholder="e.g. Acme Inc."
                       />
                       <Field
                         label="Dates"
                         value={details.dates}
                         onChange={(value) => update("dates", value)}
-                        placeholder="2022 – Present"
+                        placeholder="e.g. Jan 2022 – Present"
                       />
                       <Field
                         label="Skills"
                         value={details.skills}
                         onChange={(value) => update("skills", value)}
-                        placeholder="Research, Figma, prototyping"
+                        placeholder="e.g. SQL, Tableau, stakeholder reporting"
                       />
                     </div>
                     <Field
                       label="One or two accomplishments"
                       value={details.highlights}
                       onChange={(value) => update("highlights", value)}
-                      placeholder={"Write each accomplishment on a new line"}
+                      placeholder="e.g. Reduced reporting time 30% by automating weekly dashboards"
                       multiline
                     />
                     <Button

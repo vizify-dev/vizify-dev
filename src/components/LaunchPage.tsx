@@ -1,7 +1,7 @@
 "use client";
 
-import { ChangeEvent, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion, useScroll, useSpring } from "motion/react";
 import {
   AlertTriangle,
@@ -26,6 +26,9 @@ import Logo from "@/components/Logo";
 import ResumeStartDialog from "@/components/ResumeStartDialog";
 import { VizifyTopBar, type VizifyView } from "@/components/VizifyTopBar";
 import { SHORTLISTED_BLUEPRINTS } from "@/lib/resume/blueprints";
+import { parseResume } from "@/lib/resume/form";
+import { importResumeFileToCsv } from "@/lib/resume/import-file";
+import { createGuestProject } from "@/lib/storage";
 
 type StartChoice = "build" | "tailor" | "practice";
 
@@ -33,8 +36,10 @@ interface VizifyHomeProps {
   startChoice: StartChoice | null;
   trackedCount: number;
   templateCount: number;
+  starterTab: "resume" | "job";
   onNavigate: (view: VizifyView) => void;
   onOpenStartChooser: () => void;
+  onStarterTabChange: (tab: "resume" | "job") => void;
   onStartStudio: (step?: number) => void;
   onPasteJobToStudio: (jobText: string) => void;
   onUploadResume: () => void;
@@ -47,11 +52,57 @@ function scrollToSection(id: string) {
 
 export default function LaunchPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [starterTab, setStarterTab] = useState<"resume" | "job">(() =>
+    searchParams.get("tab") === "job" ? "job" : "resume",
+  );
   const [resumeStartOpen, setResumeStartOpen] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
   const openStart = () => setResumeStartOpen(true);
+  const openFilePicker = () => {
+    setUploadError("");
+    fileInput.current?.click();
+  };
+  const openStartPage = () => router.push("/start");
+  async function importResume(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setUploadError("");
+    try {
+      const csv = await importResumeFileToCsv(file);
+      const resume = parseResume(csv);
+      const project = createGuestProject({
+        name: `${resume.profile.name || "My"} Resume`,
+        csv,
+        css: "",
+        themeId: "resume-plain",
+        photo: "",
+      });
+
+      if (!project) {
+        setUploadError(
+          "Your draft could not be saved. Browser storage may be unavailable or full.",
+        );
+        return;
+      }
+
+      router.push(`/editor?guest=1&guestProject=${encodeURIComponent(project.id)}`);
+    } catch (error) {
+      setUploadError(
+        error instanceof Error ? error.message : "The resume file could not be imported.",
+      );
+    }
+  }
+  const openJobTab = () => {
+    setStarterTab("job");
+    scrollToSection("start");
+  };
   const navigate = (view: VizifyView) => {
     if (view === "templates") {
-      router.push("/templates");
+      router.push("/editor?panel=design");
       return;
     }
     if (view === "tracker") {
@@ -76,21 +127,43 @@ export default function LaunchPage() {
   return (
     <>
       <VizifyTopBar
-        activeView="home"
-        dueFollowUpsCount={0}
-        onNavigate={navigate}
-        onOpenStartChooser={openStart}
+        variant="landing"
+        onNavigate={(view) => {
+          if (view === "home") scrollToSection("start");
+          else if (view === "board") router.push("/dashboard");
+          else router.push("/start");
+        }}
+        onTailorJob={openJobTab}
         onHowItWorks={() => scrollToSection("how")}
+        onStartResume={openStartPage}
       />
+      <input
+        ref={fileInput}
+        type="file"
+        accept="application/pdf,text/plain,.pdf,.txt"
+        aria-label="Choose a resume file"
+        className="sr-only"
+        onChange={(event) => void importResume(event)}
+      />
+      {uploadError && (
+        <p
+          role="alert"
+          className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-white px-4 py-3 text-sm text-red-700 shadow-lg"
+        >
+          {uploadError}
+        </p>
+      )}
       <VizifyHome
         startChoice={null}
         trackedCount={0}
         templateCount={SHORTLISTED_BLUEPRINTS.length}
+        starterTab={starterTab}
         onNavigate={navigate}
-        onOpenStartChooser={openStart}
+        onOpenStartChooser={openStartPage}
+        onStarterTabChange={setStarterTab}
         onStartStudio={openStart}
         onPasteJobToStudio={openStart}
-        onUploadResume={openStart}
+        onUploadResume={openFilePicker}
       />
       <ResumeStartDialog open={resumeStartOpen} onClose={() => setResumeStartOpen(false)} />
     </>
@@ -348,8 +421,10 @@ export function VizifyHome({
   startChoice: _startChoice,
   trackedCount,
   templateCount,
+  starterTab,
   onNavigate,
   onOpenStartChooser,
+  onStarterTabChange,
   onStartStudio,
   onPasteJobToStudio,
   onUploadResume,
@@ -364,7 +439,6 @@ export function VizifyHome({
   const [rewriteRole, setRewriteRole] = useState<RewriteRoleKey>("data");
   const [atsChecks, setAtsChecks] = useState(ATS_CHECKS_INITIAL);
 
-  const [starterTab, setStarterTab] = useState<"resume" | "job">("resume");
   const [jobPaste, setJobPaste] = useState("");
   const [jobError, setJobError] = useState("");
   const [scanModal, setScanModal] = useState<{
@@ -822,7 +896,7 @@ export function VizifyHome({
                             type="button"
                             role="tab"
                             aria-selected={active}
-                            onClick={() => setStarterTab(tab)}
+                            onClick={() => onStarterTabChange(tab)}
                             className={`relative z-10 rounded-lg py-2.5 text-[14px] font-bold transition-colors cursor-pointer ${
                               active ? "text-[#0B1220]" : "text-[#526077] hover:text-[#0B1220]"
                             }`}

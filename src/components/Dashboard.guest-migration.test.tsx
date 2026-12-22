@@ -80,7 +80,7 @@ describe("guest project migration", () => {
     expect(
       await screen.findByText("3 guest projects saved to your workspace."),
     ).toBeInTheDocument();
-    expect(await screen.findByText(/3\s+projects\s+synced/)).toBeInTheDocument();
+    expect(await screen.findByText(/3 resumes in your workspace/)).toBeInTheDocument();
   });
 
   it("keeps guest projects locally without attempting creates when the workspace is full", async () => {
