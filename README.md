@@ -8,7 +8,7 @@
 
 **Your career deserves more than a resume.**
 
-Turn your resume data into polished, ATS-friendly resumes with live editing, customizable themes, and more.
+Vizify is a free, browser-first resume builder. Start from a role template, edit your content and design, preview changes live, and export PDF or HTML.
 
 Build your resume your way. Edit through the Guided Studio or take full control with CSV and CSS. Preview every change instantly and export a professional document without being locked into proprietary formats.
 

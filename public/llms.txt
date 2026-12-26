@@ -1,6 +1,8 @@
 # Vizify
 
-Vizify is a free, browser-first resume builder for guided editing, live preview, and export.
+Vizify is a free, browser-first resume builder. Start from a role template, edit your content and design, preview changes live, and export PDF or HTML.
+
+Vizify at vizify.dev is the open-source career-focused resume builder project in this repository, distinct from similarly named analytics products.
 
 ## Features
 - Guided resume editing with profession-specific starting points.
