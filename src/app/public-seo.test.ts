@@ -26,6 +26,8 @@ describe("public SEO metadata", () => {
 
   it("keeps the homepage canonical and description indexable", () => {
     expect(HOMEPAGE_CANONICAL).toBe("https://www.vizify.dev/");
+    expect(rootMetadata.openGraph?.title).toContain("Resume Builder");
+    expect(rootMetadata.twitter).toBeDefined();
   });
 
   it.each([
@@ -34,6 +36,8 @@ describe("public SEO metadata", () => {
   ])("keeps the %s page canonical and indexable", (_name, metadata, canonical) => {
     expect(metadata.alternates?.canonical).toBe(canonical);
     expect(metadata.openGraph?.url).toBe(canonical);
+    expect(metadata.openGraph?.title).toContain("Vizify");
+    expect(metadata.twitter?.title).toContain("Vizify");
     expectDescriptionLength(metadata);
     expect(metadata.robots).toBeUndefined();
   });

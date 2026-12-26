@@ -13,11 +13,11 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "Free Browser-First Resume Builder | Vizify",
+    default: "Free Resume Builder for Students and Job Seekers | Vizify",
     template: "%s · Vizify",
   },
   description:
-    "Build a resume with guided editing, profession-specific starting points, customizable themes, live preview, CSV and CSS editing, and PDF or HTML export.",
+    "Vizify is a free, browser-first resume builder. Start from a role template, edit your content and design, preview changes live, and export PDF or HTML.",
   metadataBase: new URL("https://www.vizify.dev"),
   robots: {
     index: true,
@@ -29,9 +29,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Vizify",
-    title: "Free Browser-First Resume Builder | Vizify",
+    title: "Free Resume Builder for Students and Job Seekers | Vizify",
     description:
-      "Create a resume with guided editing, profession-specific starting points, customizable themes, live preview, CSV and CSS editing, and PDF or HTML export.",
+      "Vizify is a free, browser-first resume builder. Start from a role template, edit your content and design, preview changes live, and export PDF or HTML.",
     images: [
       {
         url: "/og-image.jpg",
@@ -45,9 +45,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Free Browser-First Resume Builder | Vizify",
+    title: "Free Resume Builder for Students and Job Seekers | Vizify",
     description:
-      "Create a resume with guided editing, profession-specific starting points, customizable themes, live preview, CSV and CSS editing, and PDF or HTML export.",
+      "Vizify is a free, browser-first resume builder. Start from a role template, edit your content and design, preview changes live, and export PDF or HTML.",
     images: [
       {
         url: "https://www.vizify.dev/og-image.jpg",

@@ -6,7 +6,29 @@ export const metadata: Metadata = {
   description:
     "Read Vizify terms for editing, previewing, exporting and sharing resumes and documents, including account, content and acceptable-use rules.",
   alternates: { canonical: "https://www.vizify.dev/terms" },
-  openGraph: { url: "https://www.vizify.dev/terms" },
+  openGraph: {
+    type: "website",
+    siteName: "Vizify",
+    title: "Vizify Terms of Service",
+    description:
+      "Read Vizify terms for editing, previewing, exporting and sharing resumes and documents, including account, content and acceptable-use rules.",
+    url: "https://www.vizify.dev/terms",
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Vizify resume builder",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Vizify Terms of Service",
+    description:
+      "Read Vizify terms for editing, previewing, exporting and sharing resumes and documents, including account, content and acceptable-use rules.",
+    images: ["/og-image.jpg"],
+  },
 };
 
 export default function Page() {
