@@ -56,11 +56,15 @@ describe("Resume start page", () => {
     await user.click(nav.getByRole("button", { name: "Resume" }));
     expect(mocks.push).toHaveBeenCalledWith("/start");
     await user.click(nav.getByRole("button", { name: "Tailor" }));
-    expect(mocks.push).toHaveBeenCalledWith("/?tab=job#start");
+    expect(mocks.push).toHaveBeenCalledWith(
+      "/sign-in?next=%2Ftailor&returnTo=%2Fstart&reason=tailor_requires_sign_in",
+    );
     await user.click(nav.getByRole("button", { name: "Board" }));
-    expect(mocks.push).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.push).toHaveBeenCalledWith("/tracker");
     await user.click(screen.getByRole("button", { name: "Tailor a job" }));
-    expect(mocks.push).toHaveBeenLastCalledWith("/?tab=job#start");
+    expect(mocks.push).toHaveBeenLastCalledWith(
+      "/sign-in?next=%2Ftailor&returnTo=%2Fstart&reason=tailor_requires_sign_in",
+    );
   });
 
   it("keeps navigation actions available in the mobile drawer", async () => {
@@ -84,7 +88,9 @@ describe("Resume start page", () => {
     );
     await user.click(drawerItems.getByRole("button", { name: "Tailor a job" }));
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
-    expect(mocks.push).toHaveBeenCalledWith("/?tab=job#start");
+    expect(mocks.push).toHaveBeenCalledWith(
+      "/sign-in?next=%2Ftailor&returnTo=%2Fstart&reason=tailor_requires_sign_in",
+    );
   });
 
   it("renders target fields and the available resume starting options", () => {

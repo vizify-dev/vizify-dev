@@ -14,7 +14,7 @@ export default function TruMascot({
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 240 260"
       role="img"
-      aria-label={`Tru, ${pose === "cannot-add" ? "cannot add that" : pose}`}
+      aria-label="Tru, the Vizify resume mascot"
       className={className}
     >
       <title>{`Tru ${pose === "cannot-add" ? "cannot add that" : pose}`}</title>

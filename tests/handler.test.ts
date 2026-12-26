@@ -233,7 +233,7 @@ describe("end-to-end over real HTTP (stub job site + stub Anthropic)", () => {
     expect(j.csv).toContain("NestJS");
     expect(seen.url).toBe("/v1/messages");
     expect(seen.headers["x-api-key"]).toBe("test-key");
-    expect(seen.headers["anthropic-version"]).toBe("2023-06-01");
+    expect(seen.headers["anthropic-version"]).toBe("2026-10-21");
     expect(seen.body.messages[0].content).toContain("<job_posting>");
     expect(seen.body.messages[0].content).toContain("Backend Engineer");
     expect(seen.body.messages[0].content).not.toContain("evil()");

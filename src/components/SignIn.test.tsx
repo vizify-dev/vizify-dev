@@ -24,6 +24,8 @@ vi.mock("@/lib/storage", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "test-anon-key");
   mocks.signInWithOAuth.mockResolvedValue({ error: null });
   window.history.replaceState({}, "", "/sign-in?next=%2Fstart&returnTo=%2Fstart");
 });

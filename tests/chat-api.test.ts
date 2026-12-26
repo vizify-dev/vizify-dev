@@ -1,11 +1,51 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { chatTurn } from "@/lib/ai/tailor/chat";
 import { makeApplyHandler, makeChatHandler, type ChatDeps } from "@/lib/ai/tailor/chat-handler";
 import { createClaudeChat, type ChatMessage } from "@/lib/ai/tailor/llm";
 import { JOB_TEXT, RESUME, TAILORED, modelReply } from "./fixtures";
+
+const creditMocks = vi.hoisted(() => {
+  let balance = 3;
+  return {
+    setBalance(value: number) {
+      balance = value;
+    },
+    reset() {
+      balance = 3;
+    },
+    reserveSession() {
+      if (balance <= 0) return { allowed: false, balance: 0, code: "NO_CREDITS", sessionId: null };
+      return {
+        allowed: true,
+        balance,
+        sessionId: "test-credit-session",
+        created: true,
+      };
+    },
+    reserveMessage() {
+      if (balance <= 0)
+        return { allowed: false, code: "NO_CREDITS", balance: 0, messagesRemaining: 0 };
+      balance -= 1;
+      return {
+        allowed: true,
+        balance,
+        messagesRemaining: Math.max(0, balance),
+      };
+    },
+  };
+});
+
+vi.mock("@/lib/tailor/credits", () => ({
+  reserveCreditSession: async () => creditMocks.reserveSession(),
+  finishCreditSession: async () => 1,
+  reserveChatMessage: async () => creditMocks.reserveMessage(),
+  completeChatMessage: async () => {},
+  refundChatMessage: async () => 1,
+  getCreditSession: async () => null,
+}));
 
 const userMessage = (content: string): ChatMessage => ({ role: "user", content });
 const assistantMessage = (content: string): ChatMessage => ({ role: "assistant", content });
@@ -41,13 +81,24 @@ function makeDeps(
   };
 }
 
+let idempotencySequence = 0;
 const post = (handler: (request: Request) => Promise<Response>, body: unknown) =>
   handler(
     new Request("http://x/", {
       method: "POST",
-      body: typeof body === "string" ? body : JSON.stringify(body),
+      body:
+        typeof body === "string"
+          ? body
+          : JSON.stringify({
+              idempotencyKey: `chat-test-${++idempotencySequence}`,
+              ...(body as Record<string, unknown>),
+            }),
     }),
   );
+
+beforeEach(() => {
+  creditMocks.reset();
+});
 
 describe("POST /api/ai/chat", () => {
   it("handles unauthenticated, invalid and inaccessible requests", async () => {
@@ -88,6 +139,7 @@ describe("POST /api/ai/chat", () => {
   });
 
   it("does not charge for missing credits or failed job fetch and refunds AI errors", async () => {
+    creditMocks.setBalance(0);
     expect(
       (
         await post(makeChatHandler(makeDeps(fakeDb(0))), {
@@ -111,6 +163,7 @@ describe("POST /api/ai/chat", () => {
     expect(jobError.status).toBe(400);
     expect(noChargeDb.credits).toBe(1);
 
+    creditMocks.setBalance(1);
     const refundDb = fakeDb(1);
     const aiError = await post(
       makeChatHandler(
@@ -127,6 +180,7 @@ describe("POST /api/ai/chat", () => {
   });
 
   it("prevents concurrent turns from overspending", async () => {
+    creditMocks.setBalance(2);
     const handler = makeChatHandler(makeDeps(fakeDb(2)));
     const responses = await Promise.all(
       [1, 2, 3, 4].map(() => post(handler, { projectId: "p1", messages: [userMessage("hi")] })),

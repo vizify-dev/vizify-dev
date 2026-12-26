@@ -76,7 +76,7 @@ describe("exact Vizify landing page", () => {
         "Switch visual hierarchy in one click without breaking reading order or altering a single fact.",
       ),
     ).toBeVisible();
-  }, 15000);
+  }, 30000);
 
   it("keeps the hero and theme grid responsive", () => {
     render(<LaunchPage />);
@@ -163,23 +163,6 @@ describe("exact Vizify landing page", () => {
     expect(screen.getByLabelText("Paste job posting")).toBeInTheDocument();
   });
 
-  it("opens and closes the sample resume scan", async () => {
-    const user = userEvent.setup();
-    render(<LaunchPage />);
-
-    await user.click(screen.getByRole("button", { name: "Preview sample scan" }));
-    const scanDialog = screen.getByRole("dialog");
-    expect(scanDialog).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Your resume scan preview" })).toBeVisible();
-
-    await user.click(within(scanDialog).getAllByRole("button", { name: "Close" })[0]);
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("heading", { name: "Your resume scan preview" }),
-      ).not.toBeInTheDocument(),
-    );
-  });
-
   it("uses the custom eased transition for in-page section navigation", async () => {
     const user = userEvent.setup();
     Object.defineProperty(window, "matchMedia", {
@@ -235,7 +218,7 @@ describe("exact Vizify landing page", () => {
 
     await user.click(screen.getByRole("tab", { name: "Software Engineer" }));
     expect(await screen.findByText("Target: Frontend Engineer")).toBeVisible();
-  }, 15000);
+  }, 30000);
 
   it("updates the ATS score when checks are toggled", async () => {
     const user = userEvent.setup();

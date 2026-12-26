@@ -27,7 +27,7 @@ interface VizifyTopBarProps {
 const RESUME_NAV_ITEMS: { id: HeaderAction; label: string }[] = [
   { id: "resume", label: "Resume" },
   { id: "tailor", label: "Tailor" },
-  { id: "board", label: "Tracker" },
+  { id: "board", label: "Board" },
 ];
 
 const LANDING_NAV_ITEMS: { id: HeaderAction; label: string }[] = [
