@@ -24,14 +24,16 @@ import { saveProject } from "@/lib/cloud";
 import { createGuestProject, GUEST_PROJECT_LIMIT, listGuestProjects } from "@/lib/storage";
 import { toCsv } from "@/lib/csv-serialize";
 import { parseResume } from "@/lib/resume/form";
-import { importResumeFileToCsv } from "@/lib/resume/import-file";
+import { importResumeFile } from "@/lib/resume/import-file";
+import { saveOriginalResumeDocument } from "@/lib/resume/original-pdf-storage";
+import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
 
 const TARGET_FIELDS = [
   {
     id: "software",
     label: "Software Engineer",
     role: "Software Engineer",
-    startHref: "/editor?profession=engineer&theme=resume-software-engineer",
+    startHref: "/editor?template=role-software-engineer",
     skills: "TypeScript · React · Node.js · Python · SQL · PostgreSQL",
     icon: Code2,
   },
@@ -39,7 +41,7 @@ const TARGET_FIELDS = [
     id: "data",
     label: "Data / Analyst",
     role: "Data Analyst",
-    startHref: "/editor?profession=analyst&theme=resume-data-analyst",
+    startHref: "/editor?template=role-data-analyst",
     skills: "SQL · Python · Tableau · Power BI · Excel · PostgreSQL",
     icon: BarChart3,
   },
@@ -47,7 +49,7 @@ const TARGET_FIELDS = [
     id: "product",
     label: "Product",
     role: "Product Manager",
-    startHref: "/editor?profession=product&theme=resume-product-manager",
+    startHref: "/editor?template=role-product-manager",
     skills: "Product strategy · Roadmapping · Analytics · User research · Jira",
     icon: LayoutTemplate,
   },
@@ -92,7 +94,8 @@ type StartMethod = "resume" | "linkedin";
 export default function ResumeStartPage() {
   const router = useRouter();
   const { user, loading: userLoading } = useUser();
-  const selectedFieldId: (typeof TARGET_FIELDS)[number]["id"] = "software";
+  const [selectedFieldId, setSelectedFieldId] =
+    useState<(typeof TARGET_FIELDS)[number]["id"]>("software");
   const [startMethod, setStartMethod] = useState<StartMethod | null>(null);
   const [pastedText, setPastedText] = useState("");
   const [pasteError, setPasteError] = useState("");
@@ -108,21 +111,37 @@ export default function ResumeStartPage() {
 
     setUploadError("");
     try {
-      const csv = await importResumeFileToCsv(file);
+      const imported = await importResumeFile(file);
+      const csv = imported.csv;
       const resume = parseResume(csv);
       const project = createGuestProject({
         name: `${resume.profile.name || selectedField.role || "My"} Resume`,
         csv,
         css: "",
-        themeId: "resume-plain",
+        themeId: imported.themeId,
         photo: "",
       });
 
       if (!project) {
+        if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) {
+          router.push(guestProjectLimitSignInHref("/start"));
+          return;
+        }
         setUploadError(
-          "Your draft could not be saved. Browser storage may be unavailable or full.",
+          "Your draft could not be saved because browser storage is unavailable or full. Free up browser storage and try again.",
         );
         return;
+      }
+
+      if (imported.originalDocument) {
+        const { sourceFile, previewFile, document } = imported.originalDocument;
+        await saveOriginalResumeDocument(
+          project.id,
+          sourceFile,
+          previewFile,
+          document,
+          sourceFile.name,
+        );
       }
 
       router.push(`/editor?guest=1&guestProject=${encodeURIComponent(project.id)}`);
@@ -176,13 +195,7 @@ export default function ResumeStartPage() {
     if (!project) {
       const reachedLimit = listGuestProjects().length >= GUEST_PROJECT_LIMIT;
       if (reachedLimit) {
-        const params = new URLSearchParams({
-          next: "/dashboard?newProject=1",
-          returnTo: "/start",
-          intent: "new-project",
-          reason: "project_limit_reached",
-        });
-        router.push(`/sign-in?${params.toString()}`);
+        router.push(guestProjectLimitSignInHref("/start"));
       } else {
         setStartError(
           "Your blank draft could not be saved. Browser storage may be unavailable or full.",
@@ -216,6 +229,13 @@ export default function ResumeStartPage() {
     });
 
     if (!project) {
+      if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) {
+        setStartMethod(null);
+        setPastedText("");
+        setPasteError("");
+        router.push(guestProjectLimitSignInHref("/start"));
+        return;
+      }
       setPasteError("Your draft could not be saved. Browser storage may be unavailable or full.");
       return;
     }
@@ -244,9 +264,8 @@ export default function ResumeStartPage() {
         onNavigate={(view) => {
           if (view === "home") router.push("/");
           else if (view === "resume") router.push("/start");
-          else router.push("/dashboard");
+          else router.push("/tracker");
         }}
-        onTailorJob={() => router.push("/?tab=job#start")}
       />
 
       <section className="relative overflow-hidden px-5 py-12 sm:px-8 sm:py-16">
@@ -260,7 +279,7 @@ export default function ResumeStartPage() {
             <input
               ref={fileInput}
               type="file"
-              accept="application/pdf,text/plain,.pdf,.txt"
+              accept="application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,.pdf,.docx,.txt"
               aria-label="Choose a resume file"
               className="sr-only"
               onChange={(event) => void importResume(event)}
@@ -326,7 +345,7 @@ export default function ResumeStartPage() {
               </h2>
               <p className="text-[14px] text-[#64748B]">Choose a profession to open its resume</p>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="mt-3 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 sm:grid-cols-4">
               {TARGET_FIELDS.map((field) => {
                 const Icon = field.icon;
                 const selected = field.id === selectedFieldId;
@@ -335,8 +354,11 @@ export default function ResumeStartPage() {
                     key={field.id}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => router.push(field.startHref)}
-                    className={`inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-left text-[14px] font-medium transition-colors ${
+                    onClick={() => {
+                      setSelectedFieldId(field.id);
+                      router.push(field.startHref);
+                    }}
+                    className={`inline-flex min-h-10 min-w-0 items-center gap-2 rounded-xl border px-3 text-left text-[14px] font-medium leading-tight transition-colors ${
                       selected
                         ? "border-[#245B6C] bg-[#245B6C] text-white"
                         : "border-[#D1DDD8] bg-[#F8FAF9] text-[#334155] hover:border-[#245B6C]/50"
@@ -369,7 +391,7 @@ export default function ResumeStartPage() {
                 Upload existing resume
               </span>
               <span className="mt-1 block text-[12px] leading-5 text-[#64748B]">
-                PDF or TXT. Paste text copied from Word or Docs below.
+                PDF, DOCX, or TXT. Paste text copied from Word or Docs below.
               </span>
             </button>
 

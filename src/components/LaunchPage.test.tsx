@@ -61,7 +61,6 @@ describe("exact Vizify landing page", () => {
     expect(document.querySelector("#start")).toBeInTheDocument();
     expect(document.querySelector("#how")).toBeInTheDocument();
     expect(document.querySelector("#truth-lock")).toBeInTheDocument();
-    expect(document.querySelector("#pricing")).toBeInTheDocument();
     expect(document.querySelector("#faq")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
@@ -146,7 +145,7 @@ describe("exact Vizify landing page", () => {
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
     render(<LaunchPage />);
 
-    await user.click(screen.getByRole("button", { name: /Choose your resume file/ }));
+    await user.click(screen.getByRole("button", { name: /Choose a PDF, DOCX, TXT, or MD file/ }));
 
     expect(clickSpy).toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -157,11 +156,11 @@ describe("exact Vizify landing page", () => {
     mocks.searchParam.mockReturnValue("job");
     render(<LaunchPage />);
 
-    expect(screen.getByRole("tab", { name: "I have a job in mind" })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "Paste job posting" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    expect(screen.getByLabelText("Paste the job description")).toBeInTheDocument();
+    expect(screen.getByLabelText("Paste job posting")).toBeInTheDocument();
   });
 
   it("opens and closes the sample resume scan", async () => {
@@ -249,12 +248,9 @@ describe("exact Vizify landing page", () => {
     expect(screen.getByText("78")).toBeVisible();
   });
 
-  it("switches pricing and expands FAQ answers", async () => {
+  it("expands FAQ answers", async () => {
     const user = userEvent.setup();
     render(<LaunchPage />);
-
-    await user.click(screen.getByRole("button", { name: "Monthly" }));
-    expect(await screen.findByText("₹299")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Where is my resume stored?" }));
     expect(screen.getByText(/Your drafts, edits, and tracker board stay saved/i)).toBeVisible();

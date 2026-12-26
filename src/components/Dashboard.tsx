@@ -34,8 +34,10 @@ import {
 import { PROFESSION_PRESETS, type ProfessionPresetId } from "@/lib/resume/presets";
 import { buildResumeDocument } from "@/lib/resume";
 import { parseResume } from "@/lib/resume/form";
+import { copyOriginalResumePdf } from "@/lib/resume/original-pdf-storage";
 import { download, printHtml } from "@/lib/export";
 import { buildProjectExportDocument, getProjectExportFilename } from "@/lib/project-export";
+import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
 
 type Props = {
   defaultResumeCss: string;
@@ -260,7 +262,21 @@ export default function Dashboard({
                 }
               };
               for (const guestProject of unmigrated) {
-                if (guestProject.cloudId && existingCloudIds.has(guestProject.cloudId)) continue;
+                if (guestProject.cloudId && existingCloudIds.has(guestProject.cloudId)) {
+                  try {
+                    await copyOriginalResumePdf(guestProject.id, guestProject.cloudId);
+                  } catch (error) {
+                    migrationFailed = true;
+                    if (active) {
+                      setMigrationNotice(
+                        error instanceof Error
+                          ? `Your resume is in the workspace, but its original PDF could not be linked: ${error.message}`
+                          : "Your resume is in the workspace, but its original PDF could not be linked.",
+                      );
+                    }
+                  }
+                  continue;
+                }
                 if (quotaReached || remainingSlots <= 0) {
                   showQuotaNotice();
                   break;
@@ -279,6 +295,18 @@ export default function Dashboard({
                   );
                   created.push(project);
                   remainingSlots -= 1;
+                  try {
+                    await copyOriginalResumePdf(guestProject.id, project.id);
+                  } catch (error) {
+                    migrationFailed = true;
+                    if (active) {
+                      setMigrationNotice(
+                        error instanceof Error
+                          ? `Your resume was saved, but its original PDF could not be linked: ${error.message}`
+                          : "Your resume was saved, but its original PDF could not be linked.",
+                      );
+                    }
+                  }
                   if (!saveGuestProject({ ...guestProject, cloudId: project.id })) {
                     migrationFailed = true;
                     setMigrationNotice(
@@ -451,7 +479,7 @@ export default function Dashboard({
         if (initial) localProjects = [initial];
       }
       if (localProjects.length >= GUEST_PROJECT_LIMIT) {
-        router.push("/sign-in?next=%2Fdashboard&returnTo=%2Fdashboard&intent=new-project");
+        router.push(guestProjectLimitSignInHref("/dashboard"));
         return;
       }
 
@@ -469,7 +497,11 @@ export default function Dashboard({
         photo: selectedPreset ? "" : (source?.photo ?? ""),
       });
       if (!created) {
-        router.push("/sign-in?next=%2Fdashboard&returnTo=%2Fdashboard&intent=new-project");
+        if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) {
+          router.push(guestProjectLimitSignInHref("/dashboard"));
+          return;
+        }
+        setActionError("Your project could not be saved in this browser. Please try again.");
         return;
       }
       setGuestProjects(listGuestProjects());
@@ -932,14 +964,10 @@ export default function Dashboard({
                     +
                   </span>
                   <span className="mt-[12px] block text-[14px] font-semibold text-[#000000]">
-                    {guestProjects.length >= GUEST_PROJECT_LIMIT
-                      ? "Sign in to add more"
-                      : "Create new project"}
+                    Create new project
                   </span>
                   <span className="mt-[4px] block text-[12px] text-[#757575]">
-                    {guestProjects.length >= GUEST_PROJECT_LIMIT
-                      ? "Create an account to keep more projects."
-                      : "Start from a profession preset or clone an existing resume."}
+                    Start from a profession preset or clone an existing resume.
                   </span>
                 </span>
               </button>

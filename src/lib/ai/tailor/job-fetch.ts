@@ -26,6 +26,12 @@ export async function fetchJobPage(
       if (e instanceof UnsafeUrlError) throw new JobFetchError("UNSAFE_URL", e.message);
       throw e;
     }
+    if (/(^|\.)linkedin\.com$/i.test(url.hostname)) {
+      throw new JobFetchError(
+        "UNREADABLE",
+        "LinkedIn blocks automated reads. Paste the job description instead.",
+      );
+    }
 
     let res: Response;
     try {
@@ -72,7 +78,11 @@ export async function fetchJobPage(
         "UNREADABLE",
         "Not enough text on the page (login wall?). Paste the job description instead.",
       );
-    return { title: job.title, text: job.text.slice(0, MAX_JOB_CHARS) };
+    return {
+      title: job.title,
+      text: job.text.slice(0, MAX_JOB_CHARS),
+      ...(job.company ? { company: job.company } : {}),
+    };
   }
   throw new JobFetchError("UNREADABLE", "Too many redirects");
 }

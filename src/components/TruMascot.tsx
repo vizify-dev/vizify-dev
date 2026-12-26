@@ -1,13 +1,23 @@
-export default function TruMascot({ className = "" }: { className?: string }) {
+type TruPose = "thinking" | "asking" | "success" | "cannot-add";
+
+export default function TruMascot({
+  className = "",
+  pose = "success",
+}: {
+  className?: string;
+  pose?: TruPose;
+}) {
+  const badgeColor = pose === "cannot-add" ? "#B54747" : "#22A06B";
+
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 240 260"
       role="img"
-      aria-label="Tru, the Vizify resume mascot"
+      aria-label={`Tru, ${pose === "cannot-add" ? "cannot add that" : pose}`}
       className={className}
     >
-      <title>Tru wave</title>
+      <title>{`Tru ${pose === "cannot-add" ? "cannot add that" : pose}`}</title>
       <ellipse cx="120" cy="246" rx="52" ry="7" fill="#8A97B0" opacity="0.25" />
       <g>
         <path
@@ -66,15 +76,51 @@ export default function TruMascot({ className = "" }: { className?: string }) {
           strokeWidth="3.5"
           strokeLinecap="round"
         />
-        <circle cx="152" cy="164" r="15" fill="#22A06B" />
-        <path
-          d="M144 164 L150 170 L160 157"
-          fill="none"
-          stroke="#FFFFFF"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        {pose === "thinking" ? (
+          <g fill="#277083">
+            <circle cx="160" cy="42" r="4" />
+            <circle cx="173" cy="32" r="3" />
+            <circle cx="184" cy="24" r="2" />
+          </g>
+        ) : null}
+        {pose === "asking" ? (
+          <path
+            d="M126 98 Q134 89 144 98"
+            fill="none"
+            stroke="#1F2837"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+        ) : null}
+        <circle cx="152" cy="164" r="15" fill={badgeColor} />
+        {pose === "success" ? (
+          <path
+            d="M144 164 L150 170 L160 157"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : pose === "thinking" ? (
+          <g fill="#FFFFFF">
+            <circle cx="146" cy="164" r="2" />
+            <circle cx="152" cy="164" r="2" />
+            <circle cx="158" cy="164" r="2" />
+          </g>
+        ) : pose === "asking" ? (
+          <text x="152" y="170" fill="#FFFFFF" fontSize="20" fontWeight="700" textAnchor="middle">
+            ?
+          </text>
+        ) : (
+          <path
+            d="M152 155 V165 M152 171 V172"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+        )}
       </g>
     </svg>
   );

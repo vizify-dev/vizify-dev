@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/session";
 import { canUseTheme, PROJECT_LIMIT } from "@/lib/plans";
 import { ProjectInput, toApi } from "@/lib/projects";
-import { cssKey, csvKey, photoKey, putCss, putCsv, putPhoto } from "@/lib/s3";
+import { cssKey, csvKey, isS3Configured, photoKey, putCss, putCsv, putPhoto } from "@/lib/s3";
 
 const COLS = "id,name,view,csv,theme_id,updated_at";
 
@@ -56,6 +56,9 @@ export async function POST(req: Request) {
   ) {
     return Response.json({ error: "Invalid photo" }, { status: 400 });
   }
+  if (input.photo && !isS3Configured()) {
+    return Response.json({ error: "Photo storage is unavailable without S3." }, { status: 503 });
+  }
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -76,6 +79,9 @@ export async function POST(req: Request) {
   if (error) {
     console.error("project create: insert failed", error);
     return Response.json({ error: "Failed" }, { status: 500 });
+  }
+  if (!isS3Configured()) {
+    return Response.json({ ...toApi(data), css: input.css }, { status: 201 });
   }
   const key = csvKey(user.id, data.id);
   try {

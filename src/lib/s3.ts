@@ -8,6 +8,8 @@ import {
 
 const s3 = new S3Client({ region: process.env.AWS_REGION! });
 
+export const isS3Configured = () => Boolean(process.env.S3_BUCKET);
+
 function getBucket() {
   const bucket = process.env.S3_BUCKET;
   if (!bucket) throw new Error("S3_BUCKET is not set");

@@ -71,12 +71,12 @@ describe("SignIn", () => {
     window.history.replaceState(
       {},
       "",
-      "/sign-in?next=%2Fdashboard%3FnewProject%3D1&returnTo=%2Fstart&intent=new-project",
+      "/sign-in?next=%2Fdashboard&returnTo=%2Fstart&intent=new-project",
     );
     render(<SignIn newProjectIntent />);
 
     await user.click(screen.getByRole("button", { name: /Continue with Google/ }));
 
-    expect(document.cookie).toContain("vizify_oauth_next=%2Fdashboard%3FnewProject%3D1");
+    expect(document.cookie).toContain("vizify_oauth_next=%2Fdashboard");
   });
 });

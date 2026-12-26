@@ -63,14 +63,14 @@ describe("guest Dashboard project limit", () => {
     );
   });
 
-  it("prompts guests to sign in before creating a fourth project", async () => {
+  it("opens the sign-in dialog before guests create a fourth project", async () => {
     createProjects(GUEST_PROJECT_LIMIT);
     render(<Dashboard defaultResumeCss="" defaultResumeThemeId={null} />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /Sign in to add more/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Create new project/ }));
 
     expect(router.push).toHaveBeenCalledWith(
-      "/sign-in?next=%2Fdashboard&returnTo=%2Fdashboard&intent=new-project",
+      "/sign-in?next=%2Fdashboard&returnTo=%2Fdashboard&intent=new-project&reason=project_limit_reached",
     );
     expect(listGuestProjects()).toHaveLength(GUEST_PROJECT_LIMIT);
   });

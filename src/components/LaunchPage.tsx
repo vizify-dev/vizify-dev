@@ -24,11 +24,14 @@ import {
 } from "lucide-react";
 import Logo from "@/components/Logo";
 import ResumeStartDialog from "@/components/ResumeStartDialog";
+import TruMascot from "@/components/TruMascot";
 import { VizifyTopBar, type VizifyView } from "@/components/VizifyTopBar";
 import { SHORTLISTED_BLUEPRINTS } from "@/lib/resume/blueprints";
 import { parseResume } from "@/lib/resume/form";
-import { importResumeFileToCsv } from "@/lib/resume/import-file";
-import { createGuestProject } from "@/lib/storage";
+import { importResumeFile } from "@/lib/resume/import-file";
+import { saveOriginalResumeDocument } from "@/lib/resume/original-pdf-storage";
+import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
+import { createGuestProject, GUEST_PROJECT_LIMIT, listGuestProjects } from "@/lib/storage";
 
 type StartChoice = "build" | "tailor" | "practice";
 
@@ -60,6 +63,16 @@ export default function LaunchPage() {
   const [uploadError, setUploadError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const openStart = () => setResumeStartOpen(true);
+  const openTailorWithJob = (jobText: string) => {
+    try {
+      window.localStorage.setItem("vizify:tailor:jd", jobText);
+      router.push("/tailor");
+    } catch {
+      setUploadError(
+        "Your job description could not be saved in this browser. Check browser storage settings and try again.",
+      );
+    }
+  };
   const openFilePicker = () => {
     setUploadError("");
     fileInput.current?.click();
@@ -72,21 +85,37 @@ export default function LaunchPage() {
 
     setUploadError("");
     try {
-      const csv = await importResumeFileToCsv(file);
+      const imported = await importResumeFile(file);
+      const csv = imported.csv;
       const resume = parseResume(csv);
       const project = createGuestProject({
         name: `${resume.profile.name || "My"} Resume`,
         csv,
         css: "",
-        themeId: "resume-plain",
+        themeId: imported.themeId,
         photo: "",
       });
 
       if (!project) {
+        if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) {
+          router.push(guestProjectLimitSignInHref("/"));
+          return;
+        }
         setUploadError(
-          "Your draft could not be saved. Browser storage may be unavailable or full.",
+          "Your draft could not be saved because browser storage is unavailable or full. Free up browser storage and try again.",
         );
         return;
+      }
+
+      if (imported.originalDocument) {
+        const { sourceFile, previewFile, document } = imported.originalDocument;
+        await saveOriginalResumeDocument(
+          project.id,
+          sourceFile,
+          previewFile,
+          document,
+          sourceFile.name,
+        );
       }
 
       router.push(`/editor?guest=1&guestProject=${encodeURIComponent(project.id)}`);
@@ -96,10 +125,6 @@ export default function LaunchPage() {
       );
     }
   }
-  const openJobTab = () => {
-    setStarterTab("job");
-    scrollToSection("start");
-  };
   const navigate = (view: VizifyView) => {
     if (view === "templates") {
       router.push("/editor?panel=design");
@@ -130,17 +155,16 @@ export default function LaunchPage() {
         variant="landing"
         onNavigate={(view) => {
           if (view === "home") scrollToSection("start");
-          else if (view === "board") router.push("/dashboard");
+          else if (view === "board") router.push("/tracker");
           else router.push("/start");
         }}
-        onTailorJob={openJobTab}
         onHowItWorks={() => scrollToSection("how")}
         onStartResume={openStartPage}
       />
       <input
         ref={fileInput}
         type="file"
-        accept="application/pdf,text/plain,.pdf,.txt"
+        accept="application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,.pdf,.docx,.txt,.md"
         aria-label="Choose a resume file"
         className="sr-only"
         onChange={(event) => void importResume(event)}
@@ -162,7 +186,7 @@ export default function LaunchPage() {
         onOpenStartChooser={openStartPage}
         onStarterTabChange={setStarterTab}
         onStartStudio={openStart}
-        onPasteJobToStudio={openStart}
+        onPasteJobToStudio={openTailorWithJob}
         onUploadResume={openFilePicker}
       />
       <ResumeStartDialog open={resumeStartOpen} onClose={() => setResumeStartOpen(false)} />
@@ -447,16 +471,10 @@ export function VizifyHome({
     headline: string;
     lead: string;
     checks: { ok: boolean; text: string }[];
+    jobText?: string;
   } | null>(null);
 
   const [openFaq, setOpenFaq] = useState<number>(0);
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("annual");
-  const [planNotice, setPlanNotice] = useState<{
-    name: string;
-    price: string;
-    detail: string;
-  } | null>(null);
-
   const eyebrowPhrases = [
     "Resume · Tailor · Export · Track",
     "See every word changed before you export",
@@ -500,43 +518,21 @@ export function VizifyHome({
   const handleScanJob = () => {
     const trimmed = jobPaste.trim();
     if (trimmed.length < 25) {
-      setJobError("Paste a few lines from the job description first (at least 25 characters).");
+      setJobError("Paste a job posting first (at least 25 characters).");
+      return;
+    }
+    if (trimmed.length > 12_000) {
+      setJobError("Keep the job posting to 12,000 characters or fewer.");
       return;
     }
     setJobError("");
     setScanModal({
       mode: "job",
-      score: 76,
-      headline: "Sample fit preview: 76 / 100",
-      lead: "This is a quick sample preview. Open Studio Step 2 with your pasted job ready for real keyword matching.",
-      checks: [
-        { ok: true, text: "Detected role summary and skill requirements ready to extract." },
-        { ok: true, text: "Truth Lock will highlight matching skills from your current resume." },
-        { ok: false, text: "Missing skills are flagged for your review — never auto-added." },
-      ],
-    });
-  };
-
-  const handleOpenSampleResumeScan = () => {
-    setScanModal({
-      mode: "resume",
-      score: 73,
-      headline: "Sample resume check: 73 / 100",
-      lead: "This shows how a scan feels. Upload your file or continue into Studio for live editing and Truth Lock tailoring.",
-      checks: [
-        {
-          ok: true,
-          text: "Clear standard headings for Summary, Experience, Projects, Education, and Skills.",
-        },
-        {
-          ok: false,
-          text: "One experience bullet has no real number. Add one only if it is true.",
-        },
-        {
-          ok: false,
-          text: 'Two bullets start with "Responsible for". Strong action verbs read faster.',
-        },
-      ],
+      score: 0,
+      headline: "",
+      lead: "Your job description is ready. Choose a resume in Tailor to see a real match.",
+      checks: [],
+      jobText: trimmed,
     });
   };
 
@@ -573,7 +569,7 @@ export function VizifyHome({
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 transition={{ duration: 0.7, delay: 0.25, ease: EASE_EDITORIAL }}
                 whileHover={{ y: -6, scale: 1.03 }}
-                onClick={() => onStartStudio(5)}
+                onClick={onOpenStartChooser}
                 style={{ "--card-rot": "-4deg" } as React.CSSProperties}
                 className="viz-float-card viz-float-shadow hidden min-[1380px]:flex absolute -left-24 top-8 items-center gap-3 rounded-2xl border border-white/90 bg-white/90 px-4 py-3 text-left backdrop-blur-md hover:border-[#2563EB]/40 cursor-pointer"
               >
@@ -594,7 +590,7 @@ export function VizifyHome({
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 transition={{ duration: 0.7, delay: 0.38, ease: EASE_EDITORIAL }}
                 whileHover={{ y: -6, scale: 1.03 }}
-                onClick={() => onStartStudio(3)}
+                onClick={onOpenStartChooser}
                 style={{ "--card-rot": "-2deg", animationDelay: "1.1s" } as React.CSSProperties}
                 className="viz-float-card viz-float-shadow hidden min-[1380px]:flex absolute -left-28 top-[190px] items-center gap-3 rounded-2xl border border-white/90 bg-white/90 px-4 py-3 text-left backdrop-blur-md hover:border-[#2563EB]/40 cursor-pointer"
               >
@@ -615,7 +611,7 @@ export function VizifyHome({
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 transition={{ duration: 0.7, delay: 0.5, ease: EASE_EDITORIAL }}
                 whileHover={{ y: -6, scale: 1.03 }}
-                onClick={() => onNavigate("templates")}
+                onClick={onOpenStartChooser}
                 style={{ "--card-rot": "3deg", animationDelay: "2.2s" } as React.CSSProperties}
                 className="viz-float-card viz-float-shadow hidden min-[1380px]:flex absolute -left-20 bottom-1 items-center gap-3 rounded-2xl border border-white/90 bg-white/90 px-4 py-3 text-left backdrop-blur-md hover:border-[#2563EB]/40 cursor-pointer"
               >
@@ -636,7 +632,7 @@ export function VizifyHome({
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 transition={{ duration: 0.7, delay: 0.3, ease: EASE_EDITORIAL }}
                 whileHover={{ y: -6, scale: 1.03 }}
-                onClick={() => onStartStudio(4)}
+                onClick={onOpenStartChooser}
                 style={{ "--card-rot": "4deg", animationDelay: "0.6s" } as React.CSSProperties}
                 className="viz-float-card viz-float-shadow hidden min-[1380px]:flex absolute -right-24 top-10 items-center gap-3 rounded-2xl border border-white/90 bg-white/90 px-4 py-3 text-left backdrop-blur-md hover:border-[#2563EB]/40 cursor-pointer"
               >
@@ -657,7 +653,7 @@ export function VizifyHome({
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 transition={{ duration: 0.7, delay: 0.42, ease: EASE_EDITORIAL }}
                 whileHover={{ y: -6, scale: 1.03 }}
-                onClick={() => onStartStudio(5)}
+                onClick={onOpenStartChooser}
                 style={{ "--card-rot": "-2.5deg", animationDelay: "1.8s" } as React.CSSProperties}
                 className="viz-float-card viz-float-shadow hidden min-[1380px]:flex absolute -right-28 top-[190px] items-center gap-3 rounded-2xl border border-white/90 bg-white/90 px-4 py-3 text-left backdrop-blur-md hover:border-[#2563EB]/40 cursor-pointer"
               >
@@ -678,7 +674,7 @@ export function VizifyHome({
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 transition={{ duration: 0.7, delay: 0.54, ease: EASE_EDITORIAL }}
                 whileHover={{ y: -6, scale: 1.03 }}
-                onClick={() => onNavigate("tracker")}
+                onClick={onOpenStartChooser}
                 style={{ "--card-rot": "3deg", animationDelay: "2.6s" } as React.CSSProperties}
                 className="viz-float-card viz-float-shadow hidden min-[1380px]:flex absolute -right-20 bottom-1 items-center gap-3 rounded-2xl border border-white/90 bg-white/90 px-4 py-3 text-left backdrop-blur-md hover:border-[#2563EB]/40 cursor-pointer"
               >
@@ -858,7 +854,7 @@ export function VizifyHome({
               viewport={{ once: true, amount: 0.15 }}
               variants={revealUp}
               custom={0.05}
-              className="relative z-10 mx-auto mt-12 sm:mt-14 max-w-[650px] scroll-mt-24"
+              className="relative z-10 mx-auto mt-12 sm:mt-14 max-w-[760px] scroll-mt-24"
             >
               <div className="text-center">
                 <p className="text-[11.5px] font-bold uppercase tracking-[0.16em] text-[#2563EB]">
@@ -871,22 +867,26 @@ export function VizifyHome({
                   Bring it with you.
                 </h2>
                 <p className="mt-2 text-[15px] text-[#526077]">
-                  Drop your resume or paste a job description for an instant preview before opening
+                  Drop your resume or paste a job posting for an instant preview before opening
                   Studio.
                 </p>
               </div>
 
               <div className="relative mt-6">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-3 rounded-[36px] bg-gradient-to-tr from-[#06B6D4]/20 via-[#2563EB]/15 to-[#6366F1]/22 blur-2xl"
-                />
-                <div className="relative rounded-[28px] bg-[#0B1220] p-2.5 shadow-[0_28px_60px_-24px_rgba(11,18,32,0.45)] ring-1 ring-white/10">
-                  <div className="rounded-[20px] bg-[#F7F8FC] p-5 sm:p-6">
+                <div className="relative rounded-[34px] border-[6px] border-[#0B1220] bg-white p-4 shadow-[0_20px_50px_-28px_rgba(11,18,32,0.4)] sm:p-8">
+                  <div>
+                    <div className="flex min-h-[72px] items-center gap-3 rounded-2xl bg-[#F3F5F9] px-4 py-2.5 sm:px-5">
+                      <TruMascot className="h-12 w-11 shrink-0" />
+                      <p className="text-[13.5px] leading-relaxed text-[#334155]">
+                        {starterTab === "resume"
+                          ? "Drop your resume and I’ll fill in what’s already there — you only fix what needs a quick look."
+                          : "Paste a job posting and I’ll help tailor your resume to the role."}
+                      </p>
+                    </div>
                     <div
                       role="tablist"
                       aria-label="Ways to start"
-                      className="relative grid grid-cols-2 gap-1.5 rounded-xl bg-[#0B1220]/[0.06] p-1"
+                      className="relative mt-3 grid grid-cols-2 border-b border-[#DCE2EC]"
                     >
                       {(["resume", "job"] as const).map((tab) => {
                         const active = starterTab === tab;
@@ -897,7 +897,7 @@ export function VizifyHome({
                             role="tab"
                             aria-selected={active}
                             onClick={() => onStarterTabChange(tab)}
-                            className={`relative z-10 rounded-lg py-2.5 text-[14px] font-bold transition-colors cursor-pointer ${
+                            className={`relative z-10 px-3 py-3 text-left text-[14px] font-semibold transition-colors cursor-pointer ${
                               active ? "text-[#0B1220]" : "text-[#526077] hover:text-[#0B1220]"
                             }`}
                           >
@@ -905,10 +905,10 @@ export function VizifyHome({
                               <motion.span
                                 layoutId="starterTabPill"
                                 transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                                className="absolute inset-0 -z-10 rounded-lg bg-white shadow-xs"
+                                className="absolute inset-x-0 bottom-0 h-0.5 bg-[#2563EB]"
                               />
                             ) : null}
-                            {tab === "resume" ? "I have a resume" : "I have a job in mind"}
+                            {tab === "resume" ? "I have a resume" : "Paste job posting"}
                           </button>
                         );
                       })}
@@ -929,33 +929,27 @@ export function VizifyHome({
                             whileHover={{ scale: 1.008 }}
                             whileTap={{ scale: 0.992 }}
                             onClick={onUploadResume}
-                            className="group w-full rounded-2xl border-2 border-dashed border-[#CBD5E1] bg-white px-5 py-8 text-center transition-colors hover:border-[#2563EB] hover:bg-[#F8FAFF] cursor-pointer"
+                            className="group w-full rounded-2xl border border-dashed border-[#C9C5BB] bg-[#F7F6F2] px-5 py-8 text-center transition-colors hover:border-[#2563EB] hover:bg-[#F8FAFF] cursor-pointer"
                           >
-                            <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-[#EFF4FF] text-[#2563EB] transition-transform duration-300 group-hover:-translate-y-1">
+                            <span className="mx-auto grid h-9 w-9 place-items-center text-[#0B1220] transition-transform duration-300 group-hover:-translate-y-1">
                               <Upload className="h-5 w-5" />
                             </span>
                             <strong className="mt-3 block text-[15.5px] font-bold text-[#0B1220]">
-                              Choose your resume file
+                              Choose a PDF, DOCX, TXT, or MD file
                             </strong>
                             <span className="mt-1 block text-[13px] text-[#526077]">
-                              PDF, DOCX, TXT, or MD · opens straight into Studio
+                              Fills in your sections automatically so you can check and go
                             </span>
                           </motion.button>
-                          <div className="mt-4 flex flex-wrap items-center gap-3">
+                          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-[13.5px]">
                             <button
                               type="button"
-                              onClick={handleOpenSampleResumeScan}
-                              className="viz-btn-sheen rounded-full bg-[#0B1220] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#1E293B] transition-colors cursor-pointer"
+                              onClick={onOpenStartChooser}
+                              className="font-semibold text-[#0B1220] underline underline-offset-4 hover:text-[#2563EB] cursor-pointer"
                             >
-                              Preview sample scan
+                              Or start from scratch
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => onNavigate("templates")}
-                              className="text-[13.5px] font-semibold text-[#2563EB] hover:underline cursor-pointer"
-                            >
-                              Or pick from {templateCount} templates →
-                            </button>
+                            <span className="text-[#526077]">No account needed</span>
                           </div>
                         </motion.div>
                       ) : (
@@ -971,7 +965,7 @@ export function VizifyHome({
                             htmlFor="home-job-paste"
                             className="block text-[13.5px] font-bold text-[#0B1220]"
                           >
-                            Paste the job description
+                            Paste job posting
                           </label>
                           <textarea
                             id="home-job-paste"
@@ -995,10 +989,10 @@ export function VizifyHome({
                               onClick={handleScanJob}
                               className="viz-btn-sheen rounded-full bg-[#0B1220] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#1E293B] transition-colors cursor-pointer"
                             >
-                              Scan this job
+                              Prepare job match
                             </button>
                             <span className="text-[13px] text-[#526077]">
-                              Preview first, then tailor inside Studio.
+                              No demo score. Compare it with your resume in Tailor.
                             </span>
                           </div>
                         </motion.div>
@@ -1017,10 +1011,10 @@ export function VizifyHome({
         <div className="border-y border-white/10 bg-[#0B1220] text-[#CBD5E1]">
           <div className="mx-auto grid max-w-[1180px] grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-white/10">
             {[
-              { num: "3 min", label: "to build an ATS-ready resume" },
-              { num: `${templateCount}`, label: "role-ready resume templates" },
-              { num: "7 days", label: "follow-up reminder after applying" },
-              { num: "0", label: "fake facts · Truth Lock protected" },
+              { num: "60 sec", label: "to import and review your resume" },
+              { num: "3", label: "single-column resume styles" },
+              { num: "9 checks", label: "for ATS format readiness" },
+              { num: "0", label: "fabricated facts allowed" },
             ].map((stat, idx) => (
               <motion.div
                 key={stat.label}
@@ -2274,284 +2268,6 @@ export function VizifyHome({
         </section>
 
         {/* =====================================================================
-            10B. SIMPLE, HONEST PRICING (Free + 3 AI credits → Paid)
-            ===================================================================== */}
-        <section
-          id="pricing"
-          className="border-t border-[#0B1220]/[0.07] bg-[#F7F8FC] py-24 sm:py-28"
-        >
-          <div className="mx-auto max-w-[1140px] px-5 sm:px-8">
-            <motion.div
-              initial="hidden"
-              whileInView="show"
-              viewport={{ once: true, amount: 0.25 }}
-              variants={revealUp}
-              className="mx-auto max-w-[660px] text-center"
-            >
-              <p className="text-[11.5px] font-bold uppercase tracking-[0.16em] text-[#2563EB]">
-                Pricing
-              </p>
-              <h2
-                className="mt-3 text-[clamp(2rem,3.9vw,3rem)] font-normal leading-[1.08] tracking-[-0.028em] text-[#0B1220] text-balance"
-                style={{ fontFamily: '"Fraunces", Georgia, serif' }}
-              >
-                Free to build. Pay only for{" "}
-                <em className="italic viz-brand-text-gradient">extra AI tailors.</em>
-              </h2>
-              <p className="mt-3.5 text-[16px] leading-[1.6] text-[#526077]">
-                Start with no signup and no card. Every account unlocks 3 free AI Tailor
-                runs—upgrade only when you are applying widely.
-              </p>
-
-              {/* Billing Cycle Toggle */}
-              <div className="mt-7 inline-flex items-center rounded-full border border-[#0B1220]/10 bg-white p-1 shadow-[0_2px_10px_-6px_rgba(11,18,32,0.08)]">
-                {(["monthly", "annual"] as const).map((cycle) => {
-                  const active = billingCycle === cycle;
-                  return (
-                    <button
-                      key={cycle}
-                      type="button"
-                      onClick={() => setBillingCycle(cycle)}
-                      className={`relative rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                        active ? "text-white" : "text-[#526077] hover:text-[#0B1220]"
-                      }`}
-                    >
-                      {active ? (
-                        <motion.span
-                          layoutId="pricingCyclePill"
-                          transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                          className="absolute inset-0 rounded-full bg-[#0B1220]"
-                        />
-                      ) : null}
-                      <span className="relative z-10 inline-flex items-center gap-1.5">
-                        <span>{cycle === "monthly" ? "Monthly" : "Annual"}</span>
-                        {cycle === "annual" ? (
-                          <span
-                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] ${
-                              active ? "bg-[#7DD3FC] text-[#0B1220]" : "bg-[#EFF4FF] text-[#2563EB]"
-                            }`}
-                          >
-                            -25%
-                          </span>
-                        ) : null}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </motion.div>
-
-            {/* 3-Tier Plan Cards */}
-            <div className="mt-12 grid gap-5 lg:grid-cols-3 lg:items-stretch">
-              {/* Free Plan */}
-              <motion.article
-                initial="hidden"
-                whileInView="show"
-                viewport={{ once: true, amount: 0.2 }}
-                variants={revealUp}
-                custom={0}
-                className="flex flex-col rounded-[26px] border border-[#0B1220]/[0.09] bg-white p-7 viz-card-shadow"
-              >
-                <p className="text-[11.5px] font-bold uppercase tracking-[0.14em] text-[#64748B]">
-                  Free
-                </p>
-                <div className="mt-3 flex items-baseline gap-1.5">
-                  <strong
-                    className="text-[42px] font-semibold leading-none tracking-[-0.03em] text-[#0B1220] tabular-nums"
-                    style={{ fontFamily: '"Fraunces", Georgia, serif' }}
-                  >
-                    ₹0
-                  </strong>
-                  <span className="text-[14px] text-[#64748B]">forever</span>
-                </div>
-                <p className="mt-2 text-[14px] leading-relaxed text-[#526077]">
-                  Build, edit, export, and track applications with no signup needed.
-                </p>
-
-                <ul className="mt-6 flex-1 space-y-3 border-t border-[#0B1220]/[0.07] pt-6 text-[14px] text-[#334155]">
-                  {[
-                    `All ${templateCount} ATS-ready templates`,
-                    "Live inline editor & 3 design themes",
-                    "Free PDF, HTML & TXT exports",
-                    "3 free AI Tailor credits (sign in on 1st use)",
-                    "Job Board & local Day-7 Tracker",
-                  ].map((feat) => (
-                    <li key={feat} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <button
-                  type="button"
-                  onClick={() => onStartStudio(1)}
-                  className="mt-7 w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-[#0B1220]/15 bg-[#F7F8FC] px-5 py-3 text-[14px] font-semibold text-[#0B1220] hover:border-[#0B1220] hover:bg-white transition-colors cursor-pointer"
-                >
-                  <span>Start building free</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </motion.article>
-
-              {/* Pro Plan — Featured Midnight Anchor */}
-              <motion.article
-                initial="hidden"
-                whileInView="show"
-                viewport={{ once: true, amount: 0.2 }}
-                variants={revealUp}
-                custom={0.08}
-                className="relative flex flex-col overflow-hidden rounded-[26px] bg-[#0B1220] viz-dark-grid p-7 text-white shadow-[0_28px_60px_-24px_rgba(11,18,32,0.58)] ring-1 ring-[#2563EB]/40"
-              >
-                <div
-                  aria-hidden="true"
-                  className="viz-orb-pulse pointer-events-none absolute -top-20 left-1/2 h-48 w-72 -translate-x-1/2 rounded-full bg-[#2563EB]/30 blur-3xl"
-                />
-                <div className="relative z-10 flex items-center justify-between gap-2">
-                  <p className="text-[11.5px] font-bold uppercase tracking-[0.14em] text-[#7DD3FC]">
-                    Vizify Pro
-                  </p>
-                  <span className="rounded-full bg-[#2563EB] px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-white">
-                    Most popular
-                  </span>
-                </div>
-
-                <div className="relative z-10 mt-3 flex items-baseline gap-1.5">
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.strong
-                      key={billingCycle}
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.2 }}
-                      className="text-[42px] font-semibold leading-none tracking-[-0.03em] text-white tabular-nums"
-                      style={{ fontFamily: '"Fraunces", Georgia, serif' }}
-                    >
-                      {billingCycle === "annual" ? "₹225" : "₹299"}
-                    </motion.strong>
-                  </AnimatePresence>
-                  <span className="text-[14px] text-[#94A3B8]">
-                    / month{billingCycle === "annual" ? " · billed yearly" : ""}
-                  </span>
-                </div>
-                <p className="relative z-10 mt-2 text-[14px] leading-relaxed text-[#CBD5E1]">
-                  For active job seekers tailoring resumes to multiple roles every week.
-                </p>
-
-                <ul className="relative z-10 mt-6 flex-1 space-y-3 border-t border-white/12 pt-6 text-[14px] text-[#E2E8F0]">
-                  {[
-                    "Everything in Free, plus:",
-                    "Unlimited AI Truth Lock tailoring",
-                    "Deep keyword gap & bullet upgrades",
-                    "Unlimited saved resume versions",
-                    "Ready-to-send outreach & follow-up drafts",
-                    "Priority cloud sync across devices (soon)",
-                  ].map((feat) => (
-                    <li key={feat} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#7DD3FC]" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPlanNotice({
-                      name: "Vizify Pro",
-                      price:
-                        billingCycle === "annual" ? "₹225 / month (billed yearly)" : "₹299 / month",
-                      detail:
-                        "Paid checkout and account billing are coming soon. In the meantime, build and export unlimited resumes and preview Truth Lock inside Studio for free.",
-                    })
-                  }
-                  className="viz-btn-sheen relative z-10 mt-7 w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-5 py-3 text-[14px] font-bold text-[#0B1220] hover:bg-[#EFF4FF] transition-colors cursor-pointer"
-                >
-                  <span>Choose Pro</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </motion.article>
-
-              {/* Tailor Credit Pack — One-time */}
-              <motion.article
-                initial="hidden"
-                whileInView="show"
-                viewport={{ once: true, amount: 0.2 }}
-                variants={revealUp}
-                custom={0.16}
-                className="flex flex-col rounded-[26px] border border-[#0B1220]/[0.09] bg-white p-7 viz-card-shadow"
-              >
-                <p className="text-[11.5px] font-bold uppercase tracking-[0.14em] text-[#0891B2]">
-                  Tailor Pack
-                </p>
-                <div className="mt-3 flex items-baseline gap-1.5">
-                  <strong
-                    className="text-[42px] font-semibold leading-none tracking-[-0.03em] text-[#0B1220] tabular-nums"
-                    style={{ fontFamily: '"Fraunces", Georgia, serif' }}
-                  >
-                    ₹149
-                  </strong>
-                  <span className="text-[14px] text-[#64748B]">one-time</span>
-                </div>
-                <p className="mt-2 text-[14px] leading-relaxed text-[#526077]">
-                  Prefer not to subscribe? Top up credits for one focused application sprint.
-                </p>
-
-                <ul className="mt-6 flex-1 space-y-3 border-t border-[#0B1220]/[0.07] pt-6 text-[14px] text-[#334155]">
-                  {[
-                    "15 AI Tailor credits (never expire)",
-                    "Works on any job description anytime",
-                    "Zero recurring subscription to cancel",
-                    "Truth Lock citation on every rewrite",
-                    "Includes all free templates & exports",
-                  ].map((feat) => (
-                    <li key={feat} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPlanNotice({
-                      name: "Tailor Pack (15 credits)",
-                      price: "₹149 one-time",
-                      detail:
-                        "One-time credit packs will open alongside sign-in and checkout. You can already try the full Builder, Editor, Tailor, Job Board, and Tracker flow right now.",
-                    })
-                  }
-                  className="mt-7 w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-[#0B1220]/15 bg-[#F7F8FC] px-5 py-3 text-[14px] font-semibold text-[#0B1220] hover:border-[#2563EB] hover:text-[#2563EB] transition-colors cursor-pointer"
-                >
-                  <span>Choose Tailor Pack</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </motion.article>
-            </div>
-
-            {/* Quiet Sign-in Timing Promise Bar */}
-            <div className="mt-8 rounded-2xl border border-[#0B1220]/[0.08] bg-white px-5 py-4 viz-card-shadow">
-              <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13px] font-medium text-[#475569]">
-                <span className="inline-flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-[#059669]" />
-                  No signup when you arrive
-                </span>
-                <span className="hidden sm:inline text-[#CBD5E1]">→</span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-[#2563EB]" />
-                  Sign in only on your 1st AI Tailor run
-                </span>
-                <span className="hidden sm:inline text-[#CBD5E1]">→</span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-[#6366F1]" />3 free AI credits · pay only
-                  for more
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* =====================================================================
             11. EDITORIAL FAQ (Clean hairline-ruled rows)
             ===================================================================== */}
         <section id="faq" className="border-t border-[#0B1220]/[0.07] bg-white py-24 sm:py-28">
@@ -2714,7 +2430,6 @@ export function VizifyHome({
                     { label: "Templates", id: "themes" },
                     { label: "How it works", id: "how" },
                     { label: "Truth Lock demo", id: "truth-lock" },
-                    { label: "Pricing", id: "pricing" },
                     { label: "FAQ", id: "faq" },
                   ].map((link) => (
                     <li key={link.id}>
@@ -2741,6 +2456,143 @@ export function VizifyHome({
               </div>
             </div>
 
+            <div className="mt-10 border-t border-white/10 pt-6">
+              <ul
+                aria-label="Vizify social media"
+                className="mt-1 flex flex-wrap justify-center gap-5"
+              >
+                {[
+                  { label: "YouTube", href: "https://www.youtube.com/@VizifyDev", mark: "youtube" },
+                  {
+                    label: "Instagram",
+                    href: "https://www.instagram.com/vizify.design/",
+                    mark: "instagram",
+                  },
+                  {
+                    label: "Facebook",
+                    href: "https://www.facebook.com/profile.php?id=61598097478015",
+                    mark: "facebook",
+                  },
+                  {
+                    label: "WhatsApp",
+                    href: "https://whatsapp.com/channel/0029VbEEdYG6WaKoY7phup1s",
+                    mark: "whatsapp",
+                  },
+                  { label: "Telegram", href: "https://t.me/+UKgaur2aiAg4ZDY1", mark: "telegram" },
+                  {
+                    label: "GitHub",
+                    href: "https://github.com/vizify-dev/vizify-dev",
+                    mark: "github",
+                  },
+                  {
+                    label: "LinkedIn",
+                    href: "https://www.linkedin.com/company/vizify-%E2%80%93-career-platform/",
+                    mark: "linkedin",
+                  },
+                  {
+                    label: "Product Hunt",
+                    href: "https://www.producthunt.com/products/vizify-2?launch=vizify-2",
+                    mark: "producthunt",
+                  },
+                ].map(({ label, href, mark }) => (
+                  <li key={label}>
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={label}
+                      className={`inline-flex h-8 w-8 items-center justify-center transition-opacity hover:opacity-80 ${
+                        mark === "youtube"
+                          ? "text-[#FF0033]"
+                          : mark === "instagram"
+                            ? "text-[#E4405F]"
+                            : mark === "facebook" || mark === "linkedin"
+                              ? "text-[#0A66C2]"
+                              : mark === "whatsapp"
+                                ? "text-[#25D366]"
+                                : mark === "telegram"
+                                  ? "text-[#26A5E4]"
+                                  : mark === "github"
+                                    ? "text-[#F0F6FC]"
+                                    : "text-[#DA552F]"
+                      }`}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        className="h-[18px] w-[18px] fill-current"
+                      >
+                        {mark === "youtube" ? (
+                          <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.2 3.6-6.2 3.6Z" />
+                        ) : mark === "instagram" ? (
+                          <>
+                            <rect
+                              x="3"
+                              y="3"
+                              width="18"
+                              height="18"
+                              rx="5"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            />
+                            <circle
+                              cx="12"
+                              cy="12"
+                              r="4"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            />
+                            <circle cx="17.6" cy="6.7" r="1.2" />
+                          </>
+                        ) : mark === "facebook" ? (
+                          <path d="M13.8 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5H17V3.6c-.7-.1-1.5-.2-2.3-.2-2.3 0-3.9 1.4-3.9 4v2.5H8.2V13h2.6v8h3Z" />
+                        ) : mark === "whatsapp" ? (
+                          <>
+                            <circle cx="12" cy="12" r="10" />
+                            <path
+                              d="m5.2 17.8-.8 3 3.1-.9a9 9 0 0 0 4.5 1.2 9.1 9.1 0 1 0-6.8-3.3Z"
+                              fill="none"
+                              stroke="white"
+                              strokeWidth="1.2"
+                            />
+                            <path
+                              d="M8.1 7.2c-.3-.4-.6-.4-.9-.4h-.7c-.2 0-.5.1-.8.4-.3.4-1.1 1.1-1.1 2.4s1.1 2.8 1.3 3c.2.2 2.1 3.3 5.1 4.5 2.5 1 3.1.8 3.6.7.5-.1 1.7-.7 1.9-1.3.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3l-2-.9c-.3-.1-.5-.1-.6.2-.2.3-.7 1-1 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.4-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.4.1-.6l.4-.5c.1-.2.2-.3.2-.5.1-.2 0-.4 0-.5l-.6-1.5Z"
+                              fill="white"
+                              transform="translate(3 2) scale(.75)"
+                            />
+                          </>
+                        ) : mark === "telegram" ? (
+                          <path d="m21.8 4.3-3.2 15c-.2 1.1-.8 1.4-1.6.9l-4.5-3.3-2.2 2.1c-.2.2-.4.4-.8.4l.3-4.6 8.4-7.6c.4-.3-.1-.5-.6-.2L7.2 13.5l-4.4-1.4c-1-.3-1-1 .2-1.5L20.2 4c.8-.3 1.8.2 1.6.3Z" />
+                        ) : mark === "github" ? (
+                          <>
+                            <path d="M12 2.5a9.7 9.7 0 0 0-3.1 18.9c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.4-1.1.6-1.3-2.2-.2-4.5-1.1-4.5-4.8 0-1.1.4-2 1-2.7-.1-.2-.4-1.3.1-2.7 0 0 .8-.3 2.7 1a9.3 9.3 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.5.1 2.7.6.7 1 1.6 1 2.7 0 3.7-2.3 4.6-4.5 4.8.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.7 9.7 0 0 0 12 2.5Z" />
+                          </>
+                        ) : mark === "linkedin" ? (
+                          <>
+                            <rect x="2" y="2" width="20" height="20" rx="5" />
+                            <path
+                              d="M6.5 9h2.2v8H6.5zM7.6 7.9a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6ZM10.5 9h2.1v1.1h.1c.4-.7 1.3-1.3 2.6-1.3 2.7 0 3.2 1.7 3.2 3.9V17h-2.2v-3.8c0-.9 0-2.2-1.4-2.2s-1.7 1-1.7 2.1V17h-2.2z"
+                              fill="white"
+                            />
+                          </>
+                        ) : (
+                          <>
+                            <circle cx="12" cy="12" r="10" />
+                            <path
+                              d="M8 18V6h5.1a4.2 4.2 0 0 1 0 8.4h-2.3V18H8Zm2.8-6.1h2.1a1.7 1.7 0 1 0 0-3.4h-2.1v3.4Z"
+                              fill="#080E1A"
+                            />
+                          </>
+                        )}
+                      </svg>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
             <p className="mt-10 border-t border-white/10 pt-6 text-[12.5px] text-[#64748B]">
               © 2026 Vizify. Your resume drafts and tracker board stay saved locally in your
               browser.
@@ -2749,7 +2601,7 @@ export function VizifyHome({
         </footer>
 
         {/* =====================================================================
-            SAMPLE SCAN PREVIEW MODAL
+            JOB HANDOFF AND SAMPLE RESUME PREVIEW MODAL
             ===================================================================== */}
         <AnimatePresence>
           {scanModal ? (
@@ -2780,7 +2632,7 @@ export function VizifyHome({
                   <X className="h-4 w-4" />
                 </button>
                 <span className="inline-flex rounded-full bg-[#EFF4FF] px-3 py-1 text-[11.5px] font-bold text-[#2563EB]">
-                  Sample result
+                  {scanModal.mode === "job" ? "Ready for real analysis" : "Sample result"}
                 </span>
                 <h3
                   className="mt-3 text-[26px] font-semibold text-[#0B1220]"
@@ -2788,67 +2640,100 @@ export function VizifyHome({
                 >
                   {scanModal.mode === "resume"
                     ? "Your resume scan preview"
-                    : "Your job match preview"}
+                    : "Your job description is ready"}
                 </h3>
-                <p className="mt-1.5 text-[14.5px] text-[#526077]">{scanModal.lead}</p>
+                <p className="mt-1.5 text-[14.5px] leading-6 text-[#526077]">{scanModal.lead}</p>
 
-                <div className="my-5 flex items-center gap-4">
-                  <div className="relative h-[80px] w-[80px] shrink-0">
-                    <svg viewBox="0 0 84 84" className="h-full w-full -rotate-90">
-                      <circle
-                        cx="42"
-                        cy="42"
-                        r="36"
-                        fill="none"
-                        stroke="rgba(11,18,32,0.1)"
-                        strokeWidth="8"
-                      />
-                      <motion.circle
-                        cx="42"
-                        cy="42"
-                        r="36"
-                        fill="none"
-                        stroke="#2563EB"
-                        strokeWidth="8"
-                        strokeLinecap="round"
-                        strokeDasharray="226.2"
-                        initial={{ strokeDashoffset: 226.2 }}
-                        animate={{ strokeDashoffset: 226.2 * (1 - scanModal.score / 100) }}
-                        transition={{ duration: 0.9, delay: 0.12, ease: EASE_EDITORIAL }}
-                      />
-                    </svg>
-                    <span className="absolute inset-0 grid place-items-center text-[21px] font-bold text-[#0B1220] tabular-nums">
-                      {scanModal.score}
-                    </span>
+                {scanModal.mode === "job" ? (
+                  <div className="my-5 overflow-hidden rounded-2xl border border-[#D8E3E5] bg-white">
+                    <div className="flex items-center justify-between gap-3 border-b border-[#E8EEF0] px-4 py-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#EAF5F3] text-[#0F6B68]">
+                          <FileCheck2 className="size-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-semibold text-[#0B1220]">
+                            Pasted job description
+                          </p>
+                          <p className="text-[11.5px] text-[#64748B]">Ready to compare</p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[11px] font-medium text-[#526077]">
+                        {(scanModal.jobText ?? "").length.toLocaleString()} characters
+                      </span>
+                    </div>
+                    <div className="max-h-32 overflow-y-auto px-4 py-3 text-[12.5px] leading-5 text-[#526077] whitespace-pre-wrap break-words">
+                      {scanModal.jobText}
+                    </div>
+                    <div className="border-t border-[#E8EEF0] bg-[#F8FBFA] px-4 py-3 text-[12px] leading-5 text-[#35515A]">
+                      Your JD will be carried into Tailor. Select or upload a resume there to
+                      calculate the match.
+                    </div>
                   </div>
-                  <div>
-                    <strong className="block text-[15.5px] text-[#0B1220]">
-                      {scanModal.headline}
-                    </strong>
-                    <span className="text-[13px] text-[#64748B]">
-                      Illustrative check before opening Studio.
-                    </span>
+                ) : (
+                  <div className="my-5 flex items-center gap-4">
+                    <div className="relative h-[80px] w-[80px] shrink-0">
+                      <svg viewBox="0 0 84 84" className="h-full w-full -rotate-90">
+                        <circle
+                          cx="42"
+                          cy="42"
+                          r="36"
+                          fill="none"
+                          stroke="rgba(11,18,32,0.1)"
+                          strokeWidth="8"
+                        />
+                        <motion.circle
+                          cx="42"
+                          cy="42"
+                          r="36"
+                          fill="none"
+                          stroke="#2563EB"
+                          strokeWidth="8"
+                          strokeLinecap="round"
+                          strokeDasharray="226.2"
+                          initial={{ strokeDashoffset: 226.2 }}
+                          animate={{ strokeDashoffset: 226.2 * (1 - scanModal.score / 100) }}
+                          transition={{ duration: 0.9, delay: 0.12, ease: EASE_EDITORIAL }}
+                        />
+                      </svg>
+                      <span className="absolute inset-0 grid place-items-center text-[21px] font-bold text-[#0B1220] tabular-nums">
+                        {scanModal.score}
+                      </span>
+                    </div>
+                    <div>
+                      <strong className="block text-[15.5px] text-[#0B1220]">
+                        {scanModal.headline}
+                      </strong>
+                      <span className="text-[13px] text-[#64748B]">
+                        Illustrative check before opening Studio.
+                      </span>
+                    </div>
                   </div>
-                </div>
-
-                <ul className="space-y-2">
-                  {scanModal.checks.map((ch, idx) => (
-                    <motion.li
-                      key={ch.text}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.3, delay: 0.15 + idx * 0.06, ease: EASE_EDITORIAL }}
-                      className="flex items-start gap-2.5 rounded-xl border border-[#0B1220]/[0.08] bg-white px-3.5 py-2.5 text-[13.5px] text-[#334155]"
-                    >
-                      {ch.ok ? (
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
-                      ) : (
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
-                      )}
-                      <span>{ch.text}</span>
-                    </motion.li>
-                  ))}
-                </ul>
+                )}
+                {scanModal.mode === "resume" ? (
+                  <ul className="space-y-2">
+                    {scanModal.checks.map((ch, idx) => (
+                      <motion.li
+                        key={ch.text}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: 0.3,
+                          delay: 0.15 + idx * 0.06,
+                          ease: EASE_EDITORIAL,
+                        }}
+                        className="flex items-start gap-2.5 rounded-xl border border-[#0B1220]/[0.08] bg-white px-3.5 py-2.5 text-[13.5px] text-[#334155]"
+                      >
+                        {ch.ok ? (
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
+                        ) : (
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
+                        )}
+                        <span>{ch.text}</span>
+                      </motion.li>
+                    ))}
+                  </ul>
+                ) : null}
 
                 <div className="mt-6 flex flex-wrap gap-2.5">
                   <button
@@ -2857,7 +2742,7 @@ export function VizifyHome({
                       const mode = scanModal.mode;
                       setScanModal(null);
                       if (mode === "job") {
-                        onPasteJobToStudio(jobPaste);
+                        onPasteJobToStudio(scanModal.jobText ?? jobPaste);
                       } else {
                         onStartStudio(1);
                       }
@@ -2865,7 +2750,7 @@ export function VizifyHome({
                     className="viz-btn-sheen inline-flex items-center gap-1.5 rounded-full bg-[#0B1220] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#1E293B] transition-colors cursor-pointer"
                   >
                     <span>
-                      {scanModal.mode === "job" ? "Open job in Studio" : "Open Vizify Studio"}
+                      {scanModal.mode === "job" ? "Compare with a resume" : "Open Vizify Studio"}
                     </span>
                     <ArrowRight className="h-4 w-4" />
                   </button>
@@ -2873,75 +2758,6 @@ export function VizifyHome({
                     type="button"
                     onClick={() => setScanModal(null)}
                     className="rounded-full border border-[#0B1220]/15 bg-white px-5 py-2.5 text-[14px] font-semibold text-[#0B1220] cursor-pointer"
-                  >
-                    Close
-                  </button>
-                </div>
-              </motion.div>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-
-        {/* Plan Preview Notice Modal (Honest — no fake payment capture) */}
-        <AnimatePresence>
-          {planNotice ? (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1220]/55 p-4 backdrop-blur-sm"
-              onClick={() => setPlanNotice(null)}
-            >
-              <motion.div
-                role="dialog"
-                aria-modal="true"
-                initial={{ opacity: 0, y: 18, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 10, scale: 0.98 }}
-                transition={{ duration: 0.24, ease: EASE_EDITORIAL }}
-                onClick={(e) => e.stopPropagation()}
-                className="relative w-full max-w-[460px] rounded-[24px] border border-[#0B1220]/10 bg-[#F7F8FC] p-6 sm:p-7 shadow-2xl"
-              >
-                <button
-                  type="button"
-                  aria-label="Close"
-                  onClick={() => setPlanNotice(null)}
-                  className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full border border-[#0B1220]/10 bg-white text-[#526077] hover:text-[#0B1220] cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-                <p className="text-[11.5px] font-bold uppercase tracking-[0.14em] text-[#2563EB]">
-                  Coming soon
-                </p>
-                <h3
-                  className="mt-2 text-[26px] font-semibold leading-tight text-[#0B1220]"
-                  style={{ fontFamily: '"Fraunces", Georgia, serif' }}
-                >
-                  {planNotice.name}
-                </h3>
-                <p className="mt-1 text-[14.5px] font-semibold text-[#334155]">
-                  {planNotice.price}
-                </p>
-                <p className="mt-3 text-[14.5px] leading-[1.6] text-[#526077]">
-                  {planNotice.detail}
-                </p>
-                <div className="mt-6 flex flex-wrap gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPlanNotice(null);
-                      onStartStudio(1);
-                    }}
-                    className="viz-btn-sheen inline-flex items-center gap-1.5 rounded-full bg-[#0B1220] px-5 py-2.5 text-[13.5px] font-semibold text-white cursor-pointer"
-                  >
-                    <span>Open Resume Builder</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPlanNotice(null)}
-                    className="rounded-full border border-[#0B1220]/14 bg-white px-5 py-2.5 text-[13.5px] font-semibold text-[#0B1220] cursor-pointer"
                   >
                     Close
                   </button>

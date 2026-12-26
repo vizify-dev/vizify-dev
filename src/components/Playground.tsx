@@ -25,6 +25,7 @@ import Logo from "@/components/Logo";
 import PhotoButton from "@/components/PhotoButton";
 import ResizeHandle from "@/components/ResizeHandle";
 import Select from "@/components/Select";
+import OriginalPdfPreview from "@/components/editor/OriginalPdfPreview";
 import ViewSwitch, { type View } from "@/components/ViewSwitch";
 import {
   AI_TAILOR_ENABLED,
@@ -36,11 +37,9 @@ import AuthButton from "@/components/AuthButton";
 import SaveStatus, { type SaveState } from "@/components/SaveStatus";
 import SimpleResumeForm from "@/components/SimpleResumeForm";
 import SectionsPanel from "@/components/simple-resume/SectionsPanel";
-import {
-  AiResumeHelper,
-  AiTailorPanel,
-  AtsObserverPanel,
-} from "@/components/simple-resume/ResumeToolsPanels";
+import { AiResumeHelper, AtsObserverPanel } from "@/components/simple-resume/ResumeToolsPanels";
+import GuidedTailorPanel from "@/components/simple-resume/GuidedTailorPanel";
+import { TAILOR_DRAFT_STORAGE_KEY } from "@/lib/tailor-draft";
 import AdvancedPanel from "@/components/simple-resume/AdvancedPanel";
 import { useUser } from "@/app/hooks/useUser";
 import { DEFAULT_CSV } from "@/lib/table/defaults";
@@ -58,8 +57,21 @@ import {
 } from "@/lib/resume/inline-edit";
 import { importCandidateResumes } from "@/lib/resume/import-csv";
 import { checkAts } from "@/lib/resume/ats-check";
+import {
+  createResumePreviewFile,
+  isResumeDocumentFile,
+  parseResumeUpload,
+} from "@/lib/resume/resume-parser-client";
+import type { ResumeDocument } from "@/lib/resume/resume-document";
 import { blueprintToCsv, getBlueprintById, getBlueprintThemeId } from "@/lib/resume/blueprints";
 import { loadGuestResumeProject } from "@/lib/resume/guest-project-recovery";
+import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
+import {
+  getOriginalResumeDocument,
+  hasOriginalResumePdf,
+  saveOriginalResumeModel,
+  saveOriginalResumeDocument,
+} from "@/lib/resume/original-pdf-storage";
 import {
   parseResume,
   ResumeCsvError,
@@ -135,7 +147,8 @@ import { CERTIFICATES_CSV } from "@/lib/certificates/sample";
 import { certificatesThemeOptions } from "@/lib/certificates/themes";
 
 const CSV_ACCEPT = ".csv,text/csv,text/plain";
-const PDF_ACCEPT = ".pdf,application/pdf";
+const RESUME_DOCUMENT_ACCEPT =
+  ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const SIDEBAR_DEFAULT = 440;
 const SIDEBAR_MIN = 280;
 const PREVIEW_MIN = 360;
@@ -294,9 +307,7 @@ const resumeBuilderSections: Array<{
   },
 ];
 
-const visibleResumeBuilderSections = resumeBuilderSections.filter(
-  ({ id }) => id !== "ats" && (id !== "ai" || AI_TAILOR_ENABLED),
-);
+const visibleResumeBuilderSections = resumeBuilderSections.filter(({ id }) => id !== "ats");
 
 const resumeBuilderCopy: Record<ResumeBuilderSection, { title: string; description: string }> = {
   content: {
@@ -405,6 +416,7 @@ export default function Playground({
 }) {
   const searchParams = useSearchParams();
   const openDesignPanel = searchParams.get("panel") === "design";
+  const openTailorPanel = searchParams.get("tailor") === "1";
   const localDraftMode = searchParams.get("localDraft") === "1";
   const editorEntryMode = localDraftMode ? "localDraft" : openDesignPanel ? "design" : "default";
   const requestedProjectId = projectId ?? searchParams.get("p");
@@ -412,13 +424,17 @@ export default function Playground({
   const signInReturnTo =
     projectId || searchParams.has("p") ? "/editor" : `/editor${search ? `?${search}` : ""}`;
   const signInHref = useCallback(
-    (next: string, intent?: string) => {
+    (next: string, intent?: string, reason?: string) => {
       const params = new URLSearchParams({ next, returnTo: signInReturnTo });
       if (intent) params.set("intent", intent);
+      if (reason) params.set("reason", reason);
       return `/sign-in?${params.toString()}`;
     },
     [signInReturnTo],
   );
+  const tailorNextHref = requestedProjectId
+    ? `/tailor?projectId=${encodeURIComponent(requestedProjectId)}`
+    : "/tailor";
   // Prefer server-passed values; fall back to searchParams only for other
   // query params (guest, profession) that don't trigger a Suspense boundary
   // issue because they aren't the primary cause of the skeleton flash.
@@ -457,16 +473,20 @@ export default function Playground({
   const [resumeMode, setResumeMode] = useState<ResumeEditorMode>("simple");
   const [resumeModeError, setResumeModeError] = useState("");
   const [builderSection, setBuilderSection] = useState<ResumeBuilderSection>(
-    openDesignPanel ? "design" : "content",
+    openDesignPanel ? "design" : openTailorPanel ? "ai" : "content",
   );
   const [inlineEditError, setInlineEditError] = useState("");
   const [inlineEditDraft, setInlineEditDraft] = useState<ResumeInlineEdit[]>([]);
   const [uploadError, setUploadError] = useState("");
-  const [isImportingPdf, setIsImportingPdf] = useState(false);
+  const [isParsingResume, setIsParsingResume] = useState(false);
   const [resumeStyle, setResumeStyle] =
     useState<NormalizedResumeStyleSettings>(DEFAULT_RESUME_STYLE);
-  const [simpleMobilePreview, setSimpleMobilePreview] = useState(!openDesignPanel);
-  const [simpleQuickFormOpen, setSimpleQuickFormOpen] = useState(openDesignPanel);
+  const [simpleMobilePreview, setSimpleMobilePreview] = useState(
+    !openDesignPanel && !openTailorPanel,
+  );
+  const [simpleQuickFormOpen, setSimpleQuickFormOpen] = useState(
+    openDesignPanel || openTailorPanel,
+  );
   const [simplePreviewContentHeight, setSimplePreviewContentHeight] = useState(0);
   const [atsPreviewMetrics, setAtsPreviewMetrics] = useState({
     pageCount: 1,
@@ -474,6 +494,15 @@ export default function Playground({
   });
   const [simplePreviewViewportWidth, setSimplePreviewViewportWidth] = useState(0);
   const [simplePreviewZoom, setSimplePreviewZoom] = useState(100);
+  const [originalPdfFile, setOriginalPdfFile] = useState<Blob | null>(null);
+  const [originalResumeDocument, setOriginalResumeDocument] = useState<ResumeDocument | null>(null);
+  const [originalResumeSourceDocument, setOriginalResumeSourceDocument] =
+    useState<ResumeDocument | null>(null);
+  const [showOriginalPdf, setShowOriginalPdf] = useState(true);
+  const [originalPdfLoading, setOriginalPdfLoading] = useState(
+    Boolean(requestedGuestProjectId || requestedProjectId),
+  );
+  const importingPdfRef = useRef(false);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [guestDraftBannerVisible, setGuestDraftBannerVisible] = useState(true);
   const [guestSession, setGuestSession] = useState({ mode: false, resolved: false });
@@ -490,12 +519,76 @@ export default function Playground({
   const forceGuestMode = guestQueryMode || guestSession.mode;
   const requestedProfession = searchParams.get("profession");
   const requestedTheme = searchParams.get("theme");
-  const requestedProfessionApplied = useRef(false);
-  const requestedTemplateApplied = useRef(false);
+  const requestedProfessionApplied = useRef<string | null>(null);
+  const requestedTemplateApplied = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const { user, loading: userLoading } = useUser();
   const userId = forceGuestMode || !guestSession.resolved ? null : (user?.id ?? null);
   const userIdRef = useRef(userId);
+  const displayOriginalPdf = useCallback(
+    (
+      file: Blob | null,
+      document: ResumeDocument | null = null,
+      sourceDocument: ResumeDocument | null = document,
+    ) => {
+      setOriginalPdfFile(file);
+      setOriginalResumeDocument(document);
+      setOriginalResumeSourceDocument(sourceDocument);
+      setShowOriginalPdf(Boolean(file));
+    },
+    [],
+  );
+  const onOriginalResumeDocumentChange = useCallback(
+    (document: ResumeDocument) => {
+      setOriginalResumeDocument(document);
+      const projectId = requestedGuestProjectId ?? requestedProjectId ?? getActiveGuestProjectId();
+      if (!projectId) {
+        setInlineEditError("The original resume edit could not be saved to a local project.");
+        return;
+      }
+      void saveOriginalResumeModel(projectId, document).catch((error: unknown) => {
+        setInlineEditError(
+          error instanceof Error
+            ? `The original resume edit could not be saved: ${error.message}`
+            : "The original resume edit could not be saved.",
+        );
+      });
+    },
+    [requestedGuestProjectId, requestedProjectId],
+  );
+  useEffect(() => {
+    const projectId = requestedGuestProjectId ?? requestedProjectId ?? getActiveGuestProjectId();
+    let active = true;
+    void Promise.resolve()
+      .then(async () => {
+        const record =
+          projectId && hasOriginalResumePdf(projectId)
+            ? await getOriginalResumeDocument(projectId)
+            : null;
+        return record;
+      })
+      .then((record) => {
+        if (active) {
+          displayOriginalPdf(
+            record?.previewFile ?? null,
+            record?.document ?? null,
+            record?.sourceDocument ?? record?.document ?? null,
+          );
+          setOriginalPdfLoading(false);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          displayOriginalPdf(null);
+          setOriginalPdfLoading(false);
+          console.warn("Could not load the original uploaded PDF", error);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [displayOriginalPdf, guestSession.resolved, requestedGuestProjectId, requestedProjectId]);
   useEffect(() => {
     if (!requestedProjectId || user || userLoading) return;
 
@@ -529,6 +622,22 @@ export default function Playground({
   useLayoutEffect(() => {
     userIdRef.current = userId;
   }, [userId]);
+  useEffect(() => {
+    if (!openTailorPanel || userLoading || !guestSession.resolved) return;
+    if (!userId) {
+      router.replace(signInHref(tailorNextHref, undefined, "tailor_requires_sign_in"));
+      return;
+    }
+    router.replace(tailorNextHref);
+  }, [
+    guestSession.resolved,
+    openTailorPanel,
+    router,
+    signInHref,
+    tailorNextHref,
+    userId,
+    userLoading,
+  ]);
 
   // Synchronously hydrate guest project data from localStorage before the first
   // paint so the user never sees the default sample data flash on /editor?guestProject=…
@@ -674,11 +783,19 @@ export default function Playground({
             : view === "cards"
               ? cardsThemeOptions
               : certificatesThemeOptions;
-  const theme = themeList.find((t) => t.css === css);
-  const themeId = theme?.id;
-  const resumePreviewCss = view === "resume" ? applyResumeStyle(css, resumeStyle) : css;
+  const matchedTheme = themeList.find((t) => t.css === css);
+  const activeResumeThemeId = matchedTheme?.id ?? themeIdRef.current ?? DEFAULT_RESUME_THEME_ID;
+  const theme =
+    matchedTheme ??
+    (view === "resume" ? resumeThemes.find((item) => item.id === activeResumeThemeId) : undefined);
+  const themeId = view === "resume" ? activeResumeThemeId : theme?.id;
+  const resumeBaseCss =
+    view === "resume" && !css.trim()
+      ? resolveResumeThemeCss(resumeThemes, activeResumeThemeId, "")
+      : css;
+  const resumePreviewCss = view === "resume" ? applyResumeStyle(resumeBaseCss, resumeStyle) : css;
   useLayoutEffect(() => {
-    themeIdRef.current = themeId ?? null;
+    if (themeId) themeIdRef.current = themeId;
   }, [themeId]);
   const resumeLayout = theme?.ats
     ? "ats"
@@ -871,7 +988,14 @@ export default function Playground({
       photo: photoRef.current,
     });
     if (!created) {
-      setProjectLoadError("Could not save your guest project in this browser.");
+      if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) {
+        router.replace(guestProjectLimitSignInHref("/editor"), { scroll: false });
+        return;
+      }
+      window.setTimeout(
+        () => setProjectLoadError("Could not save your guest project in this browser."),
+        0,
+      );
       return;
     }
 
@@ -1574,6 +1698,9 @@ export default function Playground({
 
   function update(field: "csv" | "css", value: string) {
     if (!loaded || (requestedProjectId && !cloudReady)) return;
+    if (view === "resume" && originalPdfFile && !importingPdfRef.current) {
+      setShowOriginalPdf(false);
+    }
     if (field === "csv" && view === "resume" && !applyingResumeHistoryRef.current) {
       resumeHistoryRef.current = { past: [], future: [] };
     }
@@ -1622,8 +1749,12 @@ export default function Playground({
   }
 
   useEffect(() => {
+    if (!initialTemplate) requestedTemplateApplied.current = null;
+  }, [initialTemplate]);
+
+  useEffect(() => {
     if (
-      requestedTemplateApplied.current ||
+      requestedTemplateApplied.current === initialTemplate ||
       !initialTemplate ||
       !loaded ||
       userLoading ||
@@ -1635,7 +1766,7 @@ export default function Playground({
       return;
     }
 
-    requestedTemplateApplied.current = true;
+    requestedTemplateApplied.current = initialTemplate;
     const blueprint = getBlueprintById(initialTemplate);
     if (!blueprint) {
       router.replace("/editor", { scroll: false });
@@ -1687,6 +1818,10 @@ export default function Playground({
         photo: "",
       });
       if (!created) {
+        if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) {
+          router.replace(guestProjectLimitSignInHref("/editor"), { scroll: false });
+          return;
+        }
         if (persistProjectLocally("resume", nextCsv, nextCss, selectedTheme?.id ?? "", "")) {
           setResumeModeError("");
           setStatus("saved");
@@ -1746,8 +1881,12 @@ export default function Playground({
   ]);
 
   useEffect(() => {
+    if (!requestedProfession) requestedProfessionApplied.current = null;
+  }, [requestedProfession]);
+
+  useEffect(() => {
     if (
-      requestedProfessionApplied.current ||
+      requestedProfessionApplied.current === requestedProfession ||
       !requestedProfession ||
       !loaded ||
       userLoading ||
@@ -1758,7 +1897,7 @@ export default function Playground({
       return;
     }
 
-    requestedProfessionApplied.current = true;
+    requestedProfessionApplied.current = requestedProfession;
     const preset = PROFESSION_PRESETS.find((item) => item.id === requestedProfession);
     if (!preset) {
       router.replace("/editor", { scroll: false });
@@ -1824,9 +1963,13 @@ export default function Playground({
       photo: "",
     });
     if (!created) {
-      router.replace(
-        `/sign-in?next=${encodeURIComponent(`/editor?profession=${requestedProfession}${requestedTheme ? `&theme=${requestedTheme}` : ""}`)}&returnTo=%2Fstart&intent=new-project&reason=project_limit_reached`,
-        { scroll: false },
+      if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) {
+        router.replace(guestProjectLimitSignInHref("/editor"), { scroll: false });
+        return;
+      }
+      window.setTimeout(
+        () => setProjectLoadError("Could not save your guest project in this browser."),
+        0,
       );
       return;
     }
@@ -1879,12 +2022,45 @@ export default function Playground({
   }
 
   function chooseBuilderSection(section: ResumeBuilderSection) {
+    if (section === "ai") {
+      void openTailorPage();
+      return;
+    }
+
     setBuilderSection(section);
     setSimpleQuickFormOpen(true);
     setSimpleMobilePreview(false);
     if (resumeMode !== "simple") {
       chooseResumeMode("simple");
     }
+  }
+
+  function openTailorPage() {
+    const currentResume = dataRef.current.resume;
+    const projectId = userId ? (projectIds.current.resume ?? null) : null;
+    try {
+      sessionStorage.setItem(
+        TAILOR_DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          projectId,
+          projectName: nameDraftRef.current.trim() || projectNameRef.current,
+          csv: currentResume.csv,
+          css: resumePreviewCss,
+          themeId: themeIdRef.current,
+          photo: photoRef.current,
+        }),
+      );
+    } catch {
+      setResumeModeError(
+        "Could not prepare your resume for Tailor. Check browser storage and try again.",
+      );
+      return;
+    }
+    if (!userId) {
+      router.push(signInHref("/tailor", undefined, "tailor_requires_sign_in"));
+      return;
+    }
+    router.push(projectId ? `/tailor?projectId=${encodeURIComponent(projectId)}` : "/tailor");
   }
 
   function resetResumeStyle() {
@@ -1941,31 +2117,51 @@ export default function Playground({
 
     if (!file) return;
 
-    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-    if (isPdf) {
+    if (isResumeDocumentFile(file)) {
       if (view !== "resume") {
-        setUploadError("PDF import is only available in the resume editor.");
+        setUploadError("Resume document uploads are only available in the resume editor.");
         return;
       }
 
       setUploadError("");
-      setIsImportingPdf(true);
+      importingPdfRef.current = true;
+      setIsParsingResume(true);
       try {
-        const { importPdfResume } = await import("@/lib/resume/import-pdf");
-        const importedCsv = await importPdfResume(file);
-        parseResume(importedCsv);
-        setCandidateIndex(0);
-        onCsvChange(importedCsv);
+        const parsed = await parseResumeUpload(file);
+        const previewFile = createResumePreviewFile(file, parsed);
+        displayOriginalPdf(previewFile, parsed.document);
+        const projectId =
+          requestedGuestProjectId ?? requestedProjectId ?? getActiveGuestProjectId();
+        if (projectId) {
+          try {
+            await saveOriginalResumeDocument(
+              projectId,
+              file,
+              previewFile,
+              parsed.document,
+              file.name,
+            );
+          } catch (error) {
+            setUploadError(
+              error instanceof Error
+                ? `The original resume is shown for this session, but could not be saved locally: ${error.message}`
+                : "The original resume is shown for this session, but could not be saved locally.",
+            );
+          }
+        }
       } catch (error) {
-        setUploadError(error instanceof Error ? error.message : "The PDF could not be imported.");
+        setUploadError(
+          error instanceof Error ? error.message : "The resume document could not be parsed.",
+        );
       } finally {
-        setIsImportingPdf(false);
+        importingPdfRef.current = false;
+        setIsParsingResume(false);
       }
       return;
     }
 
     if (view === "resume" && resumeMode === "simple") {
-      setUploadError("Choose a PDF file.");
+      setUploadError("Choose a PDF or DOCX file.");
       return;
     }
 
@@ -2024,25 +2220,27 @@ export default function Playground({
 
   // PDF uses a static copy: all rows, no script.
   const staticDoc = () =>
-    view === "table"
-      ? buildDocument(csv, css, false)
-      : view === "idcard"
-        ? buildIdCardDocument(csv, css)
-        : view === "board"
-          ? buildBoardDocument(csv, css, themeId, false)
-          : view === "cards"
-            ? buildCardsDocument(csv, css, false, themeId)
-            : view === "certificates"
-              ? buildCertificatesDocument(csv, css, themeId, false)
-              : buildResumeDocument(
-                  resumeCsv,
-                  theme?.ats
-                    ? resumePreviewCss
-                    : `${resumePreviewCss}\n${RESPONSIVE_RESUME_PREVIEW_CSS}`,
-                  photo,
-                  resumeLayout,
-                  resumeFallbackPhoto,
-                );
+    view === "resume"
+      ? doc
+      : view === "table"
+        ? buildDocument(csv, css, false)
+        : view === "idcard"
+          ? buildIdCardDocument(csv, css)
+          : view === "board"
+            ? buildBoardDocument(csv, css, themeId, false)
+            : view === "cards"
+              ? buildCardsDocument(csv, css, false, themeId)
+              : view === "certificates"
+                ? buildCertificatesDocument(csv, css, themeId, false)
+                : buildResumeDocument(
+                    resumeCsv,
+                    theme?.ats
+                      ? resumePreviewCss
+                      : `${resumePreviewCss}\n${RESPONSIVE_RESUME_PREVIEW_CSS}`,
+                    photo,
+                    resumeLayout,
+                    resumeFallbackPhoto,
+                  );
 
   const simpleResumeMode = view === "resume" && resumeMode === "simple";
   const guestResumeMode =
@@ -2055,13 +2253,13 @@ export default function Playground({
     initialTemplate &&
     !requestedProjectId &&
     !requestedGuestProjectId &&
-    !requestedTemplateApplied.current,
+    requestedTemplateApplied.current !== initialTemplate,
   );
   const professionPending = Boolean(
     requestedProfession &&
     !requestedProjectId &&
     !requestedGuestProjectId &&
-    !requestedProfessionApplied.current,
+    requestedProfessionApplied.current !== requestedProfession,
   );
   const guestResumeRole = parsedResume?.data?.profile.title?.trim();
   const guestResumePreset = PROFESSION_PRESETS.find(
@@ -2499,13 +2697,17 @@ export default function Playground({
         photo: photoRef.current,
       });
       if (!activeProject) {
-        router.push(signInHref("/dashboard", "new-project"));
+        if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) {
+          router.push(guestProjectLimitSignInHref("/editor"));
+        } else {
+          setStatus("failed");
+        }
         return;
       }
     }
 
     if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) {
-      router.push(signInHref("/dashboard", "new-project"));
+      router.push(guestProjectLimitSignInHref("/editor"));
       return;
     }
 
@@ -2517,7 +2719,11 @@ export default function Playground({
       photo: photoRef.current,
     });
     if (!copy) {
-      router.push(signInHref("/dashboard", "new-project"));
+      if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) {
+        router.push(guestProjectLimitSignInHref("/editor"));
+      } else {
+        setStatus("failed");
+      }
       return;
     }
     router.push(`/editor?guestProject=${encodeURIComponent(copy.id)}`);
@@ -2696,7 +2902,13 @@ export default function Playground({
       >
         {simpleResumeMode ? (
           <>
-            <input ref={fileInput} type="file" accept={PDF_ACCEPT} hidden onChange={onUpload} />
+            <input
+              ref={fileInput}
+              type="file"
+              accept={RESUME_DOCUMENT_ACCEPT}
+              hidden
+              onChange={onUpload}
+            />
             <div className="resume-fluid-shell relative mx-auto grid min-h-[64px] w-full grid-cols-[minmax(220px,auto)_1fr_auto] items-center gap-x-4 max-[640px]:grid-rows-[44px_36px] min-[641px]:h-16">
               <div className="col-start-1 flex min-w-0 items-center gap-3">
                 <Link href="/" aria-label="Vizify home" className="shrink-0 rounded-md">
@@ -2800,7 +3012,7 @@ export default function Playground({
               <div className="col-start-3 row-start-1 ml-auto flex shrink-0 items-center gap-2 max-[900px]:gap-1">
                 <button
                   type="button"
-                  disabled={isImportingPdf}
+                  disabled={isParsingResume}
                   onClick={() => fileInput.current?.click()}
                   className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-[#334155] transition-colors hover:bg-white/75 disabled:opacity-60 max-[900px]:px-2"
                 >
@@ -2820,15 +3032,16 @@ export default function Playground({
                   <span className="hidden min-[420px]:inline">Download PDF</span>
                   <span className="min-[420px]:hidden">PDF</span>
                 </button>
-                <Link
-                  href="/?tab=job#start"
+                <button
+                  type="button"
+                  onClick={() => void openTailorPage()}
                   className="inline-flex h-9 shrink-0 items-center rounded-full bg-[#245B6C] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#194655] max-[900px]:hidden"
                 >
                   Tailor to job{" "}
                   <span className="ml-2" aria-hidden="true">
                     →
                   </span>
-                </Link>
+                </button>
               </div>
             </div>
           </>
@@ -3508,10 +3721,24 @@ export default function Playground({
                 )
               ) : view === "resume" &&
                 resumeMode === "simple" &&
-                ((builderSection === "ai" && AI_TAILOR_ENABLED) ||
+                ((builderSection === "ai" && Boolean(userId)) ||
                   (builderSection === "ats" && ATS_OBSERVER_ENABLED)) ? (
                 builderSection === "ai" ? (
-                  <AiTailorPanel csv={csv} signedIn={Boolean(userId)} onApply={setCsv} />
+                  <GuidedTailorPanel
+                    csv={csv}
+                    css={resumePreviewCss}
+                    layout={resumeLayout}
+                    themeId={themeId ?? null}
+                    photo={photo}
+                    projectName={projectName}
+                    signedIn={Boolean(userId)}
+                    onUseSingleColumn={() => {
+                      const atsTheme = resumeThemes.find((item) => item.ats);
+                      if (!atsTheme) return;
+                      themeIdRef.current = atsTheme.id;
+                      setCss(atsTheme.css);
+                    }}
+                  />
                 ) : (
                   <AtsObserverPanel
                     csv={csv}
@@ -3662,20 +3889,52 @@ export default function Playground({
                   <div className="resume-preview-toolbar__actions flex min-w-0 max-w-full flex-wrap items-center justify-start gap-1 sm:gap-1.5">
                     <button
                       type="button"
-                      disabled={isImportingPdf}
+                      disabled={isParsingResume}
                       onClick={() => fileInput.current?.click()}
                       className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[#e2e2e2] bg-white px-3 text-[12px] font-medium text-[#3d3d3d] hover:border-[#cbcbcb] hover:bg-[#f6f6f6] disabled:cursor-wait disabled:opacity-60"
                     >
                       <UploadIcon />
-                      {isImportingPdf ? (
-                        "Importing PDF..."
+                      {isParsingResume ? (
+                        "Parsing resume..."
                       ) : (
                         <>
-                          <span className="hidden min-[420px]:inline">Upload PDF</span>
+                          <span className="hidden min-[420px]:inline">Upload PDF/DOCX</span>
                           <span className="min-[420px]:hidden">Upload</span>
                         </>
                       )}
                     </button>
+                    {originalPdfFile && (
+                      <div
+                        aria-label="Resume preview mode"
+                        className="flex shrink-0 items-center gap-0.5 rounded-md border border-[#e2e2e2] bg-white p-0.5"
+                        role="group"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={showOriginalPdf}
+                          onClick={() => setShowOriginalPdf(true)}
+                          className={`h-7 rounded px-2 text-[11px] font-medium ${
+                            showOriginalPdf
+                              ? "bg-[#eef2f6] text-[#172b4d]"
+                              : "text-[#545454] hover:bg-[#f6f6f6]"
+                          }`}
+                        >
+                          Original layout
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={!showOriginalPdf}
+                          onClick={() => setShowOriginalPdf(false)}
+                          className={`h-7 rounded px-2 text-[11px] font-medium ${
+                            !showOriginalPdf
+                              ? "bg-[#eef2f6] text-[#172b4d]"
+                              : "text-[#545454] hover:bg-[#f6f6f6]"
+                          }`}
+                        >
+                          Structured view
+                        </button>
+                      </div>
+                    )}
                     <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-[#e2e2e2] bg-white p-0.5">
                       <button
                         type="button"
@@ -3704,10 +3963,40 @@ export default function Playground({
               ) : (
                 <>
                   <span className="font-medium tracking-[0.72px]">PREVIEW</span>
-                  <span className="flex items-center gap-[6px]">
-                    <Image src={liveDot} alt="" width={6} height={6} />
-                    Live
-                  </span>
+                  <div className="flex items-center gap-3">
+                    {originalPdfFile && (
+                      <div
+                        aria-label="Resume preview mode"
+                        className="flex items-center gap-0.5 rounded-md border border-[#e2e2e2] bg-white p-0.5 font-sans"
+                        role="group"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={showOriginalPdf}
+                          onClick={() => setShowOriginalPdf(true)}
+                          className={`h-7 rounded px-2 text-[11px] font-medium ${
+                            showOriginalPdf ? "bg-[#eef2f6] text-[#172b4d]" : "hover:bg-[#f6f6f6]"
+                          }`}
+                        >
+                          Original layout
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={!showOriginalPdf}
+                          onClick={() => setShowOriginalPdf(false)}
+                          className={`h-7 rounded px-2 text-[11px] font-medium ${
+                            !showOriginalPdf ? "bg-[#eef2f6] text-[#172b4d]" : "hover:bg-[#f6f6f6]"
+                          }`}
+                        >
+                          Structured view
+                        </button>
+                      </div>
+                    )}
+                    <span className="flex items-center gap-[6px]">
+                      <Image src={liveDot} alt="" width={6} height={6} />
+                      Live
+                    </span>
+                  </div>
                 </>
               )}
             </div>
@@ -3757,7 +4046,19 @@ export default function Playground({
                   : "flex min-h-0 flex-1"
               }
             >
-              {simpleResumeMode ? (
+              {originalPdfLoading ? (
+                <div className="grid min-h-48 flex-1 place-items-center text-sm text-[#667085]">
+                  Loading uploaded resume…
+                </div>
+              ) : originalPdfFile && showOriginalPdf ? (
+                <OriginalPdfPreview
+                  file={originalPdfFile}
+                  zoom={simplePreviewZoom}
+                  document={originalResumeDocument}
+                  sourceDocument={originalResumeSourceDocument}
+                  onDocumentChange={onOriginalResumeDocumentChange}
+                />
+              ) : simpleResumeMode ? (
                 // The wrapper clips overflow so the full-size iframe (transform:scale
                 // doesn't shrink layout box) never bleeds outside the container.
                 // No visibility guard — that caused the blank preview on reload because

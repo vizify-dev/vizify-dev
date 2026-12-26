@@ -153,4 +153,31 @@ describe("resume AI and ATS tools", () => {
     await userEvent.click(screen.getByRole("button", { name: "Open AI Tailor" }));
     expect(onOpenAITailor).toHaveBeenCalledOnce();
   });
+
+  it("loads a text job description file into the local keyword check", async () => {
+    render(
+      <AtsObserverPanel
+        csv={csv}
+        style={DEFAULT_RESUME_STYLE}
+        aiEnabled={false}
+        onCsvChange={vi.fn()}
+        onOpenAITailor={vi.fn()}
+      />,
+    );
+    const file = new File(["Docker and PostgreSQL experience"], "role.txt", {
+      type: "text/plain",
+    });
+    Object.defineProperty(file, "text", {
+      value: vi.fn().mockResolvedValue("Docker and PostgreSQL experience"),
+    });
+
+    fireEvent.change(screen.getByLabelText("Upload job description file"), {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Loaded role.txt.");
+    expect(screen.getByRole("textbox", { name: "Job description keyword check" })).toHaveValue(
+      "Docker and PostgreSQL experience",
+    );
+  });
 });

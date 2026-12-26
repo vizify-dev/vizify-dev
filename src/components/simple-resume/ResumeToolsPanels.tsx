@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { parseCsv } from "@/lib/csv-parser";
+import { analyzeResumeAts } from "@/lib/resume/ats-observer";
 import { parseResume, toCsv, type ResumeStyleSettings } from "@/lib/resume/form";
 
 const SAMPLE_JOB_POSTINGS = [
@@ -23,6 +24,16 @@ const SAMPLE_JOB_POSTINGS = [
 export type TailorResponse = {
   reply?: string;
   changes?: string[];
+  evidenceVerified?: boolean;
+  creditRefunded?: boolean;
+  evidence?: Array<{
+    change: string;
+    postingQuote: string;
+    resumeEvidence: string;
+    quoteVerified: boolean;
+    sourceVerified: boolean;
+    verified: boolean;
+  }>;
   proposal?: {
     csv: string;
     diff: {
@@ -83,6 +94,11 @@ export function AiTailorPanel({
         setError(apiError ?? body.message ?? `AI Tailor failed (${response.status}).`);
       } else {
         setResult(body);
+        if (body.proposal && body.evidenceVerified === false) {
+          setError(
+            "The job quote or resume evidence could not be verified. Please generate a fresh suggestion.",
+          );
+        }
       }
     } catch {
       setError("Could not reach AI Tailor. Check your connection and try again.");
@@ -170,7 +186,7 @@ export function AiTailorPanel({
               ))}
             </ul>
           )}
-          {result.proposal && (
+          {result.proposal && result.evidenceVerified !== false && (
             <div className="mt-4 border-t border-line pt-4">
               <p className="text-xs font-semibold text-ink">Review the changed rows</p>
               <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto font-mono text-[11px] leading-5">
@@ -300,7 +316,7 @@ export function AiResumeHelper({
                       ))}
                     </ul>
                   )}
-                  {result?.proposal && (
+                  {result?.proposal && result.evidenceVerified !== false && (
                     <div className="mt-3 border-t border-[#e2e2e2] pt-3">
                       <p className="text-xs font-semibold text-[#111111]">
                         Review suggested changes
@@ -456,20 +472,32 @@ export function AtsObserverPanel({
   onOpenAITailor: () => void;
 }) {
   const [jobText, setJobText] = useState<string>(SAMPLE_JOB_POSTINGS[0].text);
+  const [jobFileNotice, setJobFileNotice] = useState("");
+  const jobFileInput = useRef<HTMLInputElement>(null);
+  const keywordCandidates = useMemo(() => extractKeywords(jobText), [jobText]);
   const report = useMemo(() => {
     try {
       const resume = parseResume(csv);
       const rows = parseCsv(csv);
-      const text = rows.flat().join(" ").toLowerCase();
+      const text = rows.slice(1).flat().join("\n");
       const headings = rows
         .slice(1)
         .map((row) => row[resume.columns.section] ?? "")
-        .join(" ")
-        .toLowerCase();
+        .filter(Boolean);
       const hasContact = Boolean(resume.profile.name && resume.profile.email);
-      const quantified = resume.jobs
-        .flatMap((job) => job.achievements)
-        .filter((bullet) => /\b\d+(?:[,.]\d+)*(?:\+|%)?|\$\d/.test(bullet)).length;
+      const analysis = analyzeResumeAts({
+        resumeText: text,
+        impactText: [
+          ...resume.jobs.flatMap((job) => job.achievements),
+          ...resume.projects.map((project) => project.description),
+        ].join("\n"),
+        jobDescription: jobText,
+        additionalKeywords: keywordCandidates,
+        sectionHeadings: headings,
+        hasEmail: Boolean(resume.profile.email),
+        hasPhone: Boolean(resume.profile.phone),
+        hasTwoColumns: style.columns === "two",
+      });
       const pageMargin = style.pageMargin ?? 20;
       const lineHeight = style.lineHeight ?? 1.45;
       const checks = [
@@ -482,17 +510,17 @@ export function AtsObserverPanel({
           label: "Standard ATS section headings",
           detail: "Experience, Skills, and Education use parser-friendly labels.",
           passed:
-            /experience|employment|work/.test(headings) &&
-            /skill/.test(headings) &&
-            /education|academic/.test(headings),
+            analysis.detectedSections.includes("Experience") &&
+            analysis.detectedSections.includes("Skills") &&
+            analysis.detectedSections.includes("Education"),
         },
         {
           label: "Quantified impact evidence",
           detail:
-            quantified > 1
-              ? `${quantified} quantified outcomes found in your experience bullets.`
-              : `Only ${quantified} quantified outcome detected — adding concrete percentages or scale can improve recruiter skim speed.`,
-          passed: quantified > 1,
+            analysis.metricCount > 1
+              ? `${analysis.metricCount} quantities found in your resume text.`
+              : `Only ${analysis.metricCount} quantity detected. Add measurable outcomes where they accurately describe your work.`,
+          passed: analysis.metricCount > 1,
         },
         {
           label: "Selectable header & contact fields",
@@ -510,24 +538,52 @@ export function AtsObserverPanel({
           passed: pageMargin <= 25 && lineHeight >= 1.3 && lineHeight <= 1.6,
         },
       ];
-      return { checks, text, error: "", resume };
+      return { checks, text, error: "", resume, analysis };
     } catch (reason) {
       return {
         checks: [],
         text: "",
         error: reason instanceof Error ? reason.message : "The resume could not be analyzed.",
         resume: null,
+        analysis: analyzeResumeAts({
+          resumeText: "",
+          jobDescription: jobText,
+          additionalKeywords: keywordCandidates,
+          sectionHeadings: [],
+          hasEmail: false,
+          hasPhone: false,
+          hasTwoColumns: style.columns === "two",
+        }),
       };
     }
-  }, [csv, style.columns, style.lineHeight, style.pageMargin]);
-  const keywords = useMemo(() => extractKeywords(jobText), [jobText]);
-  const matches = keywords.filter((keyword) => report.text.includes(keyword.toLowerCase()));
-  const missing = keywords.filter((keyword) => !report.text.includes(keyword.toLowerCase()));
+  }, [csv, jobText, keywordCandidates, style.columns, style.lineHeight, style.pageMargin]);
+  const matches = report.analysis.matchedKeywords;
+  const missing = report.analysis.missingKeywords;
   const checksPassed = report.checks.filter(({ passed }) => passed).length;
-  const keywordPercent = keywords.length ? (matches.length / keywords.length) * 100 : 0;
-  const score = Math.round(
-    ((checksPassed / Math.max(report.checks.length, 1)) * 100 + keywordPercent) / 2,
-  );
+  const score = report.analysis.score;
+
+  async function loadJobDescription(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    try {
+      const text = (await file.text()).trim();
+      if (!text) {
+        setJobFileNotice("That file does not contain readable job description text.");
+        return;
+      }
+      const maxLength = 20_000;
+      setJobText(text.slice(0, maxLength));
+      setJobFileNotice(
+        text.length > maxLength
+          ? "Loaded the first 20,000 characters from the job description."
+          : `Loaded ${file.name}.`,
+      );
+    } catch {
+      setJobFileNotice("Could not read that file. Try a plain text or Markdown file.");
+    }
+  }
 
   function addKeyword(keyword: string) {
     const resume = report.resume;
@@ -551,17 +607,40 @@ export function AtsObserverPanel({
               </p>
               <p className="mt-2 text-sm leading-6 text-ink3">
                 Evaluates your resume structure and checks keyword alignment against a job
-                description locally in your browser.
+                description locally in your browser. The score is a heuristic, not a guarantee of
+                how a specific employer&apos;s ATS will parse or rank your resume.
               </p>
             </div>
-            <div className="rounded-xl bg-[#eff3fe] px-4 py-3 text-center">
+            <div aria-live="polite" className="rounded-xl bg-[#eff3fe] px-4 py-3 text-center">
               <p className="text-2xl font-semibold text-[#276ef1]">{score}%</p>
               <p className="mt-1 text-[11px] text-ink3">
-                {checksPassed}/{report.checks.length} structural · {matches.length}/
-                {keywords.length} keywords
+                Local signal estimate · {report.analysis.grade}
               </p>
             </div>
           </div>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-[#f6f6f6] px-4 py-3 text-xs text-ink3">
+            <span>
+              <strong className="text-ink">{report.analysis.wordCount}</strong> words
+            </span>
+            <span>
+              <strong className="text-ink">{report.analysis.metricCount}</strong> quantified results
+            </span>
+            <span>
+              <strong className="text-ink">{report.analysis.actionVerbCount}</strong> action verbs
+            </span>
+            <span>
+              <strong className="text-ink">
+                {checksPassed}/{report.checks.length}
+              </strong>{" "}
+              structural checks
+            </span>
+          </div>
+          {report.analysis.weakPhrases.length > 0 && (
+            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
+              Vague phrasing found: {report.analysis.weakPhrases.join(", ")}. Rewrite these only
+              when you can describe your own contribution accurately.
+            </p>
+          )}
           <div className="mt-5 rounded-xl border border-line p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-ink">Structural parser checks</h3>
@@ -600,6 +679,21 @@ export function AtsObserverPanel({
               <span className="text-xs text-ink3">Paste a posting or pick a sample</span>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
+              <input
+                ref={jobFileInput}
+                type="file"
+                accept=".txt,.md,text/plain,text/markdown"
+                aria-label="Upload job description file"
+                className="sr-only"
+                onChange={(event) => void loadJobDescription(event)}
+              />
+              <button
+                type="button"
+                onClick={() => jobFileInput.current?.click()}
+                className="rounded-full border border-line px-3 py-1.5 text-xs font-medium text-ink3 hover:border-[#276ef1] hover:text-[#276ef1]"
+              >
+                Upload job description
+              </button>
               {SAMPLE_JOB_POSTINGS.map(({ label, text }) => (
                 <button
                   key={label}
@@ -623,6 +717,11 @@ export function AtsObserverPanel({
               placeholder="Paste a job description here to compare keywords against your live resume..."
               className="mt-3 w-full resize-y rounded-lg border border-line bg-white p-3 text-sm leading-6 text-ink outline-none focus:border-[#276ef1] focus:ring-2 focus:ring-[#276ef1]/15"
             />
+            {jobFileNotice && (
+              <p role="status" className="mt-2 text-xs text-ink3">
+                {jobFileNotice}
+              </p>
+            )}
             {jobText.trim() && (
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div className="rounded-lg bg-[#f6f6f6] p-4">
@@ -667,6 +766,9 @@ export function AtsObserverPanel({
                       <li className="text-xs text-ink3">No keywords missing from this check.</li>
                     )}
                   </ul>
+                  <p className="mt-3 text-[11px] leading-5 text-ink3">
+                    Add a keyword only if it accurately reflects your skills or experience.
+                  </p>
                 </div>
               </div>
             )}

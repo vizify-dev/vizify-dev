@@ -13,6 +13,7 @@ import {
   putCss,
   putCsv,
   putPhoto,
+  isS3Configured,
 } from "@/lib/s3";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -61,6 +62,9 @@ export async function POST(req: Request, { params }: Ctx) {
   ) {
     return Response.json({ error: "Invalid photo" }, { status: 400 });
   }
+  if (input.photo && !isS3Configured()) {
+    return Response.json({ error: "Photo storage is unavailable without S3." }, { status: 503 });
+  }
   if (input.themeId !== undefined && !canUseTheme(user.plan, input.themeId))
     return Response.json({ error: "Premium theme" }, { status: 403 });
 
@@ -91,25 +95,28 @@ export async function POST(req: Request, { params }: Ctx) {
     );
   }
 
-  const key = project.s3_key ?? csvKey(user.id, id);
-  try {
-    const [remoteEtag, remoteCss] = await Promise.all([headCsv(key), getCss(cssKey(key))]);
-    if (
-      (remoteEtag !== project.s3_etag || (remoteCss !== null && remoteCss !== project.css)) &&
-      !input.overwrite
-    ) {
-      return Response.json(
-        {
-          error: "This resume changed elsewhere.",
-          updatedAt: project.updated_at,
-          etag: remoteEtag,
-        },
-        { status: 409 },
-      );
+  const s3Configured = isS3Configured();
+  const key = s3Configured ? (project.s3_key ?? csvKey(user.id, id)) : null;
+  if (s3Configured) {
+    try {
+      const [remoteEtag, remoteCss] = await Promise.all([headCsv(key!), getCss(cssKey(key!))]);
+      if (
+        (remoteEtag !== project.s3_etag || (remoteCss !== null && remoteCss !== project.css)) &&
+        !input.overwrite
+      ) {
+        return Response.json(
+          {
+            error: "This resume changed elsewhere.",
+            updatedAt: project.updated_at,
+            etag: remoteEtag,
+          },
+          { status: 409 },
+        );
+      }
+    } catch (e) {
+      console.error("project save: S3 version check failed", e);
+      return Response.json({ error: "Could not verify project version" }, { status: 502 });
     }
-  } catch (e) {
-    console.error("project save: S3 version check failed", e);
-    return Response.json({ error: "Could not verify project version" }, { status: 502 });
   }
 
   const claimTime = new Date().toISOString();
@@ -145,14 +152,17 @@ export async function POST(req: Request, { params }: Ctx) {
   }
 
   try {
-    const etag = await putCsv(key, input.csv);
-    await putCss(cssKey(key), input.css);
-    if (input.photo !== undefined) {
-      if (input.photo) {
-        const base64 = input.photo.slice("data:image/jpeg;base64,".length);
-        await putPhoto(photoKey(key), Buffer.from(base64, "base64"));
-      } else {
-        await deletePhoto(photoKey(key));
+    let etag: string | null = project.s3_etag;
+    if (s3Configured) {
+      etag = await putCsv(key!, input.csv);
+      await putCss(cssKey(key!), input.css);
+      if (input.photo !== undefined) {
+        if (input.photo) {
+          const base64 = input.photo.slice("data:image/jpeg;base64,".length);
+          await putPhoto(photoKey(key!), Buffer.from(base64, "base64"));
+        } else {
+          await deletePhoto(photoKey(key!));
+        }
       }
     }
 
@@ -162,9 +172,9 @@ export async function POST(req: Request, { params }: Ctx) {
         csv: input.csv,
         css: input.css,
         theme_id: input.themeId ?? null,
-        s3_key: key,
+        ...(s3Configured ? { s3_key: key } : {}),
         s3_etag: etag,
-        synced_at: new Date().toISOString(),
+        ...(s3Configured ? { synced_at: new Date().toISOString() } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq("id", id)
