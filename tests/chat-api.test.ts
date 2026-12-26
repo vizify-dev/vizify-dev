@@ -31,10 +31,6 @@ function makeDeps(
       const project = db.projects.get(id);
       return project && project.user_id === userId ? project : null;
     },
-    consumeCredit: async () => (db.credits > 0 ? --db.credits : null),
-    refundCredit: async () => {
-      db.credits++;
-    },
     fetchJob: async () => ({ title: "Backend Engineer", text: JOB_TEXT }),
     saveVersion: async (_userId: string, version: any) => {
       db.saved.push(version);

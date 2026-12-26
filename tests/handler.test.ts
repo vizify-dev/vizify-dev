@@ -39,9 +39,14 @@ function makeDeps(
       const p = db.projects.get(id);
       return p && p.user_id === uid ? p : null;
     },
-    consumeCredit: async () => (db.credits > 0 ? --db.credits : null),
-    refundCredit: async () => {
-      db.credits++;
+    reserveSession: async () => {
+      if (db.credits <= 0) return { allowed: false, balance: db.credits };
+      db.credits--;
+      return { allowed: true, sessionId: "session-1", balance: db.credits };
+    },
+    finishSession: async (_userId, _sessionId, succeeded) => {
+      if (!succeeded) db.credits++;
+      return db.credits;
     },
     saveVersion: async (uid, v) => {
       const id = `v${db.saved.length + 1}`;

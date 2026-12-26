@@ -4,6 +4,7 @@ import { fetchJobPage } from "./job-fetch";
 import { createLlmFromEnv } from "./llm";
 import { tailorResume } from "./tailor";
 import type { TailorDeps } from "./handler";
+import { finishCreditSession, reserveCreditSession } from "@/lib/tailor/credits";
 
 const admin = () =>
   createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -12,6 +13,12 @@ const admin = () =>
 
 export function prodDeps(): TailorDeps {
   return {
+    async reserveSession(userId, idempotencyKey) {
+      return reserveCreditSession(userId, idempotencyKey);
+    },
+    async finishSession(userId, sessionId, succeeded) {
+      return finishCreditSession(userId, sessionId, succeeded);
+    },
     async getUser() {
       const sb = await createServerClient();
       const { data, error } = await sb.auth.getUser();

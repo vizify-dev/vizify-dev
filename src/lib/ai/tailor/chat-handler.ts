@@ -13,10 +13,7 @@ import {
   refundChatMessage,
 } from "@/lib/tailor/credits";
 
-export interface ChatDeps extends Pick<
-  TailorDeps,
-  "getUser" | "loadProject" | "consumeCredit" | "refundCredit" | "fetchJob"
-> {
+export interface ChatDeps extends Pick<TailorDeps, "getUser" | "loadProject" | "fetchJob"> {
   chat(input: {
     csv: string;
     messages: ChatMessage[];
