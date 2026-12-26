@@ -260,7 +260,8 @@ function smoothScrollToElement(element: HTMLElement, offset = 64) {
 const HERO_ROTATING_LINES = [
   "Build with your own data.",
   "Preview while you edit.",
-  "Choose a role-based starter.",
+  "AI Tailor for job postings.",
+  "Track job applications.",
   "Export a resume you control.",
 ];
 
@@ -416,6 +417,26 @@ const FAQ_ITEMS = [
   {
     q: "Why use Vizify instead of Google Docs?",
     a: "Google Docs is a general document editor. Vizify keeps resume content editable as structured CSV, lets you customize the design with themes or CSS, shows a live preview, and exports a PDF or HTML file.",
+  },
+  {
+    q: "Can Vizify tailor my resume to a job posting?",
+    a: "The optional AI Tailor compares your resume with a job posting and proposes edits for you to review. It requires sign-in and must be enabled in the deployment.",
+  },
+  {
+    q: "Can I chat with AI about my resume?",
+    a: "The optional AI Resume Chat can suggest resume edits for review. AI assistance requires sign-in and must be enabled in the deployment.",
+  },
+  {
+    q: "Does Vizify include a job application tracker?",
+    a: "The signed-in Job Tracker lets you keep application statuses and next steps together. Its route and account features must be available in the deployment.",
+  },
+  {
+    q: "Can Vizify guarantee that my resume will pass an ATS?",
+    a: "No. Resume checks can flag formatting and content issues, but no resume builder can guarantee how every employer's applicant tracking system will evaluate a resume.",
+  },
+  {
+    q: "Are the table, board, card, ID card, and certificate views available?",
+    a: "Those CSV-based views are implemented in Vizify but are off by default. A deployment can enable them with feature flags.",
   },
   {
     q: "Where is my resume stored?",
@@ -753,8 +774,8 @@ export function VizifyHome({
                 >
                   Vizify is a free, browser-first resume builder for students and job seekers. Start
                   with a role template or your own resume, edit your content and design, preview
-                  changes live, and export a PDF or HTML file. Basic resume editing starts without
-                  an account.
+                  changes live, and export a PDF or HTML file. Optional sign-in features can help
+                  tailor a resume to a job and track applications when enabled.
                 </motion.p>
 
                 <motion.div

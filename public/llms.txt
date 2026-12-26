@@ -9,6 +9,11 @@ Vizify at vizify.dev is the open-source career-focused resume builder project in
 - Customizable resume themes and live preview.
 - Direct CSV and CSS editing.
 - PDF and HTML export.
+- Optional AI Tailor and AI Resume Chat for resume help. Both require sign-in and must be enabled in the deployment.
+- A signed-in Job Tracker for application statuses and next steps.
+- Table, board, cards, ID card, and certificate views are implemented but off by default; deployments can enable them with feature flags.
+
+ATS checks can flag formatting and content issues but cannot guarantee how an employer's ATS will evaluate a resume.
 
 ## Links
 - Homepage: https://www.vizify.dev/
