@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   listGuestProjects: vi.fn(),
   persistResumeStyle: vi.fn(),
   routerPush: vi.fn(),
-  importPdfResume: vi.fn(),
+  importResumeFile: vi.fn(),
 }));
 
 vi.mock("@/lib/storage", () => ({
@@ -24,20 +24,17 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.routerPush }),
 }));
 
-vi.mock("@/lib/resume/import-pdf", () => ({
-  importPdfResume: mocks.importPdfResume,
-}));
+vi.mock("@/lib/resume/import-file", () => ({ importResumeFile: mocks.importResumeFile }));
 
 beforeEach(() => {
   mocks.createGuestProject.mockReset().mockReturnValue({ id: "draft-1" });
   mocks.listGuestProjects.mockReset().mockReturnValue([]);
   mocks.persistResumeStyle.mockReset().mockReturnValue(true);
   mocks.routerPush.mockReset();
-  mocks.importPdfResume.mockReset().mockResolvedValue(
-    `section,title,subtitle,date,details
-Name,Ava Patel,Data Analyst,,
-Work Experience,Data Analyst,Northstar,2023 - Present,Improved reporting`,
-  );
+  mocks.importResumeFile.mockReset().mockResolvedValue({
+    csv: "section,title,subtitle,date,details\nName,Ava Patel,Data Analyst,,\nWork Experience,Data Analyst,Northstar,2023 - Present,Improved reporting",
+    themeId: "resume-ledger",
+  });
 });
 
 describe("ResumeStartDialog", () => {
@@ -139,18 +136,21 @@ describe("ResumeStartDialog", () => {
     expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 
-  it("explains the guest draft limit and offers draft management", async () => {
+  it("opens the sign-in dialog route when the guest draft limit is reached", async () => {
     const user = userEvent.setup();
+    const onClose = vi.fn();
     mocks.createGuestProject.mockReturnValue(null);
     mocks.listGuestProjects.mockReturnValue([{}, {}, {}]);
-    render(<ResumeStartDialog open onClose={vi.fn()} />);
+    render(<ResumeStartDialog open onClose={onClose} />);
 
     await user.selectOptions(screen.getByRole("combobox", { name: "Target job title" }), "analyst");
     await user.click(screen.getByRole("button", { name: /Switch to full Resume Studio/ }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("3-draft guest limit");
-    await user.click(screen.getByRole("button", { name: "Manage drafts" }));
-    expect(mocks.routerPush).toHaveBeenCalledWith("/dashboard");
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(mocks.routerPush).toHaveBeenCalledWith(
+      "/sign-in?next=%2Fdashboard&returnTo=%2F&intent=new-project&reason=project_limit_reached",
+    );
   });
 
   it("imports a PDF and goes directly to the preview step", async () => {
@@ -169,6 +169,7 @@ describe("ResumeStartDialog", () => {
     expect(mocks.createGuestProject).toHaveBeenCalledWith(
       expect.objectContaining({
         csv: expect.stringContaining("Improved reporting"),
+        themeId: "resume-ledger",
       }),
     );
   });

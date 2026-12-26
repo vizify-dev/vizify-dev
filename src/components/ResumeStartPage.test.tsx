@@ -6,7 +6,7 @@ import ResumeStartPage from "./ResumeStartPage";
 
 const mocks = vi.hoisted(() => ({
   createGuestProject: vi.fn(),
-  importResumeFileToCsv: vi.fn(),
+  importResumeFile: vi.fn(),
   listGuestProjects: vi.fn(),
   push: vi.fn(),
 }));
@@ -18,7 +18,7 @@ vi.mock("@/lib/storage", () => ({
 }));
 
 vi.mock("@/lib/resume/import-file", () => ({
-  importResumeFileToCsv: mocks.importResumeFileToCsv,
+  importResumeFile: mocks.importResumeFile,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -30,9 +30,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.createGuestProject.mockReturnValue({ id: "draft-1" });
   mocks.listGuestProjects.mockReturnValue([]);
-  mocks.importResumeFileToCsv.mockResolvedValue(
-    "section,title,subtitle,date,details\nName,Ava Patel,Software Engineer,,\nAbout Me,,,,Built products",
-  );
+  mocks.importResumeFile.mockResolvedValue({
+    csv: "section,title,subtitle,date,details\nName,Ava Patel,Software Engineer,,\nAbout Me,,,,Built products",
+    themeId: "resume-plain",
+  });
 });
 
 describe("Resume start page", () => {
@@ -55,11 +56,15 @@ describe("Resume start page", () => {
     await user.click(nav.getByRole("button", { name: "Resume" }));
     expect(mocks.push).toHaveBeenCalledWith("/start");
     await user.click(nav.getByRole("button", { name: "Tailor" }));
-    expect(mocks.push).toHaveBeenCalledWith("/?tab=job#start");
+    expect(mocks.push).toHaveBeenCalledWith(
+      "/sign-in?next=%2Ftailor&returnTo=%2Fstart&reason=tailor_requires_sign_in",
+    );
     await user.click(nav.getByRole("button", { name: "Board" }));
-    expect(mocks.push).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.push).toHaveBeenCalledWith("/tracker");
     await user.click(screen.getByRole("button", { name: "Tailor a job" }));
-    expect(mocks.push).toHaveBeenLastCalledWith("/?tab=job#start");
+    expect(mocks.push).toHaveBeenLastCalledWith(
+      "/sign-in?next=%2Ftailor&returnTo=%2Fstart&reason=tailor_requires_sign_in",
+    );
   });
 
   it("keeps navigation actions available in the mobile drawer", async () => {
@@ -83,7 +88,9 @@ describe("Resume start page", () => {
     );
     await user.click(drawerItems.getByRole("button", { name: "Tailor a job" }));
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
-    expect(mocks.push).toHaveBeenCalledWith("/?tab=job#start");
+    expect(mocks.push).toHaveBeenCalledWith(
+      "/sign-in?next=%2Ftailor&returnTo=%2Fstart&reason=tailor_requires_sign_in",
+    );
   });
 
   it("renders target fields and the available resume starting options", () => {
@@ -150,7 +157,7 @@ describe("Resume start page", () => {
     await user.click(screen.getByRole("button", { name: /Start from scratch/ }));
 
     expect(mocks.push).toHaveBeenCalledWith(
-      "/sign-in?next=%2Fdashboard%3FnewProject%3D1&returnTo=%2Fstart&intent=new-project&reason=project_limit_reached",
+      "/sign-in?next=%2Fdashboard&returnTo=%2Fstart&intent=new-project&reason=project_limit_reached",
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -198,9 +205,9 @@ describe("Resume start page", () => {
     render(<ResumeStartPage />);
 
     const targets = [
-      ["Software Engineer", "/editor?profession=engineer&theme=resume-software-engineer"],
-      ["Data / Analyst", "/editor?profession=analyst&theme=resume-data-analyst"],
-      ["Product", "/editor?profession=product&theme=resume-product-manager"],
+      ["Software Engineer", "/editor?template=role-software-engineer"],
+      ["Data / Analyst", "/editor?template=role-data-analyst"],
+      ["Product", "/editor?template=role-product-manager"],
       ["Design", "/editor?template=role-ui-ux-designer"],
       ["Marketing", "/editor?profession=growth"],
       ["Finance / Ops", "/editor?template=role-finance-accounting"],

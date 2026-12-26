@@ -31,6 +31,16 @@ There is no server-side data store in the default build.
 4. Export (`src/components/ExportMenu*.tsx`, `src/lib/export.ts`) reuses the same document for
    HTML download, copy and print-to-PDF. Wide tables are split for print.
 
+## Original resume documents
+
+PDF and DOCX uploads are parsed by the self-hosted service in `services/resume-parser`. PyMuPDF
+returns a versioned model of positioned text, images, shapes, and links; DOCX is converted to PDF
+with LibreOffice first. PDF.js supplies exact extracted text and paragraph positions. The browser
+renders the original PDF on a canvas unchanged; selection and editing controls overlay the
+positioned text blocks, and only changed blocks are redrawn over the original. The resume is not
+reflowed into a Vizify theme. The uploaded source, preview, and updated model are kept in IndexedDB.
+Scanned PDFs are reported as unsupported until OCR is added.
+
 ## Views
 
 Each view lives under `src/lib/<view>/` and exposes a `build*Document(csv, css, …)` function.

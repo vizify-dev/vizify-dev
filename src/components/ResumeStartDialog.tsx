@@ -13,7 +13,10 @@ import {
 } from "@/lib/storage";
 import { toCsv as serializeRows } from "@/lib/csv-serialize";
 import { parseResume, toCsv as serializeResume } from "@/lib/resume/form";
-import { importResumeFileToCsv } from "@/lib/resume/import-file";
+import { importResumeFile as importResumeFileWithLayout } from "@/lib/resume/import-file";
+import { saveOriginalResumeDocument } from "@/lib/resume/original-pdf-storage";
+import type { ImportedOriginalResumeDocument } from "@/lib/resume/resume-parser-client";
+import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
 import {
   getProfessionResumeStyle,
   PROFESSION_PRESETS,
@@ -201,17 +204,18 @@ export default function ResumeStartDialog({
   });
   const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>("1 year");
   const [importedCsv, setImportedCsv] = useState("");
+  const [importedThemeId, setImportedThemeId] = useState("resume-plain");
   const [importedResume, setImportedResume] = useState<ReturnType<typeof parseResume> | null>(null);
+  const [importedOriginalDocument, setImportedOriginalDocument] =
+    useState<ImportedOriginalResumeDocument | null>(null);
   const [uploadedFileName, setUploadedFileName] = useState("");
   const [isImporting, setIsImporting] = useState(false);
   const [error, setError] = useState("");
-  const [guestLimitReached, setGuestLimitReached] = useState(false);
   const [savedProject, setSavedProject] = useState<GuestProject | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   function clearError() {
     setError("");
-    setGuestLimitReached(false);
   }
 
   function update(field: keyof ResumeStartDetails, value: string) {
@@ -243,7 +247,8 @@ export default function ResumeStartDialog({
     clearError();
     setIsImporting(true);
     try {
-      const csv = await importResumeFileToCsv(file);
+      const fileImport = await importResumeFileWithLayout(file);
+      const csv = fileImport.csv;
 
       const imported = parseResume(csv);
       const importedRole = details.role || imported.profile.title;
@@ -251,7 +256,9 @@ export default function ResumeStartDialog({
         (preset) => preset.label.toLowerCase() === importedRole.toLowerCase(),
       );
       setImportedCsv(csv);
+      setImportedThemeId(fileImport.themeId);
       setImportedResume(imported);
+      setImportedOriginalDocument(fileImport.originalDocument ?? null);
       setUploadedFileName(file.name);
       setProfessionChoice(matchingProfession?.id ?? (importedRole ? "other" : ""));
       setDetails((current) => ({
@@ -294,7 +301,9 @@ export default function ResumeStartDialog({
     setSource(nextSource);
     if (nextSource !== "upload") {
       setImportedCsv("");
+      setImportedThemeId("resume-plain");
       setImportedResume(null);
+      setImportedOriginalDocument(null);
       setUploadedFileName("");
     }
     clearError();
@@ -305,7 +314,7 @@ export default function ResumeStartDialog({
     fileInput.current?.click();
   }
 
-  function saveAndOpenInStudio() {
+  async function saveAndOpenInStudio() {
     clearError();
     if (!importedCsv && !details.role.trim()) {
       setError("Select a profession or enter a custom target job title before opening the studio.");
@@ -319,22 +328,41 @@ export default function ResumeStartDialog({
         name: `${details.name.trim() || preset?.label || "My"} Resume`,
         csv: importedCsv || createResumeCsv(details, preset),
         css: "",
-        themeId: "resume-plain",
+        themeId: importedCsv ? importedThemeId : "resume-plain",
         photo: "",
       });
 
     if (!project) {
       const reachedLimit = listGuestProjects().length >= GUEST_PROJECT_LIMIT;
-      setGuestLimitReached(reachedLimit);
-      setError(
-        reachedLimit
-          ? `You’ve reached the ${GUEST_PROJECT_LIMIT}-draft guest limit. Delete a draft from your dashboard or sign in to save another.`
-          : "Your draft could not be saved. Browser storage may be unavailable or full.",
-      );
+      if (reachedLimit) {
+        onClose();
+        router.push(guestProjectLimitSignInHref("/"));
+        return;
+      }
+      setError("Your draft could not be saved. Browser storage may be unavailable or full.");
       return;
     }
 
     setSavedProject(project);
+    if (importedOriginalDocument) {
+      try {
+        await saveOriginalResumeDocument(
+          project.id,
+          importedOriginalDocument.sourceFile,
+          importedOriginalDocument.previewFile,
+          importedOriginalDocument.document,
+          importedOriginalDocument.sourceFile.name,
+        );
+      } catch (saveError) {
+        setError(
+          saveError instanceof Error
+            ? `The resume was imported, but its original file could not be stored: ${saveError.message}`
+            : "The original file could not be stored. Please retry.",
+        );
+        return;
+      }
+    }
+
     if (preset && !persistResumeStyle(project.id, getProfessionResumeStyle(preset))) {
       setError("Your draft was saved, but its profession style could not be saved. Try again.");
       return;
@@ -357,7 +385,7 @@ export default function ResumeStartDialog({
       return;
     }
 
-    saveAndOpenInStudio();
+    void saveAndOpenInStudio();
   }
 
   const headings = ["Let's set up your resume", "Your details", "Preview & launch"];
@@ -398,14 +426,14 @@ export default function ResumeStartDialog({
                       <input
                         ref={fileInput}
                         type="file"
-                        accept="application/pdf,text/plain,.pdf,.txt"
+                        accept="application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,.pdf,.docx,.txt"
                         aria-label="Choose a resume file"
                         className="sr-only"
                         onChange={(event) => void importResumeFile(event)}
                       />
                       {(
                         [
-                          ["upload", "Upload my resume", "PDF or text"],
+                          ["upload", "Upload my resume", "PDF, DOCX, or text"],
                           ["fresh", "Start fresh", "Quick guided fill"],
                         ] as const
                       ).map(([sourceOption, label, hint]) => (
@@ -470,7 +498,7 @@ export default function ResumeStartDialog({
                         <p className="text-[12px] text-ink3">
                           {uploadedFileName
                             ? `Ready to preview: ${uploadedFileName}`
-                            : "Upload a PDF or text file to auto-fill and jump to preview."}
+                            : "Upload a PDF, DOCX, or text file to auto-fill and jump to preview."}
                         </p>
                         <Button
                           variant="outline"
@@ -721,18 +749,6 @@ export default function ResumeStartDialog({
                 <p role="alert" className="text-[12px] font-medium text-uber-negative">
                   {error}
                 </p>
-                {guestLimitReached && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      router.push("/dashboard");
-                    }}
-                    className="cursor-pointer text-[12px] font-medium text-ink underline underline-offset-2"
-                  >
-                    Manage drafts
-                  </button>
-                )}
               </div>
             )}
             <div className="flex shrink-0 items-center justify-between gap-3 border-t border-line px-4 py-3 sm:px-7">

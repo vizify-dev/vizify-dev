@@ -7,9 +7,11 @@ export type Project = { name: string; csv: string; css: string; theme_id: string
 export interface TailorDeps {
   getUser(req: Request): Promise<{ id: string } | null>;
   loadProject(userId: string, projectId: string): Promise<Project | null>;
-  /** Atomically takes one credit. Returns credits left, or null when none were available. */
-  consumeCredit(userId: string): Promise<number | null>;
-  refundCredit(userId: string): Promise<void>;
+  reserveSession(
+    userId: string,
+    idempotencyKey: string,
+  ): Promise<{ allowed: boolean; sessionId?: string; balance: number }>;
+  finishSession(userId: string, sessionId: string, succeeded: boolean): Promise<number>;
   saveVersion(
     userId: string,
     v: { name: string; csv: string; css: string; themeId: string | null },
@@ -33,7 +35,13 @@ export function makeTailorHandler(deps: TailorDeps) {
 
     const raw = await req.text();
     if (raw.length > MAX_BODY) return err(413, "TOO_LARGE", "Request too large");
-    let body: { projectId?: unknown; csv?: unknown; jobUrl?: unknown; jobText?: unknown };
+    let body: {
+      projectId?: unknown;
+      csv?: unknown;
+      jobUrl?: unknown;
+      jobText?: unknown;
+      idempotencyKey?: unknown;
+    };
     try {
       body = JSON.parse(raw);
     } catch {
@@ -75,15 +83,18 @@ export function makeTailorHandler(deps: TailorDeps) {
     }
     if (job.text.length < 100) return err(400, "BAD_REQUEST", "Job description is too short");
 
-    const left = await deps.consumeCredit(user.id);
-    if (left === null) return err(402, "NO_CREDITS", "No AI credits left");
+    const key = str(body.idempotencyKey) ?? crypto.randomUUID();
+    const reservation = await deps.reserveSession(user.id, `legacy-tailor:${key}`);
+    if (!reservation.allowed || !reservation.sessionId)
+      return err(402, "NO_CREDITS", "No AI credits left");
+    const { sessionId } = reservation;
 
     let result: TailorResult;
     try {
       result = await deps.tailor({ csv, job });
     } catch (e) {
       console.error("AI tailoring failed", e);
-      await deps.refundCredit(user.id);
+      await deps.finishSession(user.id, sessionId, false);
       if (e instanceof TailorError)
         return err(e.code === "INVALID_RESUME" ? 400 : 502, e.code, e.message);
       return err(502, "AI_FAILED", "AI request failed, credit refunded");
@@ -99,16 +110,18 @@ export function makeTailorHandler(deps: TailorDeps) {
         themeId,
       });
     } catch {
-      await deps.refundCredit(user.id);
+      await deps.finishSession(user.id, sessionId, false);
       return err(500, "SAVE_FAILED", "Could not save the new version, credit refunded");
     }
+
+    const creditsLeft = await deps.finishSession(user.id, sessionId, true);
 
     return Response.json({
       version,
       csv: result.csv,
       changes: result.changes,
       diff: result.diff,
-      creditsLeft: left,
+      creditsLeft,
     });
   };
 }

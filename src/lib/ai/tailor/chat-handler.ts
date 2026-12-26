@@ -4,15 +4,22 @@ import { ChatInputError, validateMessages, type ChatResult } from "./chat";
 import type { ChatMessage } from "./llm";
 import { validateTailored } from "./tailor";
 import { parseCsv } from "@/lib/csv-parser";
+import {
+  completeChatMessage,
+  finishCreditSession,
+  getCreditSession,
+  reserveChatMessage,
+  reserveCreditSession,
+  refundChatMessage,
+} from "@/lib/tailor/credits";
 
-export interface ChatDeps extends Pick<
-  TailorDeps,
-  "getUser" | "loadProject" | "consumeCredit" | "refundCredit" | "fetchJob"
-> {
+export interface ChatDeps extends Pick<TailorDeps, "getUser" | "loadProject" | "fetchJob"> {
   chat(input: {
     csv: string;
     messages: ChatMessage[];
     job?: { title?: string; text: string };
+    trustedEvidence?: string[];
+    apiKey?: string;
   }): Promise<ChatResult>;
 }
 export type ApplyDeps = Pick<TailorDeps, "getUser" | "loadProject" | "saveVersion">;
@@ -60,10 +67,21 @@ export function makeChatHandler(deps: ChatDeps) {
     let job: { title?: string; text: string } | undefined;
     const jobUrl = str(body.jobUrl),
       jobText = str(body.jobText);
+    const trustedEvidence = Array.isArray(body.trustedEvidence)
+      ? body.trustedEvidence
+          .filter(
+            (item): item is string =>
+              typeof item === "string" && item.trim().length >= 5 && item.length <= 500,
+          )
+          .slice(0, 10)
+      : [];
     if (jobText) {
       if (jobText.length > 20_000)
         return err(400, "BAD_REQUEST", "Job text too long (max 20,000 chars)");
-      job = { text: jobText.trim() };
+      const text = jobText.trim();
+      if (text.length < 20)
+        return err(400, "BAD_REQUEST", "Job description must be at least 20 characters");
+      job = { text, title: str(body.title) };
     } else if (jobUrl) {
       try {
         job = await deps.fetchJob(jobUrl);
@@ -74,15 +92,95 @@ export function makeChatHandler(deps: ChatDeps) {
       }
     }
 
-    const left = await deps.consumeCredit(user.id);
-    if (left === null) return err(402, "NO_CREDITS", "No AI credits left");
+    const key = str(body.idempotencyKey);
+    if (!key || key.length < 8 || key.length > 140)
+      return err(400, "BAD_REQUEST", "A valid idempotency key is required");
+    if (
+      body.apiKey !== undefined &&
+      (typeof body.apiKey !== "string" ||
+        body.apiKey.trim().length < 20 ||
+        body.apiKey.trim().length > 256)
+    )
+      return err(400, "BAD_REQUEST", "The API key is invalid");
+    const ownKey = typeof body.apiKey === "string" && body.apiKey.trim().length >= 20;
+    let sessionId = str(body.sessionId);
+    let newSession = false;
+    if (!sessionId) {
+      const session = await reserveCreditSession(user.id, `chat-session:${key}`, ownKey);
+      if (!session.allowed || !session.sessionId)
+        return Response.json(
+          { code: "NO_CREDITS", balance: session.balance, error: "You are out of Tailor credits." },
+          { status: 402 },
+        );
+      sessionId = session.sessionId;
+      newSession = Boolean(session.created);
+    }
+    let reserved: Awaited<ReturnType<typeof reserveChatMessage>>;
     try {
-      const result = await deps.chat({ csv, messages, job });
-      return Response.json({ ...result, creditsLeft: left });
+      reserved = await reserveChatMessage(
+        user.id,
+        sessionId,
+        key,
+        body.confirmExtraCredit === true,
+        ownKey,
+        newSession,
+      );
     } catch (e) {
-      await deps.refundCredit(user.id);
+      if (newSession) await finishCreditSession(user.id, sessionId, false);
+      throw e;
+    }
+    if (!reserved.allowed) {
+      if (reserved.code === "NEED_MESSAGE_CREDIT")
+        return Response.json(
+          {
+            code: reserved.code,
+            balance: reserved.balance,
+            messagesRemaining: 0,
+            error: "Use one credit for 10 more Ask Tru messages?",
+          },
+          { status: 409 },
+        );
+      if (newSession) await finishCreditSession(user.id, sessionId, false);
+      if (reserved.code === "NO_CREDITS")
+        return Response.json(
+          {
+            code: "NO_CREDITS",
+            balance: reserved.balance,
+            messagesRemaining: 0,
+            error: "You are out of Tailor credits.",
+          },
+          { status: 402 },
+        );
+      return Response.json(
+        {
+          code: reserved.code ?? "SESSION_UNAVAILABLE",
+          error: "This Tailor session is no longer available.",
+        },
+        { status: 409 },
+      );
+    }
+    if (reserved.replay && reserved.response) return Response.json(reserved.response);
+    try {
+      const result = await deps.chat({
+        csv,
+        messages,
+        job,
+        trustedEvidence,
+        ...(ownKey ? { apiKey: (body.apiKey as string).trim() } : {}),
+      });
+      const responseBody = {
+        ...result,
+        sessionId,
+        creditsLeft: reserved.balance,
+        balance: reserved.balance,
+        messagesRemaining: reserved.messagesRemaining ?? 0,
+      };
+      await completeChatMessage(user.id, key, responseBody);
+      return Response.json(responseBody);
+    } catch (e) {
+      await refundChatMessage(user.id, key);
       if (e instanceof ChatInputError) return err(400, "BAD_REQUEST", e.message);
-      return err(502, "AI_FAILED", "AI request failed, credit refunded");
+      return err(502, "AI_FAILED", "AI request failed. Your credit was refunded.");
     }
   };
 }
@@ -114,4 +212,17 @@ export function makeApplyHandler(deps: ApplyDeps) {
       return err(500, "SAVE_FAILED", "Could not save the new version");
     }
   };
+}
+
+export async function getChatSession(
+  req: Request,
+  getUser: ChatDeps["getUser"],
+): Promise<Response> {
+  const user = await getUser(req);
+  if (!user) return err(401, "UNAUTHENTICATED", "Sign in first");
+  const id = new URL(req.url).searchParams.get("sessionId");
+  if (!id || id.length > 64) return err(400, "BAD_REQUEST", "Provide a session id");
+  const session = await getCreditSession(user.id, id);
+  if (!session) return err(404, "NOT_FOUND", "Tailor session not found");
+  return Response.json(session);
 }

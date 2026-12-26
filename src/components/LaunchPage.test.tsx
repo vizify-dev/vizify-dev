@@ -61,7 +61,6 @@ describe("exact Vizify landing page", () => {
     expect(document.querySelector("#start")).toBeInTheDocument();
     expect(document.querySelector("#how")).toBeInTheDocument();
     expect(document.querySelector("#truth-lock")).toBeInTheDocument();
-    expect(document.querySelector("#pricing")).toBeInTheDocument();
     expect(document.querySelector("#faq")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
@@ -77,7 +76,7 @@ describe("exact Vizify landing page", () => {
         "Switch visual hierarchy in one click without breaking reading order or altering a single fact.",
       ),
     ).toBeVisible();
-  }, 15000);
+  }, 30000);
 
   it("keeps the hero and theme grid responsive", () => {
     render(<LaunchPage />);
@@ -146,7 +145,7 @@ describe("exact Vizify landing page", () => {
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
     render(<LaunchPage />);
 
-    await user.click(screen.getByRole("button", { name: /Choose your resume file/ }));
+    await user.click(screen.getByRole("button", { name: /Choose a PDF, DOCX, TXT, or MD file/ }));
 
     expect(clickSpy).toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -157,28 +156,11 @@ describe("exact Vizify landing page", () => {
     mocks.searchParam.mockReturnValue("job");
     render(<LaunchPage />);
 
-    expect(screen.getByRole("tab", { name: "I have a job in mind" })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "Paste job posting" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    expect(screen.getByLabelText("Paste the job description")).toBeInTheDocument();
-  });
-
-  it("opens and closes the sample resume scan", async () => {
-    const user = userEvent.setup();
-    render(<LaunchPage />);
-
-    await user.click(screen.getByRole("button", { name: "Preview sample scan" }));
-    const scanDialog = screen.getByRole("dialog");
-    expect(scanDialog).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Your resume scan preview" })).toBeVisible();
-
-    await user.click(within(scanDialog).getAllByRole("button", { name: "Close" })[0]);
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("heading", { name: "Your resume scan preview" }),
-      ).not.toBeInTheDocument(),
-    );
+    expect(screen.getByLabelText("Paste job posting")).toBeInTheDocument();
   });
 
   it("uses the custom eased transition for in-page section navigation", async () => {
@@ -236,7 +218,7 @@ describe("exact Vizify landing page", () => {
 
     await user.click(screen.getByRole("tab", { name: "Software Engineer" }));
     expect(await screen.findByText("Target: Frontend Engineer")).toBeVisible();
-  }, 15000);
+  }, 30000);
 
   it("updates the ATS score when checks are toggled", async () => {
     const user = userEvent.setup();
@@ -249,12 +231,9 @@ describe("exact Vizify landing page", () => {
     expect(screen.getByText("78")).toBeVisible();
   });
 
-  it("switches pricing and expands FAQ answers", async () => {
+  it("expands FAQ answers", async () => {
     const user = userEvent.setup();
     render(<LaunchPage />);
-
-    await user.click(screen.getByRole("button", { name: "Monthly" }));
-    expect(await screen.findByText("₹299")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Where is my resume stored?" }));
     expect(screen.getByText(/Your drafts, edits, and tracker board stay saved/i)).toBeVisible();

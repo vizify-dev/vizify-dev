@@ -13,6 +13,7 @@ import {
   putCss,
   putCsv,
   putPhoto,
+  isS3Configured,
 } from "@/lib/s3";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -47,20 +48,22 @@ export async function POST(req: Request, { params }: Ctx) {
   const sourceKey = src.s3_key ?? csvKey(user.id, id);
   let sourceCsv = src.csv;
   let sourceCss = src.css;
-  let sourcePhoto: string | null;
-  try {
-    const sourceEtag = await headCsv(sourceKey);
-    const [remoteCsv, remoteCss, photo] = await Promise.all([
-      sourceEtag ? getCsv(sourceKey) : Promise.resolve(null),
-      getCss(cssKey(sourceKey)),
-      getPhoto(photoKey(sourceKey)),
-    ]);
-    sourceCsv = remoteCsv?.text ?? sourceCsv;
-    sourceCss = remoteCss ?? sourceCss;
-    sourcePhoto = photo;
-  } catch (e) {
-    console.error("project duplicate: source files could not be loaded", e);
-    return Response.json({ error: "Could not load project files" }, { status: 502 });
+  let sourcePhoto: string | null = null;
+  if (isS3Configured()) {
+    try {
+      const sourceEtag = await headCsv(sourceKey);
+      const [remoteCsv, remoteCss, photo] = await Promise.all([
+        sourceEtag ? getCsv(sourceKey) : Promise.resolve(null),
+        getCss(cssKey(sourceKey)),
+        getPhoto(photoKey(sourceKey)),
+      ]);
+      sourceCsv = remoteCsv?.text ?? sourceCsv;
+      sourceCss = remoteCss ?? sourceCss;
+      sourcePhoto = photo;
+    } catch (e) {
+      console.error("project duplicate: source files could not be loaded", e);
+      return Response.json({ error: "Could not load project files" }, { status: 502 });
+    }
   }
 
   const { data, error } = await supabase
@@ -79,6 +82,8 @@ export async function POST(req: Request, { params }: Ctx) {
   if (error?.message.includes("project_limit_reached"))
     return Response.json({ error: "Project limit reached" }, { status: 403 });
   if (error) return Response.json({ error: "Failed" }, { status: 500 });
+
+  if (!isS3Configured()) return Response.json(toApi(data), { status: 201 });
 
   const targetKey = csvKey(user.id, data.id);
   try {

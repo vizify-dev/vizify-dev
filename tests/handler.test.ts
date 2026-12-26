@@ -39,9 +39,14 @@ function makeDeps(
       const p = db.projects.get(id);
       return p && p.user_id === uid ? p : null;
     },
-    consumeCredit: async () => (db.credits > 0 ? --db.credits : null),
-    refundCredit: async () => {
-      db.credits++;
+    reserveSession: async () => {
+      if (db.credits <= 0) return { allowed: false, balance: db.credits };
+      db.credits--;
+      return { allowed: true, sessionId: "session-1", balance: db.credits };
+    },
+    finishSession: async (_userId, _sessionId, succeeded) => {
+      if (!succeeded) db.credits++;
+      return db.credits;
     },
     saveVersion: async (uid, v) => {
       const id = `v${db.saved.length + 1}`;
@@ -228,7 +233,7 @@ describe("end-to-end over real HTTP (stub job site + stub Anthropic)", () => {
     expect(j.csv).toContain("NestJS");
     expect(seen.url).toBe("/v1/messages");
     expect(seen.headers["x-api-key"]).toBe("test-key");
-    expect(seen.headers["anthropic-version"]).toBe("2023-06-01");
+    expect(seen.headers["anthropic-version"]).toBe("2026-10-21");
     expect(seen.body.messages[0].content).toContain("<job_posting>");
     expect(seen.body.messages[0].content).toContain("Backend Engineer");
     expect(seen.body.messages[0].content).not.toContain("evil()");
