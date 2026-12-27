@@ -15,7 +15,6 @@ export default defineConfig({
     environment: "node",
     testTimeout: 30_000,
     maxWorkers: 8,
-    minWorkers: 1,
     setupFiles: ["./vitest.setup.ts"],
     exclude: [...configDefaults.exclude, "tests/e2e/**"],
     coverage: {
