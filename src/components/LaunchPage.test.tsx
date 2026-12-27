@@ -64,7 +64,7 @@ describe("exact Vizify landing page", () => {
     expect(document.querySelector("#faq")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
-        name: "Three clean styles. Every word stays ATS-safe.",
+        name: "Three clean styles. Keep your resume clear and ATS-friendly.",
       }),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Build with my facts" })).toBeVisible();
@@ -211,9 +211,7 @@ describe("exact Vizify landing page", () => {
 
     await user.click(screen.getByRole("tab", { name: /Board/ }));
     expect(
-      await screen.findByText(
-        "Track every saved role across five clear stages — Saved, Applied, Interview, Offer and Rejected — with drag-and-drop, interview round notes, and day-7 follow-up reminders.",
-      ),
+      await screen.findByRole("heading", { name: "Move every application forward." }),
     ).toBeVisible();
 
     await user.click(screen.getByRole("tab", { name: "Software Engineer" }));
@@ -236,6 +234,6 @@ describe("exact Vizify landing page", () => {
     render(<LaunchPage />);
 
     await user.click(screen.getByRole("button", { name: "Where is my resume stored?" }));
-    expect(screen.getByText(/Your drafts, edits, and tracker board stay saved/i)).toBeVisible();
+    expect(screen.getByText(/Guest resume drafts stay in your browser/i)).toBeVisible();
   }, 15000);
 });
