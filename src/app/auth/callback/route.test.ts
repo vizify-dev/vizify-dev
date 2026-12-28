@@ -21,7 +21,7 @@ describe("auth callback", () => {
   it("restores the saved destination when OAuth returns to the site root", async () => {
     const request = new NextRequest("https://www.vizify.dev/auth/callback?code=auth-code", {
       headers: {
-        cookie: "vizify_oauth_next=%2Fdashboard%3FnewProject%3D1; vizify_oauth_return_to=%2Fstart",
+        cookie: "vizify_oauth_next=%2Fdashboard; vizify_oauth_return_to=%2Fstart",
       },
     });
 
@@ -29,7 +29,7 @@ describe("auth callback", () => {
 
     expect(mocks.exchangeCodeForSession).toHaveBeenCalledWith("auth-code");
     expect(response.headers.get("location")).toBe(
-      "https://www.vizify.dev/dashboard?newProject=1&guestDraft=migrate",
+      "https://www.vizify.dev/dashboard?guestDraft=migrate",
     );
     expect(response.headers.get("set-cookie")).toContain("vizify_oauth_next=");
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");

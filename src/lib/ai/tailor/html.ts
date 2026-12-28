@@ -27,7 +27,17 @@ export function htmlToText(html: string): string {
     .trim();
 }
 
-export type JobPage = { title: string; text: string };
+export type JobPage = { title: string; text: string; company?: string };
+
+function readMeta(html: string, key: string): string {
+  for (const tag of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const attrs = tag[0];
+    const name = attrs.match(/\b(?:property|name)=["']([^"']+)["']/i)?.[1];
+    if (name?.toLowerCase() !== key.toLowerCase()) continue;
+    return decode(attrs.match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? "").trim();
+  }
+  return "";
+}
 
 function findJobPosting(node: unknown): Record<string, unknown> | null {
   if (Array.isArray(node)) {
@@ -48,7 +58,9 @@ function findJobPosting(node: unknown): Record<string, unknown> | null {
 
 /** Prefers schema.org JobPosting JSON-LD (clean), falls back to visible page text. */
 export function extractJob(html: string): JobPage {
-  const pageTitle = decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim();
+  const pageTitle =
+    readMeta(html, "og:title") ||
+    decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim();
   for (const m of html.matchAll(
     /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
   )) {
@@ -60,11 +72,17 @@ export function extractJob(html: string): JobPage {
         const text = [title, org && `Company: ${org}`, htmlToText(job.description as string)]
           .filter(Boolean)
           .join("\n");
-        return { title, text };
+        return { title, text, ...(org ? { company: org } : {}) };
       }
     } catch {
       /* invalid JSON-LD: try next block / fallback */
     }
   }
-  return { title: pageTitle, text: htmlToText(html) };
+  const content =
+    html.match(/<main\b[^>]*>[\s\S]*?<\/main>/i)?.[0] ??
+    html.match(/<article\b[^>]*>[\s\S]*?<\/article>/i)?.[0] ??
+    html;
+  const text = htmlToText(content) || readMeta(html, "description");
+  const company = readMeta(html, "og:site_name");
+  return { title: pageTitle, text, ...(company ? { company } : {}) };
 }

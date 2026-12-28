@@ -161,28 +161,6 @@ function splitWideTable(doc: Document, maxWidth = 980): void {
   originalContainer.remove();
 }
 
-function getResumePageSize(doc: Document): { widthMm: number; heightMm: number } {
-  const styles = doc.querySelector("#resume-styles")?.textContent ?? "";
-  const pageRules = Array.from(styles.matchAll(/@page\b[^{}]*\{([^{}]*)\}/gi)).reverse();
-  const paperSizes = {
-    A4: [210, 297],
-    Letter: [215.9, 279.4],
-  } as const;
-
-  for (const [, declarations] of pageRules) {
-    const size = /\bsize\s*:\s*(A4|Letter)\s*(portrait|landscape)?/i.exec(declarations);
-    if (!size) continue;
-
-    const paper = size[1].toLowerCase() === "letter" ? paperSizes.Letter : paperSizes.A4;
-    const landscape = size[2]?.toLowerCase() === "landscape";
-    return landscape
-      ? { widthMm: paper[1], heightMm: paper[0] }
-      : { widthMm: paper[0], heightMm: paper[1] };
-  }
-
-  return { widthMm: 210, heightMm: 297 };
-}
-
 /** Prints a static HTML document from a hidden frame (user picks "Save as PDF"). */
 export function printHtml(
   html: string,
@@ -207,11 +185,61 @@ export function printHtml(
     };
     if (!win) return cleanup();
     try {
-      const pageSize = fitResumeToPage ? getResumePageSize(win.document) : undefined;
-      if (pageSize) {
-        frame.style.width = `${pageSize.widthMm}mm`;
-        frame.style.height = `${pageSize.heightMm}mm`;
+      if (fitResumeToPage) {
+        frame.style.width = "210mm";
+        frame.style.height = "297mm";
         win.document.documentElement.classList.add("is-printing");
+        const resumeStyles = win.document.querySelector<HTMLStyleElement>("#resume-styles");
+        if (resumeStyles) {
+          resumeStyles.textContent += `
+@page { size: A4 portrait; margin: 0; }
+@media print {
+  *, *::before, *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    overflow: hidden !important;
+  }
+  .resume {
+    box-sizing: border-box !important;
+    width: 210mm !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    transform-origin: top left !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .resume .r-entry, .resume .ats-entry {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}`;
+          resumeStyles.textContent += `
+.resume.is-print-compact .r-head {
+  padding: 24px 32px 12px !important;
+}
+.resume.is-print-compact .r-body {
+  padding: 8px 32px 16px !important;
+}
+.resume.is-print-compact .r-sec {
+  margin-top: 16px !important;
+}
+.resume.is-print-compact .r-entry,
+.resume.is-print-compact .ats-entry {
+  margin-bottom: 8px !important;
+}
+.resume.is-print-compact .r-sec h2 {
+  margin-bottom: 6px !important;
+}`;
+        }
       }
       await Promise.race([
         win.document.fonts.ready,
@@ -220,28 +248,51 @@ export function printHtml(
       await Promise.all(
         Array.from(win.document.images).map((image) => image.decode().catch(() => {})),
       );
-      if (pageSize) {
+      if (fitResumeToPage) {
         const resume = win.document.querySelector<HTMLElement>(".resume");
         if (resume) {
+          resume.style.setProperty("box-sizing", "border-box", "important");
+          resume.style.setProperty("width", "210mm", "important");
+          resume.style.setProperty("max-width", "none", "important");
+          resume.style.setProperty("min-height", "0", "important");
+          resume.style.setProperty("height", "auto", "important");
+          resume.style.setProperty("margin", "0", "important");
           if (resume.classList.contains("resume--uiux")) {
             resume.classList.add("is-printing");
           }
-          const pageWidth = (pageSize.widthMm * 96) / 25.4;
-          const pageHeight = (pageSize.heightMm * 96) / 25.4;
-          const contentWidth = Math.max(resume.offsetWidth, resume.scrollWidth);
-          const contentHeight = Math.max(resume.offsetHeight, resume.scrollHeight);
-          const isAtsResume = resume.classList.contains("resume--ats");
-          const measuredZoom = Math.min(
-            1,
-            (pageWidth * 0.985) / contentWidth,
-            (pageHeight * 0.985) / contentHeight,
-          );
-          const zoom = isAtsResume ? Math.max(0.85, measuredZoom) : measuredZoom;
-          resume.style.zoom = String(zoom);
-          if (!isAtsResume) {
-            const pageWidthAtZoom = `${pageSize.widthMm / zoom}mm`;
-            resume.style.setProperty("width", pageWidthAtZoom, "important");
-            resume.style.setProperty("max-width", pageWidthAtZoom, "important");
+          const pageWidth = (210 * 96) / 25.4;
+          const pageHeight = (297 * 96) / 25.4;
+          const measureScale = () => {
+            const contentWidth = Math.max(resume.scrollWidth, resume.offsetWidth);
+            const contentHeight = Math.max(resume.scrollHeight, resume.offsetHeight);
+            return Math.min(
+              1,
+              contentWidth > 0 ? pageWidth / contentWidth : 1,
+              contentHeight > 0 ? pageHeight / contentHeight : 1,
+            );
+          };
+          let scale = measureScale();
+          if (scale < 0.94) {
+            resume.classList.add("is-print-compact");
+            scale = measureScale();
+          }
+          let safeScale = Math.max(0.01, scale);
+          const applyScale = () => {
+            const unscaledPageWidth = `${210 / safeScale}mm`;
+            resume.style.setProperty("width", unscaledPageWidth, "important");
+            resume.style.setProperty("max-width", unscaledPageWidth, "important");
+            resume.style.zoom = String(safeScale);
+          };
+          applyScale();
+
+          // Recheck after applying zoom and the compensated width. Those changes
+          // can alter wrapping, so the pre-zoom scrollHeight alone can miss a
+          // final line or footer and the print page would clip it.
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            const visualBottom = resume.getBoundingClientRect().bottom;
+            if (!visualBottom || visualBottom <= pageHeight - 4) break;
+            safeScale *= Math.max(0.5, (pageHeight - 8) / visualBottom);
+            applyScale();
           }
         }
       }

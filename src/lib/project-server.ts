@@ -49,6 +49,18 @@ export async function readProjectForUser(
   }
   if (!data) return null;
 
+  // The project row keeps the current CSV/CSS as a fallback. Local and
+  // preview deployments can therefore open saved projects without S3.
+  if (!process.env.S3_BUCKET) {
+    return {
+      ...toApi(data),
+      csv: data.csv,
+      css: data.css,
+      photo: null,
+      etag: data.s3_etag,
+    };
+  }
+
   const key = data.s3_key ?? csvKey(userId, projectId);
   try {
     const [remoteCsv, remoteCss, photo] = await Promise.all([

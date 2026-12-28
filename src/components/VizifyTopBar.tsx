@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Logo from "@/components/Logo";
@@ -20,7 +20,6 @@ interface VizifyTopBarProps {
   activeView?: HeaderView;
   variant?: "resume" | "landing";
   onNavigate: (view: "home" | "resume" | "board") => void;
-  onTailorJob: () => void;
   onHowItWorks?: () => void;
   onStartResume?: () => void;
 }
@@ -41,18 +40,40 @@ export function VizifyTopBar({
   activeView,
   variant = "resume",
   onNavigate,
-  onTailorJob,
   onHowItWorks,
   onStartResume,
 }: VizifyTopBarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { user } = useUser();
+  const pendingTailorRef = useRef(false);
+  const router = useRouter();
+  const { user, loading: userLoading } = useUser();
   const [resumeLink, setResumeLink] = useState({ userId: "", href: "/editor" });
   const activeResumeHref = user?.id === resumeLink.userId ? resumeLink.href : "/editor";
+  const activeProjectId =
+    user?.id === resumeLink.userId ? resumeLink.href.match(/^\/editor\/([^?]+)/)?.[1] : undefined;
   const pathname = usePathname();
   const navItems = variant === "landing" ? LANDING_NAV_ITEMS : RESUME_NAV_ITEMS;
   const returnPath = pathname || "/start";
   const signInHref = `/sign-in?next=${encodeURIComponent(returnPath)}&returnTo=${encodeURIComponent(returnPath)}`;
+  const tailorTarget = activeProjectId ? `/tailor?projectId=${activeProjectId}` : "/tailor";
+  const tailorSignInHref = `/sign-in?${new URLSearchParams({
+    next: tailorTarget,
+    returnTo: returnPath,
+    reason: "tailor_requires_sign_in",
+  }).toString()}`;
+
+  const handleTailorJob = () => {
+    setMobileOpen(false);
+    if (userLoading) {
+      pendingTailorRef.current = true;
+      return;
+    }
+    if (!user) {
+      router.push(tailorSignInHref);
+      return;
+    }
+    router.push(tailorTarget);
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -76,10 +97,17 @@ export function VizifyTopBar({
     };
   }, [user]);
 
+  useEffect(() => {
+    if (!pendingTailorRef.current || userLoading) return;
+    pendingTailorRef.current = false;
+    if (user) router.push(tailorTarget);
+    else router.push(tailorSignInHref);
+  }, [router, tailorSignInHref, tailorTarget, user, userLoading]);
+
   const handleNav = (view: HeaderAction) => {
     setMobileOpen(false);
     if (view === "tailor") {
-      onTailorJob();
+      handleTailorJob();
     } else if (view === "how") {
       onHowItWorks?.();
     } else {
@@ -101,7 +129,7 @@ export function VizifyTopBar({
 
         <nav
           aria-label="Primary navigation"
-          className="hidden h-full items-center gap-5 md:flex lg:gap-8"
+          className="hidden h-full items-center gap-5 lg:flex lg:gap-8"
         >
           {navItems.map((item) => {
             const active = activeView === item.id;
@@ -129,11 +157,13 @@ export function VizifyTopBar({
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
-          {user && variant !== "landing" ? (
+          {userLoading && variant !== "landing" ? (
+            <span aria-hidden="true" className="hidden h-10 w-[230px] lg:block" />
+          ) : user && variant !== "landing" ? (
             <>
               <Link
                 href="/dashboard"
-                className="hidden min-h-[42px] items-center rounded-full px-4 text-[14px] font-medium text-[#526077] transition-colors hover:bg-white/75 hover:text-[#0B1220] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245B6C] sm:inline-flex"
+                className="hidden min-h-[42px] items-center rounded-full px-4 text-[14px] font-medium text-[#526077] transition-colors hover:bg-white/75 hover:text-[#0B1220] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245B6C] lg:inline-flex"
               >
                 My Resumes
               </Link>
@@ -147,7 +177,7 @@ export function VizifyTopBar({
           ) : variant !== "landing" ? (
             <Link
               href={signInHref}
-              className="hidden rounded-lg px-3 py-2 text-[14px] font-medium text-[#526077] transition-colors hover:bg-white/70 hover:text-[#0B1220] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245B6C] md:inline-flex"
+              className="hidden rounded-lg px-3 py-2 text-[14px] font-medium text-[#526077] transition-colors hover:bg-white/70 hover:text-[#0B1220] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245B6C] lg:inline-flex"
             >
               Sign in
             </Link>
@@ -157,9 +187,9 @@ export function VizifyTopBar({
             onClick={() => {
               setMobileOpen(false);
               if (variant === "landing") onStartResume?.();
-              else onTailorJob();
+              else handleTailorJob();
             }}
-            className="hidden min-h-10 items-center justify-center gap-2 rounded-full bg-[#0B1220] px-5 text-[13px] font-semibold text-white shadow-sm transition hover:-translate-y-px hover:bg-[#1E293B] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245B6C] md:inline-flex"
+            className="hidden min-h-10 items-center justify-center gap-2 rounded-full bg-[#0B1220] px-5 text-[13px] font-semibold text-white shadow-sm transition hover:-translate-y-px hover:bg-[#1E293B] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245B6C] lg:inline-flex"
           >
             <span>{variant === "landing" ? "Build my resume" : "Tailor a job"}</span>
             <ArrowRight className="h-4 w-4" />
@@ -172,7 +202,7 @@ export function VizifyTopBar({
             aria-controls="header-navigation-drawer"
             onClick={() => setMobileOpen((prev) => !prev)}
             style={{ outline: "none" }}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#0B1220] hover:bg-[#F2F4FA] cursor-pointer md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#0B1220] hover:bg-[#F2F4FA] cursor-pointer lg:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -211,7 +241,16 @@ export function VizifyTopBar({
 
               {variant !== "landing" ? (
                 <>
-                  {!user ? (
+                  {user ? (
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setMobileOpen(false)}
+                      className="mt-1 flex min-h-11 w-full items-center rounded-lg px-3.5 text-[15px] font-medium text-[#526077] transition-colors hover:bg-[#F7F8FC] hover:text-[#0B1220]"
+                    >
+                      My Resumes
+                    </Link>
+                  ) : null}
+                  {!user && !userLoading ? (
                     <Link
                       href={signInHref}
                       onClick={() => setMobileOpen(false)}
@@ -224,7 +263,7 @@ export function VizifyTopBar({
                     type="button"
                     onClick={() => {
                       setMobileOpen(false);
-                      onTailorJob();
+                      handleTailorJob();
                     }}
                     className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0B1220] px-4 text-[14px] font-semibold text-white shadow-sm transition hover:bg-[#1E293B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245B6C]"
                   >

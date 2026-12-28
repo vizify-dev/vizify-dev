@@ -16,8 +16,10 @@ vi.mock("./templates.html", () => ({
     <template data-template="name"><!-- VALUE --></template>
     <template data-template="role"><!-- VALUE --></template>
     <template data-template="header"><header<!-- BLOCK_ATTRS -->><!-- PHOTO --><!-- IDENTITY --><!-- CONTACTS --><!-- DECORATIONS --></header></template>
+    <template data-template="photo"><img class="r-photo" src="<!-- SRC -->" alt=""></template>
     <template data-template="identity"><!-- NAME --><!-- ROLE --></template>
     <template data-template="article-default"><article class="resume"><!-- HEADER --><div class="r-body"><!-- CONTACT_SECTION --><!-- BODY --></div></article></template>
+    <template data-template="article-executive"><article class="resume resume--executive"><!-- HEADER --><div class="r-body"><!-- BODY --></div></article></template>
     <template data-template="contact-list"><ul class="r-contact"<!-- BLOCK_ATTRS -->><!-- ITEMS --></ul></template>
     <template data-template="contact-item"><!-- ICON --><!-- VALUE --></template>
     <template data-template="contact-section"><section<!-- BLOCK_ATTRS -->><!-- NAME --><!-- ITEMS --></section></template>
@@ -52,6 +54,30 @@ import {
 } from "./index";
 
 describe("resume themes", () => {
+  it("embeds the selected theme, layout, and photo for CSV and guided documents", () => {
+    const csv = `section,title,subtitle,date,details\nName,Ada Lovelace,Engineer,,\nSkills,,,,TypeScript|Python`;
+    const photo = "https://example.com/resume-photo.jpg";
+    const guidedSkillsCss = `\n.resume .r-skills { display: flex !important; flex-wrap: wrap !important; }`;
+
+    for (const theme of loadResumeThemes()) {
+      const layout = theme.ats ? "ats" : theme.id === "resume-boardroom" ? "executive" : undefined;
+      const formCss = applyResumeStyle(theme.css, DEFAULT_RESUME_STYLE);
+      const documents = [
+        buildResumeDocument(csv, theme.css, photo, layout),
+        buildResumeDocument(csv, `${formCss}${guidedSkillsCss}`, photo, layout),
+      ];
+
+      for (const html of documents) {
+        expect(html).toContain(`data-layout="${layout ?? ""}"`);
+        expect(html).toContain(theme.ats ? 'class="resume resume--ats"' : 'class="resume');
+        expect(html).toContain(theme.ats ? theme.css.slice(0, 80) : ".resume");
+        if (!theme.ats) expect(html).toContain(`src="${photo}"`);
+      }
+
+      expect(documents[1]).toContain(guidedSkillsCss.trim());
+    }
+  });
+
   it("starts with the Software Engineer profession template", () => {
     const rows = parseCsv(DEFAULT_RESUME_CSV);
 

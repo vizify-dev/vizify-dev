@@ -27,6 +27,29 @@ const ESC: Record<string, string> = {
   '"': "&quot;",
   "'": "&#39;",
 };
+const CATEGORIZED_SKILLS_CSS = `
+.resume ul.r-skills--categorized {
+  display: block !important;
+  columns: 1 !important;
+  column-count: 1 !important;
+  list-style: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.resume ul.r-skills--categorized > li {
+  display: block !important;
+  list-style: none !important;
+  margin: 0 0 2px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  font: inherit !important;
+  line-height: inherit !important;
+  break-inside: avoid !important;
+}`;
 const esc = (value: string) => value.replace(/[&<>"']/g, (character) => ESC[character]);
 const splitWithIndices = (value: string) =>
   value
@@ -700,6 +723,7 @@ window.addEventListener("message", function(event) {
       "\\n#resume-content .resume .r-text, #resume-content .resume .r-bullets li, #resume-content .resume .r-list li, #resume-content .resume .r-contact li, #resume-content .resume .r-clist li { overflow-wrap: anywhere !important; }" +
       "\\n#resume-content .resume .r-contact { flex-wrap: wrap !important; }" +
       "\\n#resume-content .resume .r-contact li { white-space: normal !important; }" +
+      "\\n" + ${JSON.stringify(CATEGORIZED_SKILLS_CSS)} +
       "\\n@media (prefers-reduced-motion: no-preference) { .resume, .resume * { transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, font-size 180ms ease, line-height 180ms ease; } }";
   }
   if (typeof event.data.layout === "string") document.body.dataset.layout = event.data.layout;
@@ -932,29 +956,55 @@ function renderSection(
       ? `<div data-vizify-edit-container="${sectionId}-body" style="display:contents">${paragraphs}</div>`
       : paragraphs;
   } else if (kind === "skills") {
+    const hasSkillCategories = items.some(({ value }) => /^.+:\s*$/.test(value));
+    const skillGroups: Array<{
+      label?: { value: string; row: Row; index: number };
+      skills: typeof items;
+    }> = [];
+    for (const item of items) {
+      if (/^.+:\s*$/.test(item.value)) skillGroups.push({ label: item, skills: [] });
+      else if (skillGroups.length) skillGroups[skillGroups.length - 1]!.skills.push(item);
+      else skillGroups.push({ skills: [item] });
+    }
+    const renderedSkills = skillGroups
+      .map(({ label, skills }) => {
+        const labelHtml = label
+          ? `<strong>${editableValue(label.row, "details", esc(label.value), withBlocks, label.index)}</strong> `
+          : "";
+        const skillsHtml = skills
+          .map(({ value, row, index }) =>
+            editableValue(row, "details", esc(value), withBlocks, index),
+          )
+          .join(", ");
+        return render("skill", { VALUE: `${labelHtml}${skillsHtml}` });
+      })
+      .join("");
     body = render("skills", {
       BLOCK_ATTRS: blockAttributes(withBlocks, `${sectionId}-body`, "skills-body", sectionId, 0),
-      ITEMS: items
-        .map(({ value, row, index }) => {
-          const match = /^(.*?)\s+(\d{1,3})%$/.exec(value);
-          if (layout === "graphic" && match) {
-            return render("graphic-skill", {
-              NAME: editableValue(
-                row,
-                "details",
-                esc(match[1]),
-                withBlocks,
-                index,
-                value.slice(match[1].length),
-              ),
-              SCORE: match[2],
-            });
-          }
-          return render("skill", {
-            VALUE: editableValue(row, "details", esc(value), withBlocks, index),
-          });
-        })
-        .join(""),
+      SKILLS_CLASS: hasSkillCategories ? " r-skills--categorized" : "",
+      ITEMS: hasSkillCategories
+        ? renderedSkills
+        : items
+            .map(({ value, row, index }) => {
+              const match = /^(.*?)\s+(\d{1,3})%$/.exec(value);
+              if (layout === "graphic" && match) {
+                return render("graphic-skill", {
+                  NAME: editableValue(
+                    row,
+                    "details",
+                    esc(match[1]),
+                    withBlocks,
+                    index,
+                    value.slice(match[1].length),
+                  ),
+                  SCORE: match[2],
+                });
+              }
+              return render("skill", {
+                VALUE: editableValue(row, "details", esc(value), withBlocks, index),
+              });
+            })
+            .join(""),
     });
   } else if (kind === "languages" && layout === "graphic") {
     body = render("languages", {
@@ -1392,7 +1442,7 @@ export function buildResumeDocument(
 ): string {
   const safeCss = css.replace(/<\/style/gi, "<\\/style");
   return render("document", {
-    RESUME_CSS: safeCss,
+    RESUME_CSS: `${safeCss}\n${CATEGORIZED_SKILLS_CSS}`,
     FONT_STYLESHEET: layout === "ats" ? "" : `<link rel="stylesheet" href="${RESUME_FONTS_URL}">`,
     LAYOUT: layout ?? "",
     RESUME: resumeToHtml(csv, photo, layout, fallbackPhoto),

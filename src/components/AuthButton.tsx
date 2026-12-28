@@ -103,7 +103,9 @@ export default function AuthButton({
             {initials}
           </span>
           {appearance === "light" ? (
-            <span className="max-w-[128px] truncate text-[13px] font-semibold">{displayName}</span>
+            <span className="hidden max-w-[128px] truncate text-[13px] font-semibold min-[480px]:inline">
+              {displayName}
+            </span>
           ) : null}
           <svg
             viewBox="0 0 16 16"

@@ -25,7 +25,7 @@ describe("groupPrintableColumns", () => {
 });
 
 describe("printHtml", () => {
-  it("waits for images, scales long resumes to one page, and sets the PDF title", async () => {
+  it("waits for fonts and images, keeps the styled resume on one A4 page, and sets the PDF title", async () => {
     const resume = document.createElement("article");
     resume.className = "resume";
     Object.defineProperties(resume, {
@@ -33,6 +33,10 @@ describe("printHtml", () => {
       offsetHeight: { value: 2000 },
       scrollWidth: { value: 2700 },
       scrollHeight: { value: 2000 },
+    });
+    vi.spyOn(resume, "getBoundingClientRect").mockImplementation(() => {
+      const height = Number(resume.style.zoom) * 2400;
+      return { top: 0, bottom: height, height } as DOMRect;
     });
     const styles = document.createElement("style");
     styles.textContent = "@page { size: Letter landscape; }";
@@ -44,7 +48,10 @@ describe("printHtml", () => {
     });
     const decodeImage = vi.fn(() => imageDecoded);
     const previousTitle = document.title;
-    const fontsReady = Promise.resolve();
+    let resolveFonts: (() => void) | undefined;
+    const fontsReady = new Promise<void>((resolve) => {
+      resolveFonts = resolve;
+    });
     const contentWindow = {
       document: {
         documentElement: {
@@ -81,6 +88,9 @@ describe("printHtml", () => {
     const loadPromise = frame?.onload?.call(frame, new Event("load"));
     await Promise.resolve();
     expect(print).not.toHaveBeenCalled();
+    resolveFonts?.();
+    await Promise.resolve();
+    expect(print).not.toHaveBeenCalled();
     resolveImage?.();
     await loadPromise;
 
@@ -88,15 +98,19 @@ describe("printHtml", () => {
     expect(contentWindow.document.documentElement.classList.add).toHaveBeenCalledWith(
       "is-printing",
     );
-    const expectedZoom = (((279.4 * 96) / 25.4) * 0.985) / 2700;
-    expect(Number(resume.style.zoom)).toBeCloseTo(expectedZoom);
-    expect(Number(resume.style.zoom)).toBeLessThan(0.75);
-    expect(Number.parseFloat(resume.style.width)).toBeCloseTo(279.4 / expectedZoom);
-    expect(Number.parseFloat(resume.style.maxWidth)).toBeCloseTo(279.4 / expectedZoom);
+    expect(Number(resume.style.zoom)).toBeLessThan((210 * 96) / 25.4 / 2700);
+    expect(Number(resume.style.zoom) * 2400).toBeLessThanOrEqual((297 * 96) / 25.4 - 4);
+    expect(Number.parseFloat(resume.style.width)).toBeCloseTo(210 / Number(resume.style.zoom), 2);
     expect(resume.style.width).toMatch(/mm$/);
-    expect(frame?.style.width).toBe("279.4mm");
-    expect(frame?.style.height).toBe("215.9mm");
+    expect(resume.style.maxWidth).toBe(resume.style.width);
     expect(resume.style.getPropertyPriority("width")).toBe("important");
+    expect(frame?.style.width).toBe("210mm");
+    expect(frame?.style.height).toBe("297mm");
+    expect(styles.textContent).toContain("@page { size: A4 portrait; margin: 0; }");
+    expect(styles.textContent).toContain("print-color-adjust: exact !important");
+    expect(styles.textContent).toContain("page-break-inside: avoid !important");
+    expect(styles.textContent).toContain(".resume.is-print-compact .r-body");
+    expect(resume.classList.contains("is-print-compact")).toBe(true);
     expect(document.title).toBe("resume");
     expect(contentWindow.addEventListener).toHaveBeenCalledWith(
       "afterprint",
@@ -111,7 +125,7 @@ describe("printHtml", () => {
     vi.restoreAllMocks();
   });
 
-  it("keeps ATS print zoom at or above 85% without overriding the content width", async () => {
+  it("scales an ATS resume to one A4 page", async () => {
     const resume = document.createElement("article");
     resume.className = "resume resume--ats";
     Object.defineProperties(resume, {
@@ -148,9 +162,10 @@ describe("printHtml", () => {
     printHtml("<html></html>", { fitResumeToPage: true });
     await frame?.onload?.call(frame, new Event("load"));
 
-    expect(Number(resume.style.zoom)).toBe(0.85);
-    expect(resume.style.width).toBe("");
-    expect(resume.style.maxWidth).toBe("");
+    expect(Number(resume.style.zoom)).toBeCloseTo((297 * 96) / 25.4 / 2400, 3);
+    expect(Number.parseFloat(resume.style.width)).toBeCloseTo(210 / Number(resume.style.zoom), 2);
+    expect(resume.style.width).toMatch(/mm$/);
+    expect(resume.style.maxWidth).toBe(resume.style.width);
     expect(print).toHaveBeenCalledOnce();
     vi.runAllTimers();
     vi.useRealTimers();

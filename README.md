@@ -214,11 +214,22 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 The development and production build commands automatically compile the interactive iframe runtimes through the configured predev and prebuild scripts.
 
+### Original PDF and DOCX previews
+
+The original-layout upload flow uses the self-hosted parser in
+[services/resume-parser](./services/resume-parser/README.md). Run it with Docker before uploading
+a PDF or DOCX in development. It converts DOCX with LibreOffice and returns a positioned document
+model; the editor displays the original PDF unchanged and overlays editing controls only on text
+blocks the user changes. Double-click a block to edit it and use the selection toolbar to adjust
+its basic formatting. Edits are saved with the local project. The resume is not reflowed into a
+Vizify theme.
+
 ---
 
 ## Environment Variables
 
-Vizify works locally without environment variables.
+Vizify's core editor works locally without environment variables. Original PDF/DOCX uploads need
+the parser service described above.
 
 To enable optional features, copy the example environment file:
 

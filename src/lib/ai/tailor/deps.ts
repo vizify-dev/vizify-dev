@@ -4,6 +4,7 @@ import { fetchJobPage } from "./job-fetch";
 import { createLlmFromEnv } from "./llm";
 import { tailorResume } from "./tailor";
 import type { TailorDeps } from "./handler";
+import { finishCreditSession, reserveCreditSession } from "@/lib/tailor/credits";
 
 const admin = () =>
   createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -11,8 +12,13 @@ const admin = () =>
   });
 
 export function prodDeps(): TailorDeps {
-  const llm = createLlmFromEnv();
   return {
+    async reserveSession(userId, idempotencyKey) {
+      return reserveCreditSession(userId, idempotencyKey);
+    },
+    async finishSession(userId, sessionId, succeeded) {
+      return finishCreditSession(userId, sessionId, succeeded);
+    },
     async getUser() {
       const sb = await createServerClient();
       const { data, error } = await sb.auth.getUser();
@@ -29,15 +35,6 @@ export function prodDeps(): TailorDeps {
         .maybeSingle();
       if (error) throw error;
       return data;
-    },
-    async consumeCredit(userId) {
-      const { data, error } = await admin().rpc("consume_ai_credit", { p_user: userId });
-      if (error) throw error;
-      return data as number | null;
-    },
-    async refundCredit(userId) {
-      const { error } = await admin().rpc("refund_ai_credit", { p_user: userId });
-      if (error) throw error;
     },
     async saveVersion(userId, v) {
       const { data, error } = await admin()
@@ -56,6 +53,6 @@ export function prodDeps(): TailorDeps {
       return data;
     },
     fetchJob: (url) => fetchJobPage(url),
-    tailor: (input) => tailorResume(input, { llm }),
+    tailor: (input) => tailorResume(input, { llm: createLlmFromEnv() }),
   };
 }

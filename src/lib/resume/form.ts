@@ -1057,10 +1057,5 @@ html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executiv
   font-size: calc(var(--resume-text-size) * 0.9) !important;
 }
 ${style.customCss}
-@media print {
- .resume {
-   background-color: #fff !important;
-   background-image: none !important;
- }
-}`;
+`;
 }

@@ -17,6 +17,7 @@ const ERROR_CODE_MESSAGES: Record<string, string> = {
 const REASON_MESSAGES: Record<string, string> = {
   sign_in_required: "Sign in to view and manage your saved resumes.",
   auth_required: "Sign in to open this project.",
+  tailor_requires_sign_in: "Sign in to use AI Tailor for a job.",
   project_limit_reached:
     "You’ve reached the 3-draft guest limit. Sign in to keep your drafts and create more resumes.",
 };
@@ -83,7 +84,10 @@ export default function SignIn({
   initialErrorCode?: string;
   reason?: string;
 } = {}) {
-  const supabase = createClient();
+  const supabaseConfigured = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  );
+  const supabase = supabaseConfigured ? createClient() : null;
   const [mode, setMode] = useState<"in" | "up">("in");
   const [show, setShow] = useState(false);
   const [name, setName] = useState("");
@@ -133,6 +137,7 @@ export default function SignIn({
   }
 
   async function google() {
+    if (!supabase) return;
     setError("");
     clearGuestModeSession();
     const destination = getDestination();
@@ -145,6 +150,7 @@ export default function SignIn({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!supabase) return;
     setError("");
     setInfo("");
     if (newProjectIntent) {
@@ -287,6 +293,14 @@ export default function SignIn({
                 {reasonMessage}
               </p>
             )}
+            {!supabaseConfigured && (
+              <p
+                role="alert"
+                className="mt-[12px] rounded-[8px] border border-amber-200 bg-amber-50 px-[12px] py-[10px] text-[13px] text-amber-900"
+              >
+                Sign-in is unavailable because Supabase is not configured for this deployment.
+              </p>
+            )}
             {/* Auth callback error banner */}
             {error && !info && (
               <div
@@ -307,6 +321,7 @@ export default function SignIn({
               type="button"
               className={`mt-[24px] flex h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[9px] text-[14px] font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245B6C] sm:gap-[12px] ${"bg-[#0B1220] hover:bg-[#1E293B]"}`}
               onClick={google}
+              disabled={!supabaseConfigured}
             >
               <GoogleIcon />
               <span className="whitespace-nowrap">Continue with Google</span>
@@ -407,7 +422,7 @@ export default function SignIn({
 
               <button
                 type="submit"
-                disabled={busy || !email || (!newProjectIntent && !password)}
+                disabled={!supabaseConfigured || busy || !email || (!newProjectIntent && !password)}
                 className="mt-[18px] flex h-[46px] w-full cursor-pointer items-center justify-center gap-[8px] rounded-[9px] border border-[#245B6C] bg-white text-[14px] font-semibold text-[#0B1220] transition-colors hover:bg-[#eaf3f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245B6C] disabled:cursor-default disabled:opacity-50"
               >
                 {busy

@@ -353,7 +353,7 @@ Contact,,,,https://www.linkedin.com/in/jordan`);
     expect(css).toContain('.resume .r-sec[data-s="experience"] { display: none !important; }');
     expect(css).toContain("line-height: var(--resume-line-height) !important;");
     expect(css).toContain(".resume h2 { color: red; }");
-    expect(css).toContain("background-color: #fff !important;");
+    expect(css).toContain("background-color: #fffefb !important;");
   });
 
   it("uses a flex container for single-column section ordering", () => {

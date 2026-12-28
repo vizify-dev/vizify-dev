@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/session";
-import { csvKey, putCsv, headCsv, getCsv } from "@/lib/s3";
+import { csvKey, isS3Configured, putCsv, headCsv, getCsv } from "@/lib/s3";
 
 type Ctx = { params: Promise<{ id: string }> };
 const MAX_CSV = 1_000_000;
@@ -29,6 +29,21 @@ export async function POST(req: Request, { params }: Ctx) {
     return Response.json({ error: "Lookup failed" }, { status: 500 });
   }
   if (!p) return Response.json({ error: "Not found" }, { status: 404 });
+
+  if (!isS3Configured()) {
+    if (local === undefined || local === p.csv) {
+      return Response.json({ status: "in-sync", etag: p.s3_etag ?? null });
+    }
+    const updatedAt = new Date().toISOString();
+    const { error } = await supabase
+      .from("projects")
+      .update({ csv: local, updated_at: updatedAt })
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .is("deleted_at", null);
+    if (error) return Response.json({ error: "Sync failed" }, { status: 500 });
+    return Response.json({ status: "pushed", etag: p.s3_etag ?? null, updatedAt });
+  }
 
   const key = p.s3_key ?? csvKey(user.id, id);
   const save = async (csv: string, etag: string) => {
