@@ -14,7 +14,7 @@ export type AcceptedBulletOrder = { experienceId: string; bulletIndices: number[
 
 export class TailorMergeError extends Error {}
 
-const normalize = (value: string) => value.toLocaleLowerCase().replace(/\s+/g, " ").trim();
+const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim();
 const contains = (text: string, phrase: string) => normalize(text).includes(normalize(phrase));
 
 function verifyQuote(jobText: string, quote: string) {

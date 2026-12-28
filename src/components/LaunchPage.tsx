@@ -261,7 +261,7 @@ const HERO_ROTATING_LINES = [
   "Build with your own data.",
   "Preview while you edit.",
   "AI Tailor for job postings.",
-  "Track job applications.",
+  "Track applications.",
   "Export a resume you control.",
 ];
 
@@ -746,11 +746,11 @@ export function VizifyHome({
                   initial={{ opacity: 0, y: 18 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.7, delay: 0.08, ease: EASE_EDITORIAL }}
-                  className="mt-6 text-[clamp(2.25rem,12vw,2.85rem)] font-normal leading-[1.06] tracking-[-0.032em] text-[#0B1220] text-balance sm:text-[clamp(2.85rem,6.3vw,5.2rem)]"
+                  className="mt-6 text-[clamp(2rem,9vw,2.65rem)] font-normal leading-[1.08] tracking-[-0.032em] text-[#0B1220] text-balance sm:text-[clamp(2.5rem,4.5vw,3.75rem)]"
                   style={{ fontFamily: '"Fraunces", Georgia, serif' }}
                 >
                   <span className="block">Build your resume.</span>
-                  <span className="relative mt-0.5 block min-h-[1.22em] overflow-visible py-1 -my-1">
+                  <span className="relative mt-0.5 block min-h-[1em] overflow-visible py-1 -my-1">
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.em
                         key={HERO_ROTATING_LINES[heroLineIdx]}
@@ -758,7 +758,7 @@ export function VizifyHome({
                         animate={{ opacity: 1, y: "0%", filter: "blur(0px)" }}
                         exit={{ opacity: 0, y: "-52%", filter: "blur(7px)" }}
                         transition={{ duration: 0.58, ease: EASE_EDITORIAL }}
-                        className="viz-brand-text-gradient inline-block font-normal italic pr-1.5"
+                        className="viz-brand-text-gradient inline-block max-w-full pr-1.5 text-[0.72em] font-normal italic leading-[1.12] sm:text-[0.78em]"
                       >
                         {HERO_ROTATING_LINES[heroLineIdx]}
                       </motion.em>
@@ -770,12 +770,11 @@ export function VizifyHome({
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.65, delay: 0.18, ease: EASE_EDITORIAL }}
-                  className="mx-auto mt-3.5 max-w-[540px] text-[16.5px] sm:text-[17.5px] leading-[1.6] text-[#475569]"
+                  className="mx-auto mt-3.5 max-w-[520px] text-[15px] leading-[1.6] text-[#475569] sm:text-base"
                 >
-                  Vizify is a free, browser-first resume builder for students and job seekers. Start
-                  with a role template or your own resume, edit your content and design, preview
-                  changes live, and export a PDF or HTML file. Optional sign-in features can help
-                  tailor a resume to a job and track applications when enabled.
+                  Build and tailor your resume in your browser. Start with a template or your own
+                  resume, preview edits live, and export a PDF or HTML file. Sign in to save
+                  versions and track applications.
                 </motion.p>
 
                 <motion.div
@@ -2427,6 +2426,130 @@ export function VizifyHome({
                   Build an ATS-friendly resume, tailor it to real roles, and track every
                   application.
                 </p>
+                <ul
+                  aria-label="Vizify social media"
+                  className="mt-5 flex flex-wrap justify-start gap-2"
+                >
+                  {[
+                    {
+                      label: "YouTube",
+                      href: "https://www.youtube.com/@VizifyDev",
+                      mark: "youtube",
+                    },
+                    {
+                      label: "Instagram",
+                      href: "https://www.instagram.com/vizify.design/",
+                      mark: "instagram",
+                    },
+                    {
+                      label: "Facebook",
+                      href: "https://www.facebook.com/profile.php?id=61598097478015",
+                      mark: "facebook",
+                    },
+                    {
+                      label: "WhatsApp",
+                      href: "https://whatsapp.com/channel/0029VbEEdYG6WaKoY7phup1s",
+                      mark: "whatsapp",
+                    },
+                    { label: "Telegram", href: "https://t.me/+UKgaur2aiAg4ZDY1", mark: "telegram" },
+                    {
+                      label: "GitHub",
+                      href: "https://github.com/vizify-dev/vizify-dev",
+                      mark: "github",
+                    },
+                    {
+                      label: "LinkedIn",
+                      href: "https://www.linkedin.com/company/vizify-%E2%80%93-career-platform/",
+                      mark: "linkedin",
+                    },
+                    {
+                      label: "Product Hunt",
+                      href: "https://www.producthunt.com/products/vizify-2?launch=vizify-2",
+                      mark: "producthunt",
+                    },
+                  ].map(({ label, href, mark }) => (
+                    <li key={label}>
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={label}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-sky-300/15 bg-sky-300/5 text-[#60A5FA] transition-colors hover:border-sky-300/30 hover:bg-sky-300/10 hover:text-[#93C5FD]"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          className="h-[18px] w-[18px] fill-current"
+                        >
+                          {mark === "youtube" ? (
+                            <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.2 3.6-6.2 3.6Z" />
+                          ) : mark === "instagram" ? (
+                            <>
+                              <rect
+                                x="3"
+                                y="3"
+                                width="18"
+                                height="18"
+                                rx="5"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                              />
+                              <circle
+                                cx="12"
+                                cy="12"
+                                r="4"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                              />
+                              <circle cx="17.6" cy="6.7" r="1.2" />
+                            </>
+                          ) : mark === "facebook" ? (
+                            <path d="M13.8 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5H17V3.6c-.7-.1-1.5-.2-2.3-.2-2.3 0-3.9 1.4-3.9 4v2.5H8.2V13h2.6v8h3Z" />
+                          ) : mark === "whatsapp" ? (
+                            <>
+                              <circle cx="12" cy="12" r="10" />
+                              <path
+                                d="m5.2 17.8-.8 3 3.1-.9a9 9 0 0 0 4.5 1.2 9.1 9.1 0 1 0-6.8-3.3Z"
+                                fill="none"
+                                stroke="white"
+                                strokeWidth="1.2"
+                              />
+                              <path
+                                d="M8.1 7.2c-.3-.4-.6-.4-.9-.4h-.7c-.2 0-.5.1-.8.4-.3.4-1.1 1.1-1.1 2.4s1.1 2.8 1.3 3c.2.2 2.1 3.3 5.1 4.5 2.5 1 3.1.8 3.6.7.5-.1 1.7-.7 1.9-1.3.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3l-2-.9c-.3-.1-.5-.1-.6.2-.2.3-.7 1-1 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.4-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.4.1-.6l.4-.5c.1-.2.2-.3.2-.5.1-.2 0-.4 0-.5l-.6-1.5Z"
+                                fill="white"
+                                transform="translate(3 2) scale(.75)"
+                              />
+                            </>
+                          ) : mark === "telegram" ? (
+                            <path d="m21.8 4.3-3.2 15c-.2 1.1-.8 1.4-1.6.9l-4.5-3.3-2.2 2.1c-.2.2-.4.4-.8.4l.3-4.6 8.4-7.6c.4-.3-.1-.5-.6-.2L7.2 13.5l-4.4-1.4c-1-.3-1-1 .2-1.5L20.2 4c.8-.3 1.8.2 1.6.3Z" />
+                          ) : mark === "github" ? (
+                            <>
+                              <path d="M12 2.5a9.7 9.7 0 0 0-3.1 18.9c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.4-1.1.6-1.3-2.2-.2-4.5-1.1-4.5-4.8 0-1.1.4-2 1-2.7-.1-.2-.4-1.3.1-2.7 0 0 .8-.3 2.7 1a9.3 9.3 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.5.1 2.7.6.7 1 1.6 1 2.7 0 3.7-2.3 4.6-4.5 4.8.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.7 9.7 0 0 0 12 2.5Z" />
+                            </>
+                          ) : mark === "linkedin" ? (
+                            <>
+                              <rect x="2" y="2" width="20" height="20" rx="5" />
+                              <path
+                                d="M6.5 9h2.2v8H6.5zM7.6 7.9a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6ZM10.5 9h2.1v1.1h.1c.4-.7 1.3-1.3 2.6-1.3 2.7 0 3.2 1.7 3.2 3.9V17h-2.2v-3.8c0-.9 0-2.2-1.4-2.2s-1.7 1-1.7 2.1V17h-2.2z"
+                                fill="white"
+                              />
+                            </>
+                          ) : (
+                            <>
+                              <circle cx="12" cy="12" r="10" />
+                              <path
+                                d="M8 18V6h5.1a4.2 4.2 0 0 1 0 8.4h-2.3V18H8Zm2.8-6.1h2.1a1.7 1.7 0 1 0 0-3.4h-2.1v3.4Z"
+                                fill="#080E1A"
+                              />
+                            </>
+                          )}
+                        </svg>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </div>
               <div>
                 <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#7DD3FC]">
@@ -2483,143 +2606,6 @@ export function VizifyHome({
                   <li>No signup required</li>
                 </ul>
               </div>
-            </div>
-
-            <div className="mt-10 border-t border-white/10 pt-6">
-              <ul
-                aria-label="Vizify social media"
-                className="mt-1 flex flex-wrap justify-center gap-5"
-              >
-                {[
-                  { label: "YouTube", href: "https://www.youtube.com/@VizifyDev", mark: "youtube" },
-                  {
-                    label: "Instagram",
-                    href: "https://www.instagram.com/vizify.design/",
-                    mark: "instagram",
-                  },
-                  {
-                    label: "Facebook",
-                    href: "https://www.facebook.com/profile.php?id=61598097478015",
-                    mark: "facebook",
-                  },
-                  {
-                    label: "WhatsApp",
-                    href: "https://whatsapp.com/channel/0029VbEEdYG6WaKoY7phup1s",
-                    mark: "whatsapp",
-                  },
-                  { label: "Telegram", href: "https://t.me/+UKgaur2aiAg4ZDY1", mark: "telegram" },
-                  {
-                    label: "GitHub",
-                    href: "https://github.com/vizify-dev/vizify-dev",
-                    mark: "github",
-                  },
-                  {
-                    label: "LinkedIn",
-                    href: "https://www.linkedin.com/company/vizify-%E2%80%93-career-platform/",
-                    mark: "linkedin",
-                  },
-                  {
-                    label: "Product Hunt",
-                    href: "https://www.producthunt.com/products/vizify-2?launch=vizify-2",
-                    mark: "producthunt",
-                  },
-                ].map(({ label, href, mark }) => (
-                  <li key={label}>
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={label}
-                      className={`inline-flex h-8 w-8 items-center justify-center transition-opacity hover:opacity-80 ${
-                        mark === "youtube"
-                          ? "text-[#FF0033]"
-                          : mark === "instagram"
-                            ? "text-[#E4405F]"
-                            : mark === "facebook" || mark === "linkedin"
-                              ? "text-[#0A66C2]"
-                              : mark === "whatsapp"
-                                ? "text-[#25D366]"
-                                : mark === "telegram"
-                                  ? "text-[#26A5E4]"
-                                  : mark === "github"
-                                    ? "text-[#F0F6FC]"
-                                    : "text-[#DA552F]"
-                      }`}
-                    >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 24 24"
-                        className="h-[18px] w-[18px] fill-current"
-                      >
-                        {mark === "youtube" ? (
-                          <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.2 3.6-6.2 3.6Z" />
-                        ) : mark === "instagram" ? (
-                          <>
-                            <rect
-                              x="3"
-                              y="3"
-                              width="18"
-                              height="18"
-                              rx="5"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                            />
-                            <circle
-                              cx="12"
-                              cy="12"
-                              r="4"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                            />
-                            <circle cx="17.6" cy="6.7" r="1.2" />
-                          </>
-                        ) : mark === "facebook" ? (
-                          <path d="M13.8 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5H17V3.6c-.7-.1-1.5-.2-2.3-.2-2.3 0-3.9 1.4-3.9 4v2.5H8.2V13h2.6v8h3Z" />
-                        ) : mark === "whatsapp" ? (
-                          <>
-                            <circle cx="12" cy="12" r="10" />
-                            <path
-                              d="m5.2 17.8-.8 3 3.1-.9a9 9 0 0 0 4.5 1.2 9.1 9.1 0 1 0-6.8-3.3Z"
-                              fill="none"
-                              stroke="white"
-                              strokeWidth="1.2"
-                            />
-                            <path
-                              d="M8.1 7.2c-.3-.4-.6-.4-.9-.4h-.7c-.2 0-.5.1-.8.4-.3.4-1.1 1.1-1.1 2.4s1.1 2.8 1.3 3c.2.2 2.1 3.3 5.1 4.5 2.5 1 3.1.8 3.6.7.5-.1 1.7-.7 1.9-1.3.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3l-2-.9c-.3-.1-.5-.1-.6.2-.2.3-.7 1-1 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.4-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.4.1-.6l.4-.5c.1-.2.2-.3.2-.5.1-.2 0-.4 0-.5l-.6-1.5Z"
-                              fill="white"
-                              transform="translate(3 2) scale(.75)"
-                            />
-                          </>
-                        ) : mark === "telegram" ? (
-                          <path d="m21.8 4.3-3.2 15c-.2 1.1-.8 1.4-1.6.9l-4.5-3.3-2.2 2.1c-.2.2-.4.4-.8.4l.3-4.6 8.4-7.6c.4-.3-.1-.5-.6-.2L7.2 13.5l-4.4-1.4c-1-.3-1-1 .2-1.5L20.2 4c.8-.3 1.8.2 1.6.3Z" />
-                        ) : mark === "github" ? (
-                          <>
-                            <path d="M12 2.5a9.7 9.7 0 0 0-3.1 18.9c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.4-1.1.6-1.3-2.2-.2-4.5-1.1-4.5-4.8 0-1.1.4-2 1-2.7-.1-.2-.4-1.3.1-2.7 0 0 .8-.3 2.7 1a9.3 9.3 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.5.1 2.7.6.7 1 1.6 1 2.7 0 3.7-2.3 4.6-4.5 4.8.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.7 9.7 0 0 0 12 2.5Z" />
-                          </>
-                        ) : mark === "linkedin" ? (
-                          <>
-                            <rect x="2" y="2" width="20" height="20" rx="5" />
-                            <path
-                              d="M6.5 9h2.2v8H6.5zM7.6 7.9a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6ZM10.5 9h2.1v1.1h.1c.4-.7 1.3-1.3 2.6-1.3 2.7 0 3.2 1.7 3.2 3.9V17h-2.2v-3.8c0-.9 0-2.2-1.4-2.2s-1.7 1-1.7 2.1V17h-2.2z"
-                              fill="white"
-                            />
-                          </>
-                        ) : (
-                          <>
-                            <circle cx="12" cy="12" r="10" />
-                            <path
-                              d="M8 18V6h5.1a4.2 4.2 0 0 1 0 8.4h-2.3V18H8Zm2.8-6.1h2.1a1.7 1.7 0 1 0 0-3.4h-2.1v3.4Z"
-                              fill="#080E1A"
-                            />
-                          </>
-                        )}
-                      </svg>
-                    </a>
-                  </li>
-                ))}
-              </ul>
             </div>
 
             <p className="mt-10 border-t border-white/10 pt-6 text-[12.5px] text-[#64748B]">

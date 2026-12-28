@@ -2,7 +2,14 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname === "/" && request.nextUrl.searchParams.has("code")) {
+  const oauthError =
+    request.nextUrl.searchParams.has("error_code") ||
+    request.nextUrl.searchParams.has("error_description") ||
+    request.nextUrl.searchParams.get("error") === "access_denied";
+  if (
+    request.nextUrl.pathname === "/" &&
+    (request.nextUrl.searchParams.has("code") || oauthError)
+  ) {
     const callbackUrl = request.nextUrl.clone();
     callbackUrl.pathname = "/auth/callback";
     return NextResponse.redirect(callbackUrl);

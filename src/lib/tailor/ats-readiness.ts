@@ -1,7 +1,8 @@
 import { parseResume } from "@/lib/resume/form";
 import { matchRequirements } from "./match";
 
-export type AtsReadinessStatus = "pass" | "warning" | "fail" | "not-checked";
+export type AtsReadinessStatus = "pass" | "fail" | "pending" | "not_applicable";
+export type AtsReadinessCategory = "content" | "pdf";
 
 export type ExportedPdfMetrics = {
   pageCount: number;
@@ -13,8 +14,10 @@ export type AtsReadinessCheck = {
   id: string;
   label: string;
   status: AtsReadinessStatus;
+  category: AtsReadinessCategory;
   detail: string;
   fix?: string;
+  advisory?: boolean;
 };
 
 export type AtsReadinessReport = {
@@ -23,7 +26,97 @@ export type AtsReadinessReport = {
   checked: number;
   warnings: number;
   failed: number;
+  pending: number;
+  notApplicable: number;
 };
+
+export type AtsReadinessSummary = {
+  label: string;
+  contentPassed: number;
+  contentChecks: number;
+  failed: number;
+  pendingPdf: number;
+  ready: boolean;
+};
+
+export function summarizeAtsReadiness(checks: readonly AtsReadinessCheck[]): AtsReadinessSummary {
+  const contentChecks = checks.filter(
+    (check) => check.category === "content" && check.status !== "not_applicable",
+  );
+  const contentPassed = contentChecks.filter((check) => check.status === "pass").length;
+  const failed = checks.filter((check) => check.status === "fail").length;
+  const pendingPdf = checks.filter(
+    (check) => check.category === "pdf" && check.status === "pending",
+  ).length;
+  const hasApplicableChecks = checks.some((check) => check.status !== "not_applicable");
+  const ready = hasApplicableChecks && failed === 0 && pendingPdf === 0;
+  const attention = failed
+    ? ` · ${failed} ${failed === 1 ? "check needs" : "checks need"} attention`
+    : "";
+  const pdf = pendingPdf ? " · PDF not verified yet" : "";
+  const label = ready
+    ? `Ready · ${contentPassed} content ${contentPassed === 1 ? "check" : "checks"} passed`
+    : hasApplicableChecks
+      ? `${contentPassed} content ${contentPassed === 1 ? "check" : "checks"} passed${attention}${pdf}`
+      : "No checks available";
+  return { label, contentPassed, contentChecks: contentChecks.length, failed, pendingPdf, ready };
+}
+
+const A4_PAGE_HEIGHT_PX = (297 * 96) / 25.4;
+const A4_PRINT_SAFETY_MARGIN_PX = 24;
+
+export function estimateA4PageCount(
+  renderedHeightPx: number,
+  pageHeightPx = A4_PAGE_HEIGHT_PX,
+  safetyMarginPx = A4_PRINT_SAFETY_MARGIN_PX,
+): number | null {
+  if (!Number.isFinite(renderedHeightPx) || renderedHeightPx <= 0) return null;
+  const printableHeight = pageHeightPx - safetyMarginPx;
+  if (printableHeight <= 0) return null;
+  return Math.max(1, Math.ceil(renderedHeightPx / printableHeight));
+}
+
+export function formatA4PageEstimate(pageCount: number | null): string {
+  if (pageCount === null) return "Measuring rendered A4 layout...";
+  if (pageCount <= 1) return "Fits on 1 page";
+  return `About ${pageCount} pages; consider trimming the longest sections.`;
+}
+
+export async function measureRenderedA4PageCount(html: string): Promise<number | null> {
+  if (typeof document === "undefined") return null;
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText =
+    "position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;visibility:hidden";
+  const loaded = new Promise<void>((resolve, reject) => {
+    frame.onload = () => resolve();
+    frame.onerror = () => reject(new Error("Could not render the resume for a page estimate."));
+  });
+  frame.srcdoc = html;
+  document.body.appendChild(frame);
+  try {
+    await loaded;
+    const win = frame.contentWindow;
+    const resume = win?.document.querySelector<HTMLElement>(".resume");
+    if (!win || !resume) return null;
+    win.document.documentElement.classList.add("is-printing");
+    if (win.document.fonts) await win.document.fonts.ready;
+    await Promise.all(
+      Array.from(win.document.images).map((image) => image.decode().catch(() => undefined)),
+    );
+    resume.style.setProperty("box-sizing", "border-box", "important");
+    resume.style.setProperty("width", "210mm", "important");
+    resume.style.setProperty("max-width", "210mm", "important");
+    resume.style.setProperty("height", "auto", "important");
+    resume.style.setProperty("min-height", "0", "important");
+    resume.style.setProperty("margin", "0", "important");
+    return estimateA4PageCount(
+      Math.max(resume.scrollHeight, resume.offsetHeight, resume.getBoundingClientRect().height),
+    );
+  } finally {
+    frame.remove();
+  }
+}
 
 function classifyDateFormat(value: string) {
   if (/\b(?:19|20)\d{2}\b/.test(value)) {
@@ -68,6 +161,7 @@ export function checkAtsReadiness({
   mustHaveSkills,
   jobText = "",
   exportedPdf,
+  singleColumnLayout = true,
 }: {
   csv: string;
   css: string;
@@ -76,6 +170,7 @@ export function checkAtsReadiness({
   mustHaveSkills: readonly string[];
   jobText?: string;
   exportedPdf?: ExportedPdfMetrics;
+  singleColumnLayout?: boolean;
 }): AtsReadinessReport {
   const resume = parseResume(csv);
   const sourceText = [
@@ -148,39 +243,34 @@ export function checkAtsReadiness({
     {
       id: "selectable-text",
       label: "Selectable text",
-      status: exportedPdf
-        ? text.trim().length >= 80
-          ? "pass"
-          : text.trim()
-            ? "warning"
-            : "fail"
-        : "not-checked",
+      category: "pdf",
+      status: exportedPdf ? (text.trim().length >= 80 ? "pass" : "fail") : "pending",
       detail: exportedPdf
         ? text.trim().length >= 80
           ? "Text was extracted from the exported PDF."
           : "The exported PDF contains little or no extractable text."
         : "Check the exported PDF to verify its text can be selected.",
-      ...(exportedPdf && text.trim().length < 80 ? { fix: "Shorten with Tru" } : {}),
+      ...(exportedPdf && text.trim().length < 80 ? { fix: "Check PDF text extraction" } : {}),
     },
     {
       id: "reading-order",
-      label: "Single-column reading order",
-      status: exportedPdf
-        ? exportedPdf.singleColumnReadingOrder
-          ? "pass"
-          : "warning"
-        : "not-checked",
+      label: "PDF reading order",
+      category: "pdf",
+      status: exportedPdf ? (exportedPdf.singleColumnReadingOrder ? "pass" : "fail") : "pending",
       detail: exportedPdf
         ? exportedPdf.singleColumnReadingOrder
           ? "Extracted PDF text follows a top-to-bottom reading order."
           : "The exported PDF text order appears to jump between columns."
         : "Check the exported PDF to verify its extracted reading order.",
-      ...(exportedPdf && !exportedPdf.singleColumnReadingOrder ? { fix: "Use single column" } : {}),
+      ...(exportedPdf && !exportedPdf.singleColumnReadingOrder
+        ? { fix: "Use single-column layout" }
+        : {}),
     },
     {
       id: "contact-details",
       label: "Contact details",
-      status: exportedPdf ? (hasEmail && hasPhone ? "pass" : "warning") : "not-checked",
+      category: "pdf",
+      status: exportedPdf ? (hasEmail && hasPhone ? "pass" : "fail") : "pending",
       detail: exportedPdf
         ? hasEmail && hasPhone
           ? "Email and phone were found in the exported PDF."
@@ -195,7 +285,8 @@ export function checkAtsReadiness({
     {
       id: "standard-headings",
       label: "Standard section headings",
-      status: headingCount === 4 ? "pass" : headingCount >= 2 ? "warning" : "fail",
+      category: "content",
+      status: headingCount === 4 ? "pass" : "fail",
       detail: `${headingCount} of 4 sections have content: Summary, Experience, Skills, Education.`,
       ...(headingCount < 4
         ? { fix: "Add relevant content under the missing standard sections." }
@@ -204,23 +295,36 @@ export function checkAtsReadiness({
     {
       id: "date-consistency",
       label: "Consistent dates",
-      status:
-        dates.length && !dateFormats.has("unrecognized") && dateFormats.size === 1
+      category: "content",
+      status: !dates.length
+        ? "not_applicable"
+        : !dateFormats.has("unrecognized") && dateFormats.size === 1
           ? "pass"
-          : "warning",
+          : "fail",
       detail: !dates.length
         ? "No work or education dates were found."
         : dateFormats.size === 1 && !dateFormats.has("unrecognized")
           ? "Dates use a consistent recognizable format."
           : "Some dates are missing a year or use mixed formats.",
-      ...(!dates.length || dateFormats.size !== 1 || dateFormats.has("unrecognized")
+      ...(dates.length && (dateFormats.size !== 1 || dateFormats.has("unrecognized"))
         ? { fix: "Use one date format consistently, such as Jan 2022 to Mar 2024." }
         : {}),
     },
     {
+      id: "single-column-layout",
+      label: "Single-column layout",
+      category: "content",
+      status: singleColumnLayout ? "pass" : "fail",
+      detail: singleColumnLayout
+        ? "Resume content uses a single column."
+        : "The resume layout uses multiple columns, which may affect parsing.",
+      ...(!singleColumnLayout ? { fix: "Use single-column layout" } : {}),
+    },
+    {
       id: "layout-elements",
       label: "No tables or text boxes",
-      status: hasComplexElements ? "warning" : "pass",
+      category: "content",
+      status: hasComplexElements ? "fail" : "pass",
       detail: hasComplexElements
         ? "The rendered document includes elements some parsers may skip."
         : "The rendered resume uses ordinary text elements.",
@@ -228,23 +332,27 @@ export function checkAtsReadiness({
     },
     {
       id: "page-count",
-      label: "One-page PDF",
-      status: exportedPdf ? (exportedPdf.pageCount === 1 ? "pass" : "warning") : "not-checked",
+      label: "PDF page count",
+      category: "pdf",
+      status: exportedPdf ? "pass" : "pending",
       detail: exportedPdf
-        ? `The exported PDF has ${exportedPdf.pageCount} page${exportedPdf.pageCount === 1 ? "" : "s"}.`
+        ? exportedPdf.pageCount > 1
+          ? `The exported PDF has ${exportedPdf.pageCount} pages. This is a length warning, not an ATS failure.`
+          : "The exported PDF has 1 page."
         : "Check the exported PDF to count its actual pages.",
-      ...(exportedPdf && exportedPdf.pageCount > 1 ? { fix: "Shorten with Tru" } : {}),
+      ...(exportedPdf && exportedPdf.pageCount > 1
+        ? { advisory: true, fix: "Consider trimming the longest sections." }
+        : {}),
     },
     {
       id: "must-have-keywords",
       label: "Supported must-have keywords",
+      category: "content",
       status: !extractedMustHaves.length
-        ? "not-checked"
+        ? "not_applicable"
         : supportedCount === extractedMustHaves.length
           ? "pass"
-          : supportedCount
-            ? "warning"
-            : "fail",
+          : "fail",
       detail: !extractedMustHaves.length
         ? "No explicit must-have requirements were identified after re-checking the posting."
         : `${supportedCount} of ${extractedMustHaves.length} explicit must-have terms have resume evidence.`,
@@ -255,7 +363,8 @@ export function checkAtsReadiness({
     {
       id: "hidden-text",
       label: "No keyword stuffing or hidden text",
-      status: hasHiddenTextStyle || stuffed ? "warning" : "pass",
+      category: "content",
+      status: hasHiddenTextStyle || stuffed ? "fail" : "pass",
       detail: hasHiddenTextStyle
         ? "The resume styling contains a rule that can hide text."
         : stuffed
@@ -270,8 +379,10 @@ export function checkAtsReadiness({
   return {
     checks,
     passed: checks.filter((check) => check.status === "pass").length,
-    checked: checks.filter((check) => check.status !== "not-checked").length,
-    warnings: checks.filter((check) => check.status === "warning").length,
+    checked: checks.filter((check) => check.status === "pass" || check.status === "fail").length,
+    warnings: checks.filter((check) => check.advisory).length,
     failed: checks.filter((check) => check.status === "fail").length,
+    pending: checks.filter((check) => check.status === "pending").length,
+    notApplicable: checks.filter((check) => check.status === "not_applicable").length,
   };
 }

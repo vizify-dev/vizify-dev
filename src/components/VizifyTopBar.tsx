@@ -27,13 +27,13 @@ interface VizifyTopBarProps {
 const RESUME_NAV_ITEMS: { id: HeaderAction; label: string }[] = [
   { id: "resume", label: "Resume" },
   { id: "tailor", label: "Tailor" },
-  { id: "board", label: "Board" },
+  { id: "board", label: "Job Board" },
 ];
 
 const LANDING_NAV_ITEMS: { id: HeaderAction; label: string }[] = [
   { id: "home", label: "Builder" },
   { id: "how", label: "How it works" },
-  { id: "board", label: "Board" },
+  { id: "board", label: "Job Board" },
 ];
 
 export function VizifyTopBar({

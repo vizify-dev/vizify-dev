@@ -20,7 +20,8 @@ export default function Error({
       title="Something went wrong"
       description="We hit an unexpected error loading this page. Your saved work is safe."
       primaryAction={{ label: "Try again", onClick: reset }}
-      secondaryAction={{ label: "Back to Home", href: "/" }}
+      secondaryAction={{ label: "Open Resume Editor", href: "/editor" }}
+      brandHref="/editor"
     />
   );
 }

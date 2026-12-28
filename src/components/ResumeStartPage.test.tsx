@@ -45,7 +45,7 @@ describe("Resume start page", () => {
     expect(screen.getByRole("banner")).toHaveClass("bg-[#EFF7FF]/95");
     expect(nav.getByRole("button", { name: "Resume" })).toHaveAttribute("aria-current", "page");
     expect(nav.getByRole("button", { name: "Tailor" })).toBeVisible();
-    expect(nav.getByRole("button", { name: "Board" })).toBeVisible();
+    expect(nav.getByRole("button", { name: "Job Board" })).toBeVisible();
     expect(nav.queryByRole("button", { name: "Jobs" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
@@ -59,7 +59,7 @@ describe("Resume start page", () => {
     expect(mocks.push).toHaveBeenCalledWith(
       "/sign-in?next=%2Ftailor&returnTo=%2Fstart&reason=tailor_requires_sign_in",
     );
-    await user.click(nav.getByRole("button", { name: "Board" }));
+    await user.click(nav.getByRole("button", { name: "Job Board" }));
     expect(mocks.push).toHaveBeenCalledWith("/tracker");
     await user.click(screen.getByRole("button", { name: "Tailor a job" }));
     expect(mocks.push).toHaveBeenLastCalledWith(
@@ -81,7 +81,7 @@ describe("Resume start page", () => {
     const drawerItems = within(drawer);
     expect(drawerItems.getByRole("button", { name: "Resume" })).toBeVisible();
     expect(drawerItems.getByRole("button", { name: "Tailor" })).toBeVisible();
-    expect(drawerItems.getByRole("button", { name: "Board" })).toBeVisible();
+    expect(drawerItems.getByRole("button", { name: "Job Board" })).toBeVisible();
     expect(drawerItems.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/sign-in?next=%2Fstart&returnTo=%2Fstart",

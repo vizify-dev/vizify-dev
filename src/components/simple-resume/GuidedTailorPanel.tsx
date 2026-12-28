@@ -10,6 +10,8 @@ import {
   Check,
   CircleAlert,
   CircleHelp,
+  Briefcase,
+  Download,
   KeyRound,
   LoaderCircle,
   MoreHorizontal,
@@ -19,7 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { buildResumeDocument } from "@/lib/resume";
-import { printHtml } from "@/lib/export";
+import { buildResumePdfFilename, printHtml } from "@/lib/export";
 import { parseResume, type ResumeData } from "@/lib/resume/form";
 import { parseCsv } from "@/lib/csv-parser";
 import { toCsv } from "@/lib/csv-serialize";
@@ -28,20 +30,32 @@ import {
   estimateResumeLines,
   isSingleColumnLayout,
   matchRequirements,
-  wordDiff,
 } from "@/lib/tailor/match";
+import type { JobRequirement } from "@/lib/tailor/job-analysis";
 import { inspectExportedPdf } from "@/lib/tailor/exported-pdf";
 import type { ExportedPdfMetrics } from "@/lib/tailor/ats-readiness";
 import { applyVerifiedTailorChanges } from "@/lib/tailor/apply";
-import { checkAtsReadiness, identifyMustHaveSkills } from "@/lib/tailor/ats-readiness";
+import {
+  checkAtsReadiness,
+  formatA4PageEstimate,
+  identifyMustHaveSkills,
+  measureRenderedA4PageCount,
+  summarizeAtsReadiness,
+} from "@/lib/tailor/ats-readiness";
 import type { TailorProposal, TailorRewrite } from "@/lib/tailor/proposal";
 import { importResumeFile } from "@/lib/resume/import-file";
 import AskTruDrawer, { type ChatProposal } from "./AskTruDrawer";
+import TailorMatchScoreStrip from "./TailorMatchScoreStrip";
 import MissingSkillsWizard, {
   type MissingSkillItem,
   type MissingSkillProgress,
 } from "./MissingSkillsWizard";
 import TruMascot from "@/components/TruMascot";
+import { VizifyMark } from "@/components/VizifyMark";
+import ResumePdfSuccessPrompt, {
+  useFirstResumePdfPrompt,
+} from "@/components/ResumePdfSuccessPrompt";
+import { getResumePdfPromptJobState } from "@/lib/resume/pdf-export-prompt";
 
 type Step = "job" | "match" | "review" | "final";
 type SkillDecision = { used: boolean | null; proof: string };
@@ -76,6 +90,74 @@ type SkillWizardSession = {
   csv: string;
   progress: Record<string, MissingSkillProgress>;
 };
+
+type ConfirmedMissing = {
+  id: string;
+  skill: string;
+  description: string;
+  section: "summary" | "experience" | "skills" | "education";
+};
+
+function sectionForMissingSkill(skill: string): ConfirmedMissing["section"] {
+  if (/degree|education|graduate|bachelor|master|phd|certification/i.test(skill))
+    return "education";
+  if (/summary|objective|profile/i.test(skill)) return "summary";
+  if (/leadership|mentoring|collaboration|communication|management|project delivery/i.test(skill))
+    return "experience";
+  return "skills";
+}
+
+function appendConfirmedMissing(csv: string, additions: ConfirmedMissing[]) {
+  if (!additions.length) return csv;
+  const data = parseResume(csv);
+  const rows = data.sourceRows.map((row) => [...row]);
+  const setDetails = (index: number, value: string) => {
+    if (rows[index]) rows[index]![data.columns.details] = value;
+  };
+  for (const addition of additions) {
+    const value =
+      addition.section === "skills"
+        ? addition.skill
+        : `${addition.skill}: ${addition.description.trim()}`;
+    if (!value) continue;
+    const makeRow = (section: string, details: string) => {
+      const row = Array.from({ length: Math.max(5, rows[0]?.length ?? 5) }, () => "");
+      row[data.columns.section] = section;
+      row[data.columns.details] = details;
+      rows.push(row);
+    };
+    if (addition.section === "skills") {
+      if (data.skillRows.length) {
+        const rowIndex = data.skillRows[0]!;
+        const current = rows[rowIndex]?.[data.columns.details] ?? "";
+        setDetails(rowIndex, current ? `${current}|${value}` : value);
+      } else {
+        makeRow("Technical Skills", value);
+      }
+    } else if (addition.section === "experience" && data.jobRows.length) {
+      const rowIndex = data.jobRows[0]!;
+      const current = rows[rowIndex]?.[data.columns.details] ?? "";
+      setDetails(rowIndex, current ? `${current}|${value}` : value);
+    } else if (addition.section === "summary" && data.profileRows.summary !== undefined) {
+      const rowIndex = data.profileRows.summary;
+      const current = rows[rowIndex]?.[data.columns.details] ?? "";
+      setDetails(rowIndex, current ? `${current} ${value}` : value);
+    } else if (addition.section === "education" && data.educationRows.length) {
+      const rowIndex = data.educationRows[0]!;
+      const current = rows[rowIndex]?.[data.columns.details] ?? "";
+      setDetails(rowIndex, current ? `${current} ${value}` : value);
+    } else {
+      const section =
+        addition.section === "summary"
+          ? "About Me"
+          : addition.section === "education"
+            ? "Education"
+            : "Work Experience";
+      makeRow(section, value);
+    }
+  }
+  return toCsv(rows);
+}
 
 function emptySkillProgress(): MissingSkillProgress {
   return { level: "", proof: "", draft: "", proposalCsv: "", status: "pending" };
@@ -180,18 +262,6 @@ function rewriteVerified(item: ReviewItem) {
   );
 }
 
-function estimateContact(csv: string) {
-  try {
-    const profile = parseResume(csv).profile;
-    return {
-      name: Boolean(profile.name.trim()),
-      email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email.trim()),
-    };
-  } catch {
-    return { name: false, email: false };
-  }
-}
-
 export default function GuidedTailorPanel({
   csv,
   css,
@@ -237,6 +307,7 @@ export default function GuidedTailorPanel({
   const [company, setCompany] = useState(initialJob?.company ?? "");
   const [location, setLocation] = useState(initialJob?.location ?? "");
   const [requiredSkills, setRequiredSkills] = useState<string[]>([]);
+  const [requirementDetails, setRequirementDetails] = useState<JobRequirement[]>([]);
   const [decisions, setDecisions] = useState<Record<string, SkillDecision>>({});
   const [quota, setQuota] = useState<QuotaInfo | null>(null);
   const [tailorSessionId, setTailorSessionId] = useState("");
@@ -262,20 +333,47 @@ export default function GuidedTailorPanel({
   );
   const [reviewTab, setReviewTab] = useState<"changes" | "posting">("changes");
   const [reviewView, setReviewView] = useState<"diff" | "final" | "original">("diff");
+  const [confirmedMissing, setConfirmedMissing] = useState<ConfirmedMissing[]>([]);
+  const [skippedMissing, setSkippedMissing] = useState<string[]>([]);
+  const [confirmingMissing, setConfirmingMissing] = useState<string | null>(null);
+  const [confirmMissingText, setConfirmMissingText] = useState("");
+  const [missingUndo, setMissingUndo] = useState<{
+    confirmed: ConfirmedMissing[];
+    skipped: string[];
+  } | null>(null);
+  const [missingToast, setMissingToast] = useState<{ message: string; undoId?: string } | null>(
+    null,
+  );
+  const [activeGhostSkill, setActiveGhostSkill] = useState<string | null>(null);
   const [reviewReqTab, setReviewReqTab] = useState<"missing" | "partial" | "matched">("missing");
   const [mobileResultsTab, setMobileResultsTab] = useState<"match" | "resume">("resume");
   const [activeMissingSkill, setActiveMissingSkill] = useState("");
   const [missingExperienceDescription, setMissingExperienceDescription] = useState("");
   const [atsOpen, setAtsOpen] = useState(false);
+  const [finalAtsOpen, setFinalAtsOpen] = useState(false);
+  const [atsUndoCsv, setAtsUndoCsv] = useState<string | null>(null);
   const [atsPdfResult, setAtsPdfResult] = useState<{
-    csv: string;
+    key: string;
     metrics: ExportedPdfMetrics;
   } | null>(null);
+  const [pageEstimate, setPageEstimate] = useState<{
+    key: string;
+    count: number | null;
+  } | null>(null);
   const [atsPdfLoading, setAtsPdfLoading] = useState(false);
-  const [atsPdfError, setAtsPdfError] = useState("");
+  const [atsPdfErrorState, setAtsPdfErrorState] = useState<{
+    key: string;
+    message: string;
+  } | null>(null);
   const [atsContactOpen, setAtsContactOpen] = useState(false);
   const [atsContactField, setAtsContactField] = useState<"phone" | "email">("phone");
   const [atsContactDraft, setAtsContactDraft] = useState("");
+  const [resumePdfPromptJob, setResumePdfPromptJob] = useState<{
+    kind: "no_job" | "not_on_board" | "on_board";
+    id?: string;
+    status?: string;
+  }>({ kind: "no_job" });
+  const resumePdfPrompt = useFirstResumePdfPrompt(signedIn);
   const [atsShortenFlow, setAtsShortenFlow] = useState(false);
   const [atsShortenProposal, setAtsShortenProposal] = useState<{
     csv: string;
@@ -329,6 +427,15 @@ export default function GuidedTailorPanel({
   const creditsBlocked = !byokApiKey && (quotaLoading || noFreeTailors);
 
   useEffect(() => {
+    if (!confirmUnverified) return;
+    const dialog = document.getElementById("unverified-title")?.parentElement;
+    dialog?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "center",
+    });
+  }, [confirmUnverified]);
+
+  useEffect(() => {
     const timer = window.setTimeout(
       () => setSkillWizardSession(readSkillWizardSession(skillWizardSessionKey)),
       0,
@@ -344,6 +451,17 @@ export default function GuidedTailorPanel({
       // Keep wizard progress in memory if browser storage is unavailable.
     }
   }, [skillWizardSession, skillWizardSessionKey]);
+
+  useEffect(() => {
+    if (!confirmingMissing) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setConfirmingMissing(null);
+      setConfirmMissingText("");
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [confirmingMissing]);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -437,7 +555,6 @@ export default function GuidedTailorPanel({
     (item) => item.decision !== "rejected" && !rewriteVerified(item),
   );
   const unresolvedCount = unresolvedUnverified.length + Number(hasUnverifiedPriority);
-  const singleColumn = isSingleColumnLayout(css);
   const reviewPreviewCsv = useMemo(() => {
     if (!proposal) return activeBaseCsv;
     return applyVerifiedTailorChanges({
@@ -469,29 +586,38 @@ export default function GuidedTailorPanel({
           : null,
     });
   }, [activeBaseCsv, jobText, priorityDecision, proposal, reviewItems]);
+  const confirmedPreviewCsv = useMemo(
+    () => appendConfirmedMissing(reviewPreviewCsv, confirmedMissing),
+    [confirmedMissing, reviewPreviewCsv],
+  );
   const tailorPreviewCss = `${css}
-html body .resume .r-skills {
-  display: flex !important;
-  flex-wrap: wrap !important;
-  gap: 6px 8px !important;
+html body .resume ul.r-skills,
+html body .resume ul.r-skills--categorized {
+  display: block !important;
+  columns: 1 !important;
+  column-count: 1 !important;
+  column-gap: 0 !important;
   padding: 0 !important;
   list-style: none !important;
-  columns: unset !important;
 }
-html body .resume .r-skills li {
-  display: inline-flex !important;
-  flex: 0 1 auto !important;
+html body .resume ul.r-skills > li,
+html body .resume ul.r-skills--categorized > li {
+  display: inline !important;
   width: auto !important;
   margin: 0 !important;
-  padding: 3px 9px !important;
-  border: 1px solid #d8e6e3 !important;
-  border-radius: 999px !important;
-  background: #f3f8f6 !important;
-  color: #254b4a !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
   list-style: none !important;
-  white-space: nowrap;
+  white-space: normal !important;
 }
-html body .resume .r-skills li + li::before { content: none !important; }
+html body .resume ul.r-skills > li:not(:last-child)::after,
+html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
+  content: " · " !important;
+  color: #64748b !important;
+}
 `;
   const buildTailorDocument = useCallback(
     (resumeCsv: string) => buildResumeDocument(resumeCsv, tailorPreviewCss, photo, layout),
@@ -502,26 +628,57 @@ html body .resume .r-skills li + li::before { content: none !important; }
     [activeBaseCsv, buildTailorDocument],
   );
   const finalReviewPreview = useMemo(
-    () => buildTailorDocument(reviewPreviewCsv),
-    [buildTailorDocument, reviewPreviewCsv],
+    () => buildTailorDocument(confirmedPreviewCsv),
+    [buildTailorDocument, confirmedPreviewCsv],
   );
-  const matchCsv = step === "final" ? finalCsv : reviewPreviewCsv;
+  const matchCsv = step === "final" ? finalCsv : confirmedPreviewCsv;
   const requirements = useMemo(
-    () => (matchCsv.trim() ? matchRequirements(requiredSkills, matchCsv) : []),
-    [matchCsv, requiredSkills],
+    () =>
+      matchCsv.trim()
+        ? matchRequirements(
+            requirementDetails.length ? requirementDetails : requiredSkills,
+            matchCsv,
+          )
+        : [],
+    [matchCsv, requiredSkills, requirementDetails],
   );
   const matched = requirements.filter((item) => item.status === "matched");
   const learningOnly = requirements.filter((item) => item.status === "learning");
   const missing = requirements.filter((item) => item.status === "missing");
+  const acceptedChangeCount =
+    reviewItems.filter((item) => item.decision === "accepted" && rewriteVerified(item)).length +
+    confirmedMissing.length +
+    Number(
+      priorityDecision === "accepted" && Boolean(proposal?.priority.verified && hasPriorityChanges),
+    );
   const matchScore = calculateMatchScore(requirements);
   const baseMatchScore = useMemo(
-    () => calculateMatchScore(matchRequirements(requiredSkills, activeBaseCsv)),
-    [activeBaseCsv, requiredSkills],
+    () =>
+      calculateMatchScore(
+        matchRequirements(
+          requirementDetails.length ? requirementDetails : requiredSkills,
+          activeBaseCsv,
+        ),
+      ),
+    [activeBaseCsv, requiredSkills, requirementDetails],
   );
   const mustHaveSkills = useMemo(
-    () => identifyMustHaveSkills(requiredSkills, jobText),
-    [jobText, requiredSkills],
+    () =>
+      requirementDetails.length
+        ? requirementDetails
+            .filter((requirement) => requirement.type === "must-have")
+            .map((requirement) => requirement.term)
+        : identifyMustHaveSkills(requiredSkills, jobText),
+    [jobText, requiredSkills, requirementDetails],
   );
+  const activeMissing = [
+    ...missing.filter(
+      (item) => !skippedMissing.includes(item.skill) && mustHaveSkills.includes(item.skill),
+    ),
+    ...missing.filter(
+      (item) => !skippedMissing.includes(item.skill) && !mustHaveSkills.includes(item.skill),
+    ),
+  ];
   const wizardSkills = useMemo<MissingSkillItem[]>(() => {
     const mustHave = new Set(mustHaveSkills.map(normalize));
     return [...missing]
@@ -540,7 +697,9 @@ html body .resume .r-skills li + li::before { content: none !important; }
         wizardSkills.findIndex(({ skill }) => skill === skillWizardSession.currentSkill),
       );
   const wizardCsv = skillWizardSession.csv || reviewPreviewCsv || activeBaseCsv;
-  const wizardNewScore = calculateMatchScore(matchRequirements(requiredSkills, wizardCsv));
+  const wizardNewScore = calculateMatchScore(
+    matchRequirements(requirementDetails.length ? requirementDetails : requiredSkills, wizardCsv),
+  );
   const wizardAddedCount = wizardSkills.filter(
     ({ skill }) => skillWizardSession.progress[skill]?.status === "added",
   ).length;
@@ -548,16 +707,20 @@ html body .resume .r-skills li + li::before { content: none !important; }
     ({ skill }) => skillWizardSession.progress[skill]?.status === "skipped",
   ).length;
   const currentResumeCsv =
-    reviewView === "final" ? (step === "final" ? finalCsv : reviewPreviewCsv) : activeBaseCsv;
+    reviewView === "original" ? activeBaseCsv : step === "final" ? finalCsv : confirmedPreviewCsv;
   const currentResume = useMemo(
     () => (currentResumeCsv.trim() ? parseResume(currentResumeCsv) : null),
     [currentResumeCsv],
   );
-  const currentContact = estimateContact(currentResumeCsv);
-  const lineEstimate = currentResumeCsv.trim() ? estimateResumeLines(currentResumeCsv) : 0;
-  const charCount = currentResumeCsv.replace(/\s/g, "").length;
-  const atsCsvToCheck = step === "final" ? finalCsv : reviewPreviewCsv;
-  const checkedPdf = atsPdfResult?.csv === atsCsvToCheck ? atsPdfResult.metrics : undefined;
+  const atsCsvToCheck = step === "final" ? finalCsv : confirmedPreviewCsv;
+  const atsVerificationKey = JSON.stringify([atsCsvToCheck, css, photo, layout]);
+  const pageEstimateKey = JSON.stringify([currentResumeCsv, css, photo, layout]);
+  const estimatedPageCount = pageEstimate?.key === pageEstimateKey ? pageEstimate.count : null;
+  const atsPdfError = atsPdfErrorState?.key === atsVerificationKey ? atsPdfErrorState.message : "";
+  function setAtsPdfError(message: string) {
+    setAtsPdfErrorState(message ? { key: atsVerificationKey, message } : null);
+  }
+  const checkedPdf = atsPdfResult?.key === atsVerificationKey ? atsPdfResult.metrics : undefined;
   const atsReport = useMemo(() => {
     if (!atsCsvToCheck.trim()) return null;
     const html = buildResumeDocument(atsCsvToCheck, css, photo, layout);
@@ -569,8 +732,29 @@ html body .resume .r-skills li + li::before { content: none !important; }
       mustHaveSkills,
       jobText,
       exportedPdf: checkedPdf,
+      singleColumnLayout: isSingleColumnLayout(css),
     });
   }, [atsCsvToCheck, checkedPdf, css, jobText, layout, mustHaveSkills, photo, requiredSkills]);
+  const atsSummary = useMemo(() => summarizeAtsReadiness(atsReport?.checks ?? []), [atsReport]);
+  const singleColumnCheck = atsReport?.checks.find((check) => check.id === "single-column-layout");
+  const pdfContactCheck = atsReport?.checks.find((check) => check.id === "contact-details");
+  useEffect(() => {
+    let current = true;
+    if (!currentResumeCsv.trim())
+      return () => {
+        current = false;
+      };
+    void measureRenderedA4PageCount(buildTailorDocument(currentResumeCsv))
+      .then((pageCount) => {
+        if (current) setPageEstimate({ key: pageEstimateKey, count: pageCount });
+      })
+      .catch(() => {
+        if (current) setPageEstimate({ key: pageEstimateKey, count: null });
+      });
+    return () => {
+      current = false;
+    };
+  }, [buildTailorDocument, currentResumeCsv, pageEstimateKey]);
   useEffect(() => {
     if (!atsOpen || mustHaveSkills.length || !jobText.trim()) return;
     if (mustHaveRetryFor.current === jobText) return;
@@ -589,12 +773,17 @@ html body .resume .r-skills li + li::before { content: none !important; }
       }),
     })
       .then(async (response) => {
-        const body = (await response.json().catch(() => null)) as { skills?: unknown } | null;
+        const body = (await response.json().catch(() => null)) as {
+          skills?: unknown;
+          requirements?: unknown;
+        } | null;
         if (!response.ok || !Array.isArray(body?.skills) || cancelled) return;
         const skills = body.skills.filter(
           (skill): skill is string => typeof skill === "string" && skill.trim().length > 0,
         );
         if (skills.length) setRequiredSkills(skills);
+        if (Array.isArray(body.requirements))
+          setRequirementDetails(body.requirements as JobRequirement[]);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -631,8 +820,18 @@ html body .resume .r-skills li + li::before { content: none !important; }
       bulletOrder: proposal.priority.verified ? proposal.priority.bulletOrder : [],
       skillOrder: proposal.priority.verified ? proposal.priority.skillOrder : null,
     });
-    return calculateMatchScore(matchRequirements(requiredSkills, csv));
-  }, [activeBaseCsv, jobText, matchScore, proposal, requiredSkills, reviewItems]);
+    return calculateMatchScore(
+      matchRequirements(requirementDetails.length ? requirementDetails : requiredSkills, csv),
+    );
+  }, [
+    activeBaseCsv,
+    jobText,
+    matchScore,
+    proposal,
+    requiredSkills,
+    requirementDetails,
+    reviewItems,
+  ]);
   const unverifiedLeftOut =
     reviewItems.filter((item) => !rewriteVerified(item) && item.decision !== "accepted").length +
     Number(Boolean(proposal && !proposal.priority.verified));
@@ -774,6 +973,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
         role?: string;
         company?: string;
         skills?: string[];
+        requirements?: JobRequirement[];
         location?: string;
         text?: string;
         jobUrl?: string | null;
@@ -794,6 +994,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
       setJobText(body.text);
       setJobUrl(body.jobUrl ?? (jobUrl.trim() || ""));
       setRequiredSkills(body.skills);
+      setRequirementDetails(body.requirements ?? []);
       setSource("text");
       setAnalysisRetryAvailable(false);
       await generateProposal({
@@ -948,6 +1149,115 @@ html body .resume .r-skills li + li::before { content: none !important; }
     );
   }
 
+  function jumpToGhost(skill: string) {
+    setReviewView("diff");
+    setActiveGhostSkill(skill);
+    window.setTimeout(() => {
+      document.getElementById(`ghost-${encodeURIComponent(skill)}`)?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "center",
+      });
+    }, 40);
+  }
+
+  function stepMissing(direction: -1 | 1) {
+    const active = missing
+      .filter((item) => !skippedMissing.includes(item.skill))
+      .sort(
+        (a, b) =>
+          Number(mustHaveSkills.includes(b.skill)) - Number(mustHaveSkills.includes(a.skill)),
+      );
+    if (!active.length) return;
+    const current = active.findIndex((item) => item.skill === activeGhostSkill);
+    const next =
+      current < 0
+        ? direction > 0
+          ? 0
+          : active.length - 1
+        : (current + direction + active.length) % active.length;
+    jumpToGhost(active[next]!.skill);
+  }
+
+  function confirmMissingSkill(skill: string, description: string) {
+    const next = [
+      ...confirmedMissing,
+      { id: `user-${Date.now()}`, skill, description, section: sectionForMissingSkill(skill) },
+    ];
+    setMissingUndo({ confirmed: confirmedMissing, skipped: skippedMissing });
+    setUndoReviewItems(null);
+    setConfirmedMissing(next);
+    setSkippedMissing((items) => items.filter((item) => item !== skill));
+    setConfirmingMissing(null);
+    setConfirmMissingText("");
+    setMissingToast({ message: `Added ${skill} to your resume & PDF` });
+    window.setTimeout(() => setMissingToast((current) => (current?.undoId ? current : null)), 4800);
+    const remaining = missing
+      .filter((item) => item.skill !== skill && !skippedMissing.includes(item.skill))
+      .sort(
+        (a, b) =>
+          Number(mustHaveSkills.includes(b.skill)) - Number(mustHaveSkills.includes(a.skill)),
+      );
+    if (remaining[0]) jumpToGhost(remaining[0].skill);
+    else {
+      setActiveGhostSkill(null);
+      window.setTimeout(() => {
+        const target = [
+          ...document.querySelectorAll<HTMLElement>(".tailor-resume-sheet [data-resume-line]"),
+        ].find((element) => (element.textContent ?? "").includes(skill));
+        target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 100);
+    }
+  }
+
+  function skipMissingSkill(skill: string) {
+    setMissingUndo({ confirmed: confirmedMissing, skipped: skippedMissing });
+    setUndoReviewItems(null);
+    const next = [...skippedMissing, skill];
+    setSkippedMissing(next);
+    setConfirmingMissing(null);
+    setConfirmMissingText("");
+    setMissingToast({ message: `Skipped ${skill} — left off resume & PDF`, undoId: skill });
+    window.setTimeout(
+      () => setMissingToast((current) => (current?.undoId === skill ? null : current)),
+      4800,
+    );
+    const remaining = missing
+      .filter((item) => item.skill !== skill && !next.includes(item.skill))
+      .sort(
+        (a, b) =>
+          Number(mustHaveSkills.includes(b.skill)) - Number(mustHaveSkills.includes(a.skill)),
+      );
+    if (remaining[0]) jumpToGhost(remaining[0].skill);
+    else setActiveGhostSkill(null);
+  }
+
+  function removeConfirmedMissing(id: string) {
+    setMissingUndo({ confirmed: confirmedMissing, skipped: skippedMissing });
+    setUndoReviewItems(null);
+    const removed = confirmedMissing.find((item) => item.id === id);
+    setConfirmedMissing((items) => items.filter((item) => item.id !== id));
+    if (removed) {
+      setMissingToast({ message: `Removed ${removed.skill} from your resume & PDF` });
+      jumpToGhost(removed.skill);
+    }
+  }
+
+  function undoMissingAction() {
+    if (missingToast?.undoId) {
+      const skill = missingToast.undoId;
+      setSkippedMissing((items) => items.filter((item) => item !== skill));
+      setMissingUndo(null);
+      setMissingToast(null);
+      jumpToGhost(skill);
+      return;
+    }
+    if (!missingUndo) return;
+    setConfirmedMissing(missingUndo.confirmed);
+    setSkippedMissing(missingUndo.skipped);
+    setMissingUndo(null);
+    setMissingToast({ message: "Undid last action" });
+  }
+
   function undoReviewChange() {
     if (!undoReviewItems) return;
     setReviewItems(undoReviewItems);
@@ -999,7 +1309,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
       const body = (await response.json()) as { csv?: string; error?: string };
       if (!response.ok || !body.csv)
         throw new Error(body.error ?? "Could not build the final tailored copy.");
-      setFinalCsv(body.csv);
+      setFinalCsv(appendConfirmedMissing(body.csv, confirmedMissing));
       setSaveName(
         `${role || projectName || "Tailored Resume"}${company ? ` - ${company}` : ""}`.slice(
           0,
@@ -1016,7 +1326,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
     }
   }
 
-  async function saveTailoredCopy() {
+  async function saveTailoredCopy(): Promise<string | null> {
     setError("");
     setSavingProject(true);
     try {
@@ -1036,21 +1346,21 @@ html body .resume .r-skills li + li::before { content: none !important; }
       if (!response.ok || !body.id)
         throw new Error(body.error ?? "Could not save the tailored resume.");
       setSavedProjectId(body.id);
+      return body.id;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save the tailored resume.");
+      return null;
     } finally {
       setSavingProject(false);
     }
   }
 
-  async function saveToTracker() {
-    if (!savedProjectId) {
-      setError("Save the tailored resume as a cloud project before linking it to the tracker.");
-      return;
-    }
+  async function saveToTracker(): Promise<boolean> {
     setError("");
     setSavingTracker(true);
     try {
+      const resumeProjectId = savedProjectId || (await saveTailoredCopy());
+      if (!resumeProjectId) return false;
       const response = await fetch("/api/tracker/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1062,20 +1372,22 @@ html body .resume .r-skills li + li::before { content: none !important; }
           jobDescription: jobText,
           matchScore,
           missingSkills: missing.map((item) => item.skill),
-          resumeProjectId: savedProjectId,
+          resumeProjectId,
           resumeVersion: saveName.trim(),
         }),
       });
       const body = (await response.json()) as { id?: string; error?: string; code?: string };
       if (response.status === 402 && body.code === "TRACKER_LIMIT") {
         setShowTrackerUpgrade(true);
-        return;
+        return false;
       }
       if (!response.ok || !body.id)
         throw new Error(body.error ?? "Could not save this job to the tracker.");
       setTrackedJobId(body.id);
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save this job to the tracker.");
+      return false;
     } finally {
       setSavingTracker(false);
     }
@@ -1093,7 +1405,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
   const busy = analyzing || tailoring;
   const resultsLayout = step === "review" || step === "final";
   const shellClass = standalone
-    ? `min-h-[calc(100vh-64px)] w-full min-w-0 overflow-x-clip bg-[#f6f6f3] text-[#14181f] ${resultsLayout ? "px-3 py-4 sm:px-6 sm:py-6" : "px-4 py-7 sm:px-7 sm:py-10"}`
+    ? `min-h-screen w-full min-w-0 overflow-x-clip bg-[#f6f6f3] text-[#14181f] ${resultsLayout ? "px-3 pb-4 sm:px-6 sm:pb-6" : "px-4 pb-7 sm:px-7 sm:pb-10"}`
     : resultsLayout
       ? "m-4 min-h-0 min-w-0 overflow-x-clip rounded-[20px] bg-[#f6f6f3] p-1 text-[#14181f] sm:p-2"
       : `m-4 min-h-0 min-w-0 overflow-x-clip rounded-[20px] border border-[#e5e5df] bg-[#f6f6f3] p-4 text-[#14181f] sm:p-6`;
@@ -1112,7 +1424,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
     <details className="group relative">
       <summary
         aria-label="More actions"
-        className="flex size-10 cursor-pointer list-none items-center justify-center rounded-full text-[#344b56] hover:bg-[#edf2ef] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
+        className="flex size-[38px] cursor-pointer list-none items-center justify-center rounded-[10px] border border-[#deded7] bg-white text-[#344b56] hover:bg-[#f8f9f8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
       >
         <MoreHorizontal className="size-5" />
       </summary>
@@ -1127,15 +1439,15 @@ html body .resume .r-skills li + li::before { content: none !important; }
         </button>
         <button
           type="button"
-          disabled={!savedProjectId || savingTracker || Boolean(trackedJobId)}
+          disabled={!finalCsv || savingTracker || savingProject || Boolean(trackedJobId)}
           onClick={saveToTracker}
           className="rounded-lg px-3 py-2 text-left text-sm text-[#344b56] hover:bg-[#f5f8f6] disabled:cursor-not-allowed disabled:opacity-45"
         >
           {trackedJobId
-            ? "Added to tracker"
+            ? "Added to Job Board"
             : savingTracker
-              ? "Adding to tracker…"
-              : "Add to tracker"}
+              ? "Adding to Job Board…"
+              : "Add to Job Board"}
         </button>
         <button
           type="button"
@@ -1158,7 +1470,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
             href="/tracker"
             className="rounded-lg px-3 py-2 text-sm text-[#245b6c] hover:bg-[#f5f8f6]"
           >
-            Open tracker
+            Open Job Board
           </Link>
         ) : null}
       </div>
@@ -1389,20 +1701,92 @@ html body .resume .r-skills li + li::before { content: none !important; }
     setSkillWizardOpen(false);
   }
 
+  function resumePdfFilename(resumeCsv: string) {
+    try {
+      const profile = parseResume(resumeCsv).profile;
+      return buildResumePdfFilename(profile.name, role || profile.title, company);
+    } catch {
+      return buildResumePdfFilename("", role, company);
+    }
+  }
+
+  async function afterResumePdfPrintStarted() {
+    const hasLinkedJob = Boolean(role.trim() || company.trim() || jobUrl.trim() || jobText.trim());
+    if (!hasLinkedJob) {
+      setResumePdfPromptJob({ kind: getResumePdfPromptJobState(false, false) });
+    } else {
+      let matchingJob: { id: string; status: string } | undefined;
+      if (signedIn) {
+        try {
+          const response = await fetch("/api/tracker/jobs");
+          if (response.ok) {
+            const jobs = (await response.json()) as Array<{
+              id: string;
+              role: string;
+              company: string;
+              jobUrl: string | null;
+              status: string;
+            }>;
+            const normalizedJobUrl = jobUrl.trim().toLocaleLowerCase().replace(/\/$/, "");
+            const normalizeText = (value: string) =>
+              value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+            matchingJob = jobs.find((job) =>
+              normalizedJobUrl && job.jobUrl
+                ? job.jobUrl.trim().toLocaleLowerCase().replace(/\/$/, "") === normalizedJobUrl
+                : normalizeText(job.role) === normalizeText(role) &&
+                  normalizeText(job.company) === normalizeText(company),
+            );
+          }
+        } catch {
+          matchingJob = undefined;
+        }
+      }
+      if (getResumePdfPromptJobState(true, Boolean(matchingJob)) === "on_board" && matchingJob) {
+        setTrackedJobId(matchingJob.id);
+        setResumePdfPromptJob({ kind: "on_board", id: matchingJob.id, status: matchingJob.status });
+      } else {
+        setTrackedJobId("");
+        setResumePdfPromptJob({ kind: getResumePdfPromptJobState(true, false) });
+      }
+    }
+    resumePdfPrompt.afterPrintClosed();
+  }
+
+  async function markPromptJobApplied() {
+    if (!resumePdfPromptJob.id) return false;
+    const response = await fetch(`/api/tracker/jobs/${encodeURIComponent(resumePdfPromptJob.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "applied" }),
+    });
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) {
+      setError(body.error ?? "Could not update the application status.");
+      return false;
+    }
+    return true;
+  }
+
   function downloadReviewedPdf() {
-    const csvToCheck = step === "final" ? finalCsv : reviewPreviewCsv;
+    const csvToCheck = step === "final" ? finalCsv : confirmedPreviewCsv;
     setAtsPdfResult(null);
     setAtsPdfError("");
-    printHtml(buildTailorDocument(csvToCheck), { fitResumeToPage: true });
+    printHtml(buildTailorDocument(csvToCheck), {
+      fitResumeToPage: true,
+      onePage: true,
+      filename: resumePdfFilename(csvToCheck),
+      onAfterPrint: () => void afterResumePdfPrintStarted(),
+    });
   }
 
   async function inspectDownloadedPdf(file: File | undefined) {
     if (!file) return;
+    const verificationKey = atsVerificationKey;
     setAtsPdfLoading(true);
     setAtsPdfError("");
     try {
       const metrics = await inspectExportedPdf(file);
-      setAtsPdfResult({ csv: atsCsvToCheck, metrics });
+      setAtsPdfResult({ key: verificationKey, metrics });
     } catch (cause) {
       setAtsPdfResult(null);
       setAtsPdfError(cause instanceof Error ? cause.message : "Could not inspect that PDF.");
@@ -1438,6 +1822,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
     } else {
       rows.push(["Contact", "", "", "", contact]);
     }
+    setAtsUndoCsv(atsCsvToCheck);
     setFinalCsv(`${toCsv(rows)}\n`);
     setStep("final");
     setAtsPdfResult(null);
@@ -1485,6 +1870,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
 
   function acceptAtsShortenProposal() {
     if (!atsShortenProposal) return;
+    setAtsUndoCsv(atsCsvToCheck);
     setFinalCsv(atsShortenProposal.csv);
     setStep("final");
     setAtsShortenProposal(null);
@@ -1500,34 +1886,37 @@ html body .resume .r-skills li + li::before { content: none !important; }
       else router.push(projectId ? `/editor/${encodeURIComponent(projectId)}` : "/editor");
       setAtsPdfResult(null);
     } else if (fix === "Shorten with Tru") startShortenWithTru();
-    else router.push(projectId ? `/editor/${encodeURIComponent(projectId)}` : "/editor");
+    else if (fix.startsWith("Only add a missing term")) {
+      setAtsOpen(false);
+      if (wizardSkills.length) openSkillWizard(wizardSkills[0]?.skill);
+      else setError("There are no missing JD requirements to review.");
+    } else router.push(projectId ? `/editor/${encodeURIComponent(projectId)}` : "/editor");
+  }
+
+  function undoAtsFix() {
+    if (!atsUndoCsv) return;
+    setFinalCsv(atsUndoCsv);
+    setAtsUndoCsv(null);
+    setAtsPdfResult(null);
+    setAtsContactOpen(false);
+    setAtsShortenProposal(null);
   }
 
   function renderAtsCheck(check: NonNullable<typeof atsReport>["checks"][number]) {
-    const Icon =
-      check.status === "pass"
-        ? CheckCircle2
-        : check.status === "warning"
-          ? CircleAlert
-          : check.status === "fail"
-            ? X
-            : CircleHelp;
-    const statusLabel =
-      check.status === "not-checked"
-        ? "Not checked"
-        : check.status[0]!.toUpperCase() + check.status.slice(1);
+    const Icon = check.status === "pass" ? CheckCircle2 : check.status === "fail" ? X : CircleHelp;
+    const statusLabel = check.status.replace("_", " ");
     return (
       <li key={check.id} className="min-w-0 rounded-lg border border-[#e9ece9] bg-white p-3">
         <div className="flex min-w-0 items-start gap-2">
           <Icon
-            className={`mt-0.5 size-4 shrink-0 ${check.status === "pass" ? "text-emerald-700" : check.status === "warning" ? "text-amber-700" : check.status === "fail" ? "text-rose-700" : "text-[#7a8580]"}`}
+            className={`mt-0.5 size-4 shrink-0 ${check.status === "pass" ? "text-emerald-700" : check.status === "fail" ? "text-rose-700" : "text-[#7a8580]"}`}
             role="img"
             aria-label={`${statusLabel} check`}
           />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-[#252a32]">{check.label}</p>
             <p className="mt-0.5 text-[11px] leading-4 text-[#687078]">{check.detail}</p>
-            {check.fix && check.status !== "not-checked" ? (
+            {check.fix && check.status === "fail" ? (
               <button
                 type="button"
                 onClick={() => runAtsFix(check.fix!)}
@@ -1544,18 +1933,19 @@ html body .resume .r-skills li + li::before { content: none !important; }
 
   function renderAtsChecks() {
     if (!atsReport) return null;
-    const warningsAndFailures = atsReport.checks.filter(
-      (check) => check.status === "warning" || check.status === "fail",
-    );
+    const warningsAndFailures = atsReport.checks.filter((check) => check.status === "fail");
     const passedChecks = atsReport.checks.filter((check) => check.status === "pass");
-    const uncheckedChecks = atsReport.checks.filter((check) => check.status === "not-checked");
+    const pendingChecks = atsReport.checks.filter((check) => check.status === "pending");
+    const notApplicableChecks = atsReport.checks.filter(
+      (check) => check.status === "not_applicable",
+    );
     return (
       <div className="mt-3 space-y-2">
         {warningsAndFailures.length ? (
           <ul className="space-y-2">{warningsAndFailures.map(renderAtsCheck)}</ul>
         ) : (
           <p className="rounded-lg bg-[#f1f8f3] p-3 text-xs text-[#17683f]">
-            No warnings or failures in the checked items.
+            No content checks are failing.
           </p>
         )}
         {passedChecks.length ? (
@@ -1566,15 +1956,119 @@ html body .resume .r-skills li + li::before { content: none !important; }
             <ul className="mt-2 space-y-2">{passedChecks.map(renderAtsCheck)}</ul>
           </details>
         ) : null}
-        {uncheckedChecks.length ? (
+        {pendingChecks.length ? (
           <details className="rounded-lg border border-[#e9ece9] bg-white px-3 py-2">
             <summary className="cursor-pointer text-xs font-medium text-[#687078]">
-              Not checked ({uncheckedChecks.length}) · excluded from total
+              PDF checks pending ({pendingChecks.length})
             </summary>
-            <ul className="mt-2 space-y-2">{uncheckedChecks.map(renderAtsCheck)}</ul>
+            <ul className="mt-2 space-y-2">{pendingChecks.map(renderAtsCheck)}</ul>
+          </details>
+        ) : null}
+        {notApplicableChecks.length ? (
+          <details className="rounded-lg border border-[#e9ece9] bg-white px-3 py-2">
+            <summary className="cursor-pointer text-xs font-medium text-[#687078]">
+              Not applicable ({notApplicableChecks.length})
+            </summary>
+            <ul className="mt-2 space-y-2">{notApplicableChecks.map(renderAtsCheck)}</ul>
           </details>
         ) : null}
       </div>
+    );
+  }
+
+  function renderFinalAtsReadiness() {
+    if (!atsReport) return null;
+    const needsAttention = atsReport.checks.filter((check) => check.status === "fail");
+    const pending = atsReport.checks.filter((check) => check.status === "pending");
+    return (
+      <section className="mt-4 rounded-xl border border-[#dce8e3] bg-[#f8fbf9] p-3.5 sm:p-4">
+        <div className="flex min-w-0 items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-2.5">
+            {atsSummary.ready ? (
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" />
+            ) : (
+              <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-700" />
+            )}
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold text-[#17231e]">ATS readiness</h3>
+              <p className="mt-0.5 text-xs leading-5 text-[#61736a]">{atsSummary.label}</p>
+            </div>
+          </div>
+          {!atsSummary.ready ? (
+            <button
+              type="button"
+              aria-expanded={finalAtsOpen}
+              onClick={() => setFinalAtsOpen((open) => !open)}
+              className="shrink-0 rounded-lg border border-[#b9ccc7] bg-white px-3 py-1.5 text-xs font-semibold text-[#0f5c5c] hover:bg-[#f0f7f4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
+            >
+              {finalAtsOpen
+                ? "Hide checks"
+                : needsAttention.length
+                  ? `Review ${needsAttention.length} ${needsAttention.length === 1 ? "item" : "items"}`
+                  : "Verify PDF"}
+            </button>
+          ) : null}
+        </div>
+
+        {finalAtsOpen ? (
+          <div className="mt-3 space-y-2 border-t border-[#e2ebe6] pt-3">
+            {needsAttention.map((check) => (
+              <div
+                key={check.id}
+                className="flex min-w-0 flex-wrap items-start justify-between gap-2 rounded-lg border border-[#e4ebe7] bg-white p-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-[#202b26]">{check.label}</p>
+                  <p className="mt-1 text-xs leading-5 text-[#61736a]">{check.detail}</p>
+                </div>
+                {check.fix ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAtsOpen(false);
+                      runAtsFix(check.fix!);
+                    }}
+                    className="shrink-0 rounded-md border border-[#9abdb1] bg-[#f3faf6] px-3 py-1.5 text-xs font-semibold text-[#145f5d] hover:bg-[#e8f5ee] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
+                  >
+                    {check.fix.startsWith("Only add a missing term")
+                      ? "Review evidence"
+                      : check.fix === "Use single column"
+                        ? "Fix layout"
+                        : check.fix === "Shorten with Tru"
+                          ? "Shorten with Tru"
+                          : check.fix.startsWith("Add ")
+                            ? check.fix
+                            : "Review in editor"}
+                  </button>
+                ) : null}
+              </div>
+            ))}
+            {pending.length ? (
+              <details className="rounded-lg border border-[#e4ebe7] bg-white px-3 py-2">
+                <summary className="cursor-pointer text-xs font-medium text-[#344b56]">
+                  PDF checks pending ({pending.length})
+                </summary>
+                <ul className="mt-2 space-y-2">{pending.map(renderAtsCheck)}</ul>
+              </details>
+            ) : null}
+            {atsUndoCsv ? (
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-[#edf8f1] px-3 py-2 text-xs text-[#17683f]">
+                <span>ATS fix applied to this draft.</span>
+                <button
+                  type="button"
+                  onClick={undoAtsFix}
+                  className="font-semibold underline underline-offset-2"
+                >
+                  Undo
+                </button>
+              </div>
+            ) : null}
+            {renderAtsContactEditor()}
+            {renderAtsShortenProposal()}
+            {renderAtsPdfCheck()}
+          </div>
+        ) : null}
+      </section>
     );
   }
 
@@ -1650,7 +2144,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
   }
 
   function renderAtsPdfCheck() {
-    const currentPdf = atsPdfResult?.csv === atsCsvToCheck ? atsPdfResult.metrics : null;
+    const currentPdf = atsPdfResult?.key === atsVerificationKey ? atsPdfResult.metrics : null;
     return (
       <div className="mt-3 border-t border-[#e5e5df] pt-3">
         <input
@@ -1671,11 +2165,11 @@ html body .resume .r-skills li + li::before { content: none !important; }
           onClick={() => atsPdfInput.current?.click()}
           className="rounded-md border border-[#0f5c5c] bg-white px-3 py-1.5 text-xs font-medium text-[#0f5c5c] disabled:opacity-50"
         >
-          {atsPdfLoading ? "Checking PDF…" : currentPdf ? "Check another PDF" : "Check saved PDF"}
+          {atsPdfLoading ? "Checking PDF…" : currentPdf ? "Verify another PDF" : "Verify PDF"}
         </button>
         <p className="mt-1.5 text-[11px] leading-4 text-[#687078]">
-          Save the PDF from Download PDF, then choose that file to check its actual text order and
-          page count.
+          Download the resume using the browser print dialog, then choose the saved PDF to verify
+          selectable text, reading order, contact details, and page count.
         </p>
         {currentPdf ? (
           <p className="mt-1 text-[11px] font-medium text-[#17683f]">
@@ -1694,9 +2188,106 @@ html body .resume .r-skills li + li::before { content: none !important; }
 
   return (
     <section className={shellClass}>
-      <style>{`.tailor-review-layout { display: grid; grid-template-columns: minmax(0, 1fr); width: min(calc(100% - 24px), 1200px); margin-inline: auto; } @media (min-width: 1024px) { .tailor-review-layout { grid-template-columns: 286px minmax(0, 1fr); column-gap: 24px; } } @media print { body * { visibility: hidden !important; } .tailor-resume-sheet, .tailor-resume-sheet * { visibility: visible !important; } .tailor-resume-sheet { position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; } .tailor-resume-sheet button, .tailor-resume-sheet textarea { display: none !important; } }`}</style>
+      <style>{`.tailor-review-layout { display: grid; grid-template-columns: minmax(0, 1fr); width: min(calc(100% - 24px), 912px); margin-inline: auto; } @media print { .no-print { display: none !important; } body * { visibility: hidden !important; } .tailor-resume-sheet, .tailor-resume-sheet * { visibility: visible !important; } .tailor-resume-sheet { position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; } .tailor-resume-sheet button, .tailor-resume-sheet textarea { display: none !important; } }`}</style>
+      {standalone ? (
+        <header className="no-print sticky top-0 z-40 relative left-1/2 -ml-[50vw] w-screen border-b border-[#e5e5df] bg-white">
+          <div className="mx-auto flex h-[60px] w-full max-w-[1260px] items-center justify-between gap-3 px-4 sm:px-8 lg:px-10">
+            <div className="flex min-w-0 items-center gap-3">
+              <Link
+                href={projectId ? `/editor/${encodeURIComponent(projectId)}` : "/editor"}
+                aria-label="Return to resume editor"
+                className="shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#245b6c]"
+              >
+                <VizifyMark size="sm" />
+              </Link>
+              <span aria-hidden="true" className="h-7 w-px shrink-0 bg-[#e4e7e5]" />
+              <p className="min-w-0 truncate text-[15px] font-medium text-[#20252b] sm:text-base">
+                {role || (step === "job" ? projectName : "Tailored resume")}
+                {company ? <span className="font-normal text-[#687078]"> · {company}</span> : null}
+              </p>
+            </div>
+            {proposal ? (
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStep("job")}
+                  className="inline-flex h-[38px] items-center gap-2 rounded-[10px] border border-[#deded7] bg-white px-3 text-[13px] font-medium text-[#20252b] hover:bg-[#f8f9f8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245b6c]"
+                >
+                  <ArrowLeft className="size-4" />
+                  <span className="hidden sm:inline">Edit JD</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAskTruPinnedLine("");
+                    setAskTruInitialGap(null);
+                    setAskTruOpen(true);
+                  }}
+                  className="inline-flex h-[38px] items-center gap-2 rounded-[10px] border border-[#deded7] bg-white px-3 text-[13px] font-medium text-[#20252b] hover:bg-[#f8f9f8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245b6c]"
+                >
+                  <TruMascot className="size-4" />
+                  <span className="hidden sm:inline">Ask Tru</span>
+                </button>
+                {finalCsv ? (
+                  trackedJobId ? (
+                    <Link
+                      href="/tracker"
+                      aria-label="View tailored resume in Job Board"
+                      className="inline-flex h-[38px] items-center gap-2 rounded-[10px] border border-[#b9ded3] bg-[#eff9f5] px-3.5 text-[13px] font-semibold text-[#126b58] hover:bg-[#e3f4ed] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245b6c]"
+                    >
+                      <Check className="size-4" />
+                      <span className="hidden sm:inline">View in Job Board</span>
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label="Add tailored resume to Job Board"
+                      disabled={savingTracker || savingProject}
+                      onClick={() => void saveToTracker()}
+                      className="inline-flex h-[38px] items-center gap-2 rounded-[10px] border border-[#b9ded3] bg-[#eff9f5] px-3.5 text-[13px] font-semibold text-[#126b58] hover:bg-[#e3f4ed] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245b6c] disabled:cursor-wait disabled:opacity-70"
+                    >
+                      <Briefcase className="size-4" />
+                      <span className="hidden sm:inline">
+                        {savingTracker || savingProject
+                          ? "Saving to Job Board…"
+                          : "Add to Job Board"}
+                      </span>
+                    </button>
+                  )
+                ) : null}
+                {moreMenu}
+                <button
+                  type="button"
+                  onClick={() =>
+                    step === "match"
+                      ? printHtml(finalReviewPreview, {
+                          fitResumeToPage: true,
+                          onePage: true,
+                          filename: resumePdfFilename(confirmedPreviewCsv),
+                          onAfterPrint: () => void afterResumePdfPrintStarted(),
+                        })
+                      : downloadReviewedPdf()
+                  }
+                  className="inline-flex h-[38px] items-center gap-2 rounded-[10px] bg-[#0f6665] px-3.5 text-[13px] font-semibold text-white hover:bg-[#0b5554] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245b6c]"
+                >
+                  <Download className="size-4" />
+                  <span className="hidden sm:inline">Download PDF</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </header>
+      ) : null}
+      {standalone && error ? (
+        <div
+          role="alert"
+          className="no-print mx-auto mt-3 w-full max-w-[1260px] rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+        >
+          {error}
+        </div>
+      ) : null}
       <header
-        className={`mx-auto max-w-6xl ${busy || step === "match" || step === "review" || step === "final" ? "sr-only" : ""}`}
+        className={`mx-auto max-w-6xl ${standalone ? "mt-5" : ""} ${busy || step === "match" || step === "review" || step === "final" ? "sr-only" : ""}`}
       >
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -2004,7 +2595,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
                           ? "Checking your Tailor credits…"
                           : quota
                             ? quota.remaining === 0
-                              ? "You’ve used your 3 free tailors."
+                              ? "You've used your 3 free tailors."
                               : quota.remaining === 1
                                 ? "This is your last free tailor."
                                 : `${quota.remaining} of 3 tailors left.`
@@ -2260,7 +2851,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
                   {byokApiKey
                     ? "Using your own API key for this session."
                     : quota.remaining === 0
-                      ? "You’ve used your 3 free tailors."
+                      ? "You've used your 3 free tailors."
                       : quota.remaining === 1
                         ? "This is your last free tailor."
                         : `${quota.remaining} of 3 tailors left.`}
@@ -2294,42 +2885,44 @@ html body .resume .r-skills li + li::before { content: none !important; }
       ) : null}
 
       {step === "review" && proposal ? (
-        <section className="tailor-review-layout mt-3 min-w-0 gap-y-4 bg-[#f6f6f3] pb-6">
-          <header className="col-span-full flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-[#e5e5df] px-1 py-3">
-            <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-[#14181f]">
-              {role || "Tailored resume"}
-              {company ? <span className="font-normal text-[#687078]"> · {company}</span> : null}
-            </h1>
-            <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
-              <button
-                type="button"
-                onClick={() => setStep("job")}
-                className="rounded-full px-3 py-2 text-sm font-medium text-[#344b56] hover:bg-[#e9eeeb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
-              >
-                Edit JD
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAskTruPinnedLine("");
-                  setAskTruInitialGap(null);
-                  setAskTruOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-[#344b56] hover:bg-[#e9eeeb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
-              >
-                <TruMascot className="size-5" /> Ask Tru
-              </button>
-              {moreMenu}
-              <button
-                type="button"
-                title="Download a PDF of the current accepted version."
-                onClick={downloadReviewedPdf}
-                className="rounded-full bg-[#0f5c5c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0b4c4c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
-              >
-                Download PDF
-              </button>
-            </div>
-          </header>
+        <section className="tailor-review-layout mx-auto mt-3 min-w-0 gap-y-4 bg-[#f6f6f3] pb-6">
+          {!standalone ? (
+            <header className="col-span-full flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-[#e5e5df] px-1 py-3">
+              <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-[#14181f]">
+                {role || "Tailored resume"}
+                {company ? <span className="font-normal text-[#687078]"> · {company}</span> : null}
+              </h1>
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setStep("job")}
+                  className="rounded-full px-3 py-2 text-sm font-medium text-[#344b56] hover:bg-[#e9eeeb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
+                >
+                  Edit JD
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAskTruPinnedLine("");
+                    setAskTruInitialGap(null);
+                    setAskTruOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-[#344b56] hover:bg-[#e9eeeb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
+                >
+                  <TruMascot className="size-5" /> Ask Tru
+                </button>
+                {moreMenu}
+                <button
+                  type="button"
+                  title="Download a PDF of the current accepted version."
+                  onClick={downloadReviewedPdf}
+                  className="rounded-full bg-[#0f5c5c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0b4c4c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
+                >
+                  Download PDF
+                </button>
+              </div>
+            </header>
+          ) : null}
 
           <div
             className="col-span-full grid grid-cols-2 rounded-full bg-white p-1 lg:hidden"
@@ -2350,225 +2943,56 @@ html body .resume .r-skills li + li::before { content: none !important; }
             ))}
           </div>
 
-          <aside
-            className={`min-w-0 self-start rounded-xl border border-[#e5e4de] bg-white p-4 sm:p-5 lg:sticky lg:top-4 lg:block ${mobileResultsTab === "match" ? "block" : "hidden"}`}
-          >
-            <div className="min-w-0">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums">
-                  {baseMatchScore === matchScore ? (
-                    <span className="text-[30px] font-semibold leading-none tracking-[-0.04em] text-[#0f6865]">
-                      {matchScore}%
-                    </span>
-                  ) : (
-                    <>
-                      <span className="text-sm font-medium text-[#6b7280]">{baseMatchScore}%</span>
-                      <span aria-hidden="true" className="text-xs text-[#6b7280]">
-                        →
-                      </span>
-                      <span className="text-[30px] font-semibold leading-none tracking-[-0.04em] text-[#0f6865]">
-                        {matchScore}%
-                      </span>
-                    </>
-                  )}
-                  <span className="text-xs text-[#617078]">
-                    {matched.length} of {requirements.length} matched
-                  </span>
-                </div>
-              </div>
-              <div
-                className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#e7eeeb]"
-                role="progressbar"
-                aria-label="Resume match score"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={matchScore}
-              >
-                <div
-                  className="h-full rounded-full bg-[#0f6865] transition-[width]"
-                  style={{ width: `${matchScore}%` }}
-                />
-              </div>
-            </div>
-            {reviewItems.some(rewriteVerified) || hasPriorityChanges ? (
-              <p className="mt-2 text-xs text-[#0f5c5c]">
-                Up to {upToMatchScore}% if you accept all
-              </p>
-            ) : null}
-            <p className="mt-2 inline-flex items-center gap-1 text-xs text-[#64736f]">
-              Estimate only
-              <span
-                role="img"
-                aria-label="Not a guarantee of passing an ATS"
-                title="This estimate is not a guarantee of passing any ATS."
-                className="inline-grid size-4 cursor-help place-items-center rounded-full border border-[#99aaa4] text-[10px] font-bold"
-              >
-                i
-              </span>
-            </p>
-            <button
-              type="button"
-              disabled={!wizardSkills.length}
-              onClick={() => openSkillWizard()}
-              className="mt-4 w-full rounded-xl bg-[#0f6865] px-3 py-3 text-sm font-semibold text-white transition hover:bg-[#0b5552] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
-            >
-              Check {missing.length} missing skills
-            </button>
+          <TailorMatchScoreStrip
+            score={matchScore}
+            baseScore={baseMatchScore}
+            acceptedChangeCount={acceptedChangeCount}
+            requirements={[...requirements].sort(
+              (a, b) =>
+                Number(mustHaveSkills.includes(b.skill)) - Number(mustHaveSkills.includes(a.skill)),
+            )}
+            missingCount={activeMissing.length}
+            atsReport={atsReport}
+            skippedSkills={skippedMissing}
+            activeMissingCount={activeMissing.length}
+            activeMissingIndex={Math.max(
+              0,
+              activeMissing.findIndex((item) => item.skill === activeGhostSkill),
+            )}
+            hasActiveMissing={activeMissing.some((item) => item.skill === activeGhostSkill)}
+            onRestoreSkipped={(skill) => {
+              setMissingUndo({ confirmed: confirmedMissing, skipped: skippedMissing });
+              setUndoReviewItems(null);
+              setSkippedMissing((items) => items.filter((item) => item !== skill));
+              setMissingToast({ message: `Restored ${skill}` });
+              jumpToGhost(skill);
+            }}
+            onMatched={(item) => focusResumeEvidence(item.evidence)}
+            onPartial={(item) => {
+              setReviewView("diff");
+              focusResumeEvidence(item.evidence);
+            }}
+            onMissing={(item) => {
+              setReviewView("diff");
+              setMobileResultsTab("resume");
+              jumpToGhost(item.skill);
+            }}
+            onPdf={downloadReviewedPdf}
+            onMissingGroup={
+              missing.some((item) => !skippedMissing.includes(item.skill))
+                ? () => stepMissing(1)
+                : undefined
+            }
+            onStepMissing={stepMissing}
+            previewNoticeCount={
+              reviewView === "final"
+                ? missing.filter((item) => !skippedMissing.includes(item.skill)).length
+                : 0
+            }
+            onReviewDiff={() => setReviewView("diff")}
+          />
 
-            <div
-              className="mt-5 grid grid-cols-3 border-b border-[#e5e5df] text-center text-xs"
-              role="tablist"
-              aria-label="Job requirements"
-            >
-              {(["missing", "partial", "matched"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  aria-selected={reviewReqTab === tab}
-                  onClick={() => setReviewReqTab(tab)}
-                  className={`border-b-2 px-1 pb-2 font-semibold capitalize focus-visible:outline-2 focus-visible:outline-[#0f5c5c] ${reviewReqTab === tab ? "border-[#0f5c5c] text-[#14181f]" : "border-transparent text-[#66756f] hover:text-[#14181f]"}`}
-                >
-                  {tab === "partial" ? "Partial" : tab} (
-                  {tab === "missing"
-                    ? missing.length
-                    : tab === "partial"
-                      ? learningOnly.length
-                      : matched.length}
-                  )
-                </button>
-              ))}
-            </div>
-            <ul className="mt-2 min-w-0 space-y-1">
-              {(reviewReqTab === "missing"
-                ? missing
-                : reviewReqTab === "partial"
-                  ? learningOnly
-                  : matched
-              ).map((item) => {
-                const mustHave = mustHaveSkills.includes(item.skill);
-                const StatusIcon =
-                  item.status === "matched"
-                    ? CheckCircle2
-                    : item.status === "learning"
-                      ? CircleAlert
-                      : CircleHelp;
-                const statusLabel =
-                  item.status === "matched"
-                    ? "Matched"
-                    : item.status === "learning"
-                      ? "Partial"
-                      : "Missing";
-                return (
-                  <li key={item.skill} className="min-w-0">
-                    <button
-                      type="button"
-                      title={item.evidence || statusLabel}
-                      aria-expanded={item.status === "missing" && activeMissingSkill === item.skill}
-                      onClick={() =>
-                        item.status === "missing"
-                          ? toggleMissingExperience(item.skill)
-                          : focusResumeEvidence(item.evidence)
-                      }
-                      className="flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-[#252a32] hover:bg-[#f4f6f3] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0f5c5c]"
-                    >
-                      <StatusIcon
-                        className={`size-4 shrink-0 ${item.status === "matched" ? "text-emerald-700" : item.status === "learning" ? "text-amber-700" : "text-[#657078]"}`}
-                        aria-hidden="true"
-                      />
-                      {mustHave ? (
-                        <span
-                          className="size-1.5 shrink-0 rounded-full bg-[#0f5c5c]"
-                          aria-label="Must-have requirement"
-                        />
-                      ) : null}
-                      <span className="min-w-0 flex-1 break-words">{item.skill}</span>
-                      <span className="shrink-0 text-[11px] text-[#687078]">{statusLabel}</span>
-                    </button>
-                    {item.status === "missing" && activeMissingSkill === item.skill
-                      ? missingExperienceCard(item.skill)
-                      : null}
-                  </li>
-                );
-              })}
-              {!requirements.length ? (
-                <li className="py-2 text-sm text-[#66756f]">No requirements detected.</li>
-              ) : null}
-            </ul>
-            {mustHaveSkills.length ? (
-              <p className="mt-2 text-[11px] text-[#687078]">
-                <span className="mr-1.5 inline-block size-1.5 rounded-full bg-[#0f5c5c]" />
-                Dot marks must-have requirements
-              </p>
-            ) : null}
-
-            <div className="mt-5 border-t border-[#e5e5df] pt-3">
-              <button
-                type="button"
-                aria-expanded={atsOpen}
-                onClick={() => setAtsOpen((open) => !open)}
-                className="flex w-full min-w-0 items-center justify-between gap-2 text-left text-sm font-semibold text-[#14181f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
-              >
-                <span className="min-w-0">
-                  ATS readiness: {atsReport?.passed ?? 0} of {atsReport?.checked ?? 0} checked
-                  passed
-                </span>
-                <span aria-hidden="true" className="shrink-0 text-[#526077]">
-                  {atsOpen ? "−" : "+"}
-                </span>
-              </button>
-              {atsOpen && atsReport ? (
-                <ul className="hidden">
-                  {atsReport.checks.map((check) => (
-                    <li key={check.id} className="min-w-0">
-                      <div className="flex items-start gap-2">
-                        {check.status === "pass" ? (
-                          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" />
-                        ) : check.status === "warning" ? (
-                          <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-700" />
-                        ) : (
-                          <X className="mt-0.5 size-4 shrink-0 text-rose-700" />
-                        )}
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-[#252a32]">
-                            {check.label} · {check.status}
-                          </p>
-                          <p className="mt-0.5 text-[11px] leading-4 text-[#687078]">
-                            {check.detail}
-                          </p>
-                          {check.fix ? (
-                            <p className="mt-0.5 text-[11px] leading-4 text-[#526077]">
-                              Fix: {check.fix}
-                            </p>
-                          ) : null}
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {atsOpen && atsReport ? (
-                <>
-                  {mustHaveRetrying ? (
-                    <p className="mt-2 text-[11px] text-[#687078]">
-                      Re-checking requirements in the job posting…
-                    </p>
-                  ) : null}
-                  {renderAtsChecks()}
-                  {renderAtsContactEditor()}
-                  {renderAtsShortenProposal()}
-                  {renderAtsPdfCheck()}
-                </>
-              ) : null}
-            </div>
-            <p className="mt-5 border-t border-[#e5e5df] pt-3 text-xs font-medium text-[#344b56]">
-              No invented facts
-            </p>
-          </aside>
-
-          <div
-            className={`mx-auto w-full min-w-0 max-w-[800px] ${mobileResultsTab === "resume" ? "block" : "hidden"} lg:block`}
-          >
+          <div className="mx-auto w-full min-w-0 max-w-[880px]">
             <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
               <div
                 className="flex min-w-0 flex-wrap items-center gap-1 rounded-full bg-white p-1"
@@ -2593,19 +3017,32 @@ html body .resume .r-skills li + li::before { content: none !important; }
                 <span className="text-rose-800">− Removed</span>
                 <button
                   type="button"
-                  disabled={!undoReviewItems}
-                  onClick={undoReviewChange}
+                  disabled={!undoReviewItems && !missingUndo && !missingToast?.undoId}
+                  onClick={() =>
+                    missingToast?.undoId
+                      ? undoMissingAction()
+                      : undoReviewItems
+                        ? undoReviewChange()
+                        : undoMissingAction()
+                  }
                   className="rounded-full px-2 py-1.5 text-[#617581] hover:bg-white disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[#0f5c5c]"
                 >
                   Undo
                 </button>
                 <button
                   type="button"
-                  disabled={!reviewItems.some(rewriteVerified)}
+                  disabled={
+                    !reviewItems.some(
+                      (item) => rewriteVerified(item) && item.decision !== "accepted",
+                    )
+                  }
                   onClick={acceptAllVerified}
                   className="rounded-full border border-[#9abdb1] px-3 py-1.5 font-medium text-[#145f5d] disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[#0f5c5c]"
                 >
-                  Accept all ({reviewItems.filter(rewriteVerified).length})
+                  {reviewItems.some(rewriteVerified) &&
+                  reviewItems.filter(rewriteVerified).every((item) => item.decision === "accepted")
+                    ? `All accepted (${reviewItems.filter(rewriteVerified).length})`
+                    : `Accept all (${reviewItems.filter(rewriteVerified).length})`}
                 </button>
                 <button
                   type="button"
@@ -2630,12 +3067,59 @@ html body .resume .r-skills li + li::before { content: none !important; }
                   setAskTruOpen(true);
                 }}
                 onUpdate={updateReviewItem}
+                missingRequirements={missing
+                  .filter(
+                    (item) =>
+                      !skippedMissing.includes(item.skill) &&
+                      !confirmedMissing.some((confirmed) => confirmed.skill === item.skill),
+                  )
+                  .map((item) => ({
+                    id: item.skill,
+                    skill: item.skill,
+                    mustHave: mustHaveSkills.includes(item.skill),
+                    section: sectionForMissingSkill(item.skill),
+                  }))}
+                activeGhostSkill={activeGhostSkill}
+                confirmingGhost={confirmingMissing}
+                confirmGhostText={confirmMissingText}
+                onOpenGhost={(skill) => {
+                  setConfirmingMissing(skill);
+                  setConfirmMissingText("");
+                  setActiveGhostSkill(skill);
+                }}
+                onCancelGhost={() => {
+                  setConfirmingMissing(null);
+                  setConfirmMissingText("");
+                }}
+                onChangeGhost={setConfirmMissingText}
+                onConfirmGhost={(skill) => confirmMissingSkill(skill, confirmMissingText)}
+                onSkipGhost={skipMissingSkill}
+                confirmedAdditions={confirmedMissing}
+                onRemoveConfirmed={removeConfirmedMissing}
               />
             ) : (
               <p className="rounded-xl bg-white p-5 text-sm text-[#526077]">
                 Resume preview is unavailable. Please reload the resume and try again.
               </p>
             )}
+
+            {missingToast ? (
+              <div
+                role="status"
+                className="no-print mt-3 flex items-center justify-between rounded-lg border border-[#D1FAE5] bg-[#F4FDF8] px-3 py-2 text-xs text-[#064E3B]"
+              >
+                <span>{missingToast.message}</span>
+                {missingToast.undoId ? (
+                  <button
+                    type="button"
+                    onClick={undoMissingAction}
+                    className="font-semibold underline"
+                  >
+                    Undo
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
 
             {hasPriorityChanges ? (
               <section className="mt-3 flex min-w-0 flex-wrap items-start justify-between gap-3 rounded-lg bg-white p-4">
@@ -2708,7 +3192,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
         </section>
       ) : null}
 
-      {step === "match" && proposal !== null && !tailoring ? (
+      {!standalone && step === "match" && proposal !== null && !tailoring ? (
         <section className="mx-auto mt-4 grid w-full min-w-0 max-w-[1064px] grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-[280px_minmax(0,1fr)]">
           <header className="col-span-full flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-[#d3dfdc] bg-white px-4 py-3 sm:px-5">
             <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-[#0b1220]">
@@ -2736,7 +3220,14 @@ html body .resume .r-skills li + li::before { content: none !important; }
               <button
                 type="button"
                 title="Download the accepted version; pending suggestions are not included."
-                onClick={() => printHtml(finalReviewPreview, { fitResumeToPage: true })}
+                onClick={() =>
+                  printHtml(finalReviewPreview, {
+                    fitResumeToPage: true,
+                    onePage: true,
+                    filename: resumePdfFilename(confirmedPreviewCsv),
+                    onAfterPrint: () => void afterResumePdfPrintStarted(),
+                  })
+                }
                 className="rounded-lg border border-[#cbd8d2] bg-white px-3 py-2 text-sm font-medium text-[#344b56] hover:bg-[#f5f8f6]"
               >
                 Download PDF
@@ -2852,19 +3343,30 @@ html body .resume .r-skills li + li::before { content: none !important; }
                   <span className="text-rose-700">− Removed</span>
                   <button
                     type="button"
-                    disabled={!undoReviewItems}
-                    onClick={undoReviewChange}
+                    disabled={!undoReviewItems && !missingUndo && !missingToast?.undoId}
+                    onClick={() =>
+                      missingUndo || missingToast?.undoId ? undoMissingAction() : undoReviewChange()
+                    }
                     className="rounded-lg px-2.5 py-2 text-[#617581] hover:bg-white disabled:opacity-40"
                   >
                     Undo
                   </button>
                   <button
                     type="button"
-                    disabled={!reviewItems.some(rewriteVerified)}
+                    disabled={
+                      !reviewItems.some(
+                        (item) => rewriteVerified(item) && item.decision !== "accepted",
+                      )
+                    }
                     onClick={acceptAllVerified}
                     className="rounded-lg border border-[#9abdb1] px-3 py-2 text-xs font-medium text-[#145f5d] disabled:opacity-40"
                   >
-                    Accept all ({reviewItems.filter(rewriteVerified).length})
+                    {reviewItems.some(rewriteVerified) &&
+                    reviewItems
+                      .filter(rewriteVerified)
+                      .every((item) => item.decision === "accepted")
+                      ? `All accepted (${reviewItems.filter(rewriteVerified).length})`
+                      : `Accept all (${reviewItems.filter(rewriteVerified).length})`}
                   </button>
                   <button
                     type="button"
@@ -2891,7 +3393,9 @@ html body .resume .r-skills li + li::before { content: none !important; }
                   srcDoc={reviewView === "final" ? finalReviewPreview : originalPreview}
                   sandbox=""
                   className="block w-full min-w-0 border-0 bg-white"
-                  style={{ height: `${Math.max(760, Math.min(2200, lineEstimate * 20 + 320))}px` }}
+                  style={{
+                    height: `${Math.max(760, Math.min(2200, estimateResumeLines(currentResumeCsv) * 20 + 320))}px`,
+                  }}
                 />
               </div>
             ) : (
@@ -2899,25 +3403,33 @@ html body .resume .r-skills li + li::before { content: none !important; }
                 {reviewItems.length ? (
                   reviewItems.map((item) => {
                     const verified = rewriteVerified(item);
-                    const wordParts = wordDiff(item.original, item.suggested);
-                    const longRewrite = item.original.length + item.suggested.length > 220;
                     const reason = `Source: ${item.sourceNote} · Job: ${item.postingQuote}`;
                     return (
                       <article
                         key={item.id}
-                        className={`min-w-0 border-l-2 bg-white p-4 ${item.decision === "accepted" ? "border-l-emerald-600" : item.decision === "rejected" ? "border-l-rose-400" : "border-l-[#d8e3de]"}`}
+                        className={`min-w-0 rounded-xl border bg-white p-4 ${item.decision === "accepted" ? "border-emerald-500" : item.decision === "rejected" ? "border-rose-300" : "border-[#d8e3de]"}`}
                       >
                         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                           <p
-                            className={`min-w-0 truncate text-xs font-medium ${item.decision === "accepted" ? "text-emerald-700" : item.decision === "rejected" ? "text-rose-700" : "text-[#617581]"}`}
+                            className={`flex min-w-0 items-center gap-1.5 truncate text-xs font-medium ${item.decision === "accepted" ? "text-emerald-700" : item.decision === "rejected" ? "text-rose-700" : "text-[#617581]"}`}
                           >
-                            {item.decision === "accepted"
-                              ? "✓ Accepted"
-                              : item.decision === "rejected"
-                                ? "× Rejected"
-                                : verified
-                                  ? "ⓘ Pending"
-                                  : "ⓘ Needs proof"}
+                            {item.decision === "accepted" ? (
+                              <>
+                                <CheckCircle2 className="size-3.5 shrink-0" /> Accepted
+                              </>
+                            ) : item.decision === "rejected" ? (
+                              <>
+                                <X className="size-3.5 shrink-0" /> Rejected
+                              </>
+                            ) : verified ? (
+                              <>
+                                <CircleHelp className="size-3.5 shrink-0" /> Pending
+                              </>
+                            ) : (
+                              <>
+                                <CircleAlert className="size-3.5 shrink-0" /> Needs proof
+                              </>
+                            )}
                           </p>
                           <span className="min-w-0 truncate text-xs font-medium text-[#617581]">
                             Experience · bullet {item.bulletIndex + 1}
@@ -2966,49 +3478,30 @@ html body .resume .r-skills li + li::before { content: none !important; }
                               </button>
                             </div>
                           </div>
-                        ) : longRewrite ? (
+                        ) : (
                           <div className="mt-3 min-w-0 space-y-2">
                             <div className="min-w-0 rounded-lg bg-[#fff1f1] px-3 py-2.5 text-sm leading-6 text-[#9c3434]">
-                              <p className="mb-1 text-xs font-medium">Before</p>
+                              <p className="mb-1 text-xs font-medium">− Before</p>
                               <p className="whitespace-pre-wrap break-words line-through decoration-[#ce5353] [overflow-wrap:anywhere]">
                                 {item.original || "The referenced bullet was not found."}
                               </p>
                             </div>
                             <div className="min-w-0 rounded-lg bg-[#edf8f1] px-3 py-2.5 text-sm leading-6 text-[#126344]">
-                              <p className="mb-1 text-xs font-medium">After</p>
+                              <p className="mb-1 text-xs font-medium">+ After</p>
                               <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                                 {item.suggested}
                               </p>
                             </div>
                           </div>
-                        ) : (
-                          <p className="mt-3 min-w-0 whitespace-pre-wrap break-words text-sm leading-6 text-[#172737] [overflow-wrap:anywhere]">
-                            {wordParts.map((part, index) => {
-                              const key = `${item.id}-word-${index}`;
-                              if (part.type === "added")
-                                return (
-                                  <ins
-                                    key={key}
-                                    className="rounded bg-emerald-100 text-emerald-900 no-underline"
-                                  >
-                                    {part.text}
-                                  </ins>
-                                );
-                              if (part.type === "removed")
-                                return (
-                                  <del
-                                    key={key}
-                                    className="rounded bg-rose-100 text-rose-900 decoration-[#ce5353]"
-                                  >
-                                    {part.text}
-                                  </del>
-                                );
-                              return <span key={key}>{part.text}</span>;
-                            })}
-                          </p>
                         )}
-                        <p title={reason} className="mt-2 truncate text-xs text-[#617581]">
-                          Reason: {reason}
+                        <p className="mt-3 whitespace-pre-wrap break-words text-xs leading-5 text-[#617581] [overflow-wrap:anywhere]">
+                          {item.sourceNote}
+                        </p>
+                        <p
+                          title={reason}
+                          className="mt-1 whitespace-pre-wrap break-words text-[11px] leading-4 text-[#71808a] [overflow-wrap:anywhere]"
+                        >
+                          JD quote: {item.postingQuote}
                         </p>
                         {!verified && item.verificationErrors.length ? (
                           <p className="mt-1 break-words text-xs text-amber-800 [overflow-wrap:anywhere]">
@@ -3035,14 +3528,14 @@ html body .resume .r-skills li + li::before { content: none !important; }
                             type="button"
                             disabled={!verified}
                             onClick={() => updateReviewItem(item.id, { decision: "accepted" })}
-                            className={`rounded-lg border px-3 py-2 text-xs font-medium ${item.decision === "accepted" ? "border-emerald-700 bg-emerald-700 text-white" : "border-[#9abdb1] text-[#145f5d] disabled:opacity-40"}`}
+                            className={`rounded-md border px-3 py-1.5 text-xs font-medium ${item.decision === "accepted" ? "border-emerald-700 bg-[#eaf7ef] text-[#126344]" : "border-[#9abdb1] text-[#145f5d] disabled:opacity-40"}`}
                           >
                             Accept
                           </button>
                           <button
                             type="button"
                             onClick={() => updateReviewItem(item.id, { decision: "rejected" })}
-                            className={`rounded-lg border px-3 py-2 text-xs font-medium ${item.decision === "rejected" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-[#cbd8d2] text-[#526077]"}`}
+                            className={`rounded-md border px-3 py-1.5 text-xs font-medium ${item.decision === "rejected" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-[#cbd8d2] text-[#526077]"}`}
                           >
                             Reject
                           </button>
@@ -3054,7 +3547,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
                                 editDraft: item.suggested,
                               })
                             }
-                            className="rounded-lg border border-[#cbd8d2] px-3 py-2 text-xs text-[#526077]"
+                            className="rounded-md border border-[#cbd8d2] px-3 py-1.5 text-xs text-[#526077]"
                           >
                             Edit
                           </button>
@@ -3192,47 +3685,49 @@ html body .resume .r-skills li + li::before { content: none !important; }
 
       {step === "final" && finalCsv ? (
         <section className="mx-auto mt-4 grid w-full min-w-0 max-w-[1064px] grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-          <header className="col-span-full flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-[#e5e5df] px-1 py-3">
-            <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-[#14181f]">
-              {role || "Tailored resume"}
-              {company ? <span className="font-normal text-[#687078]"> · {company}</span> : null}
-            </h1>
-            <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
-              <button
-                type="button"
-                onClick={() => setStep("job")}
-                className="rounded-full px-3 py-2 text-sm font-medium text-[#344b56] hover:bg-[#e9eeeb]"
-              >
-                Edit JD
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep("review")}
-                className="rounded-full px-3 py-2 text-sm font-medium text-[#344b56] hover:bg-[#e9eeeb]"
-              >
-                Review changes
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAskTruPinnedLine("");
-                  setAskTruInitialGap(null);
-                  setAskTruOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-[#344b56] hover:bg-[#e9eeeb]"
-              >
-                <TruMascot className="size-5" /> Ask Tru
-              </button>
-              {moreMenu}
-              <button
-                type="button"
-                onClick={downloadReviewedPdf}
-                className="rounded-full bg-[#0f5c5c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0b4c4c]"
-              >
-                Download PDF
-              </button>
-            </div>
-          </header>
+          {!standalone ? (
+            <header className="col-span-full flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-[#e5e5df] px-1 py-3">
+              <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-[#14181f]">
+                {role || "Tailored resume"}
+                {company ? <span className="font-normal text-[#687078]"> · {company}</span> : null}
+              </h1>
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setStep("job")}
+                  className="rounded-full px-3 py-2 text-sm font-medium text-[#344b56] hover:bg-[#e9eeeb]"
+                >
+                  Edit JD
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep("review")}
+                  className="rounded-full px-3 py-2 text-sm font-medium text-[#344b56] hover:bg-[#e9eeeb]"
+                >
+                  Review changes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAskTruPinnedLine("");
+                    setAskTruInitialGap(null);
+                    setAskTruOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-[#344b56] hover:bg-[#e9eeeb]"
+                >
+                  <TruMascot className="size-5" /> Ask Tru
+                </button>
+                {moreMenu}
+                <button
+                  type="button"
+                  onClick={downloadReviewedPdf}
+                  className="rounded-full bg-[#0f5c5c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0b4c4c]"
+                >
+                  Download PDF
+                </button>
+              </div>
+            </header>
+          ) : null}
 
           <div
             className="col-span-full grid grid-cols-2 rounded-full bg-white p-1 lg:hidden"
@@ -3397,10 +3892,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
                 onClick={() => setAtsOpen((open) => !open)}
                 className="flex w-full min-w-0 items-center justify-between gap-2 text-left text-sm font-semibold text-[#14181f]"
               >
-                <span className="min-w-0">
-                  ATS readiness: {atsReport?.passed ?? 0} of {atsReport?.checked ?? 0} checked
-                  passed
-                </span>
+                <span className="min-w-0">ATS readiness: {atsSummary.label}</span>
                 <span aria-hidden="true" className="shrink-0 text-[#526077]">
                   {atsOpen ? "−" : "+"}
                 </span>
@@ -3427,61 +3919,73 @@ html body .resume .r-skills li + li::before { content: none !important; }
           <div
             className={`mx-auto w-full min-w-0 max-w-[760px] ${mobileResultsTab === "resume" ? "block" : "hidden"} lg:block`}
           >
-            <article className="min-w-0 bg-white p-4 sm:p-5">
-              <div className="flex min-w-0 items-center gap-2">
-                <ShieldCheck className="size-5 shrink-0 text-[#277083]" />
+            <article className="min-w-0 rounded-2xl border border-[#e1e9e5] bg-white p-4 shadow-sm sm:p-5">
+              <header className="flex min-w-0 items-center gap-3 border-b border-[#e8eeeb] pb-4">
+                <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#edf6f3]">
+                  <ShieldCheck className="size-5 text-[#277083]" />
+                </div>
                 <div className="min-w-0">
-                  <h2 className="text-base font-semibold text-[#0b1220]">Final check</h2>
-                  <p className="text-xs text-[#617581]">
-                    Review the tailored copy before saving or downloading.
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#277083]">
+                    Review before saving
+                  </p>
+                  <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-[#0b1220]">
+                    Final check
+                  </h2>
+                  <p className="mt-0.5 text-xs leading-5 text-[#617581]">
+                    Check the tailored resume, then save or download it.
                   </p>
                 </div>
-              </div>
-              <div className="mt-4 grid min-w-0 gap-2 sm:grid-cols-2">
-                <CheckRow
-                  label="Layout"
-                  value={
-                    singleColumn ? "Single-column, easy to parse" : "Multiple columns detected"
-                  }
-                  good={singleColumn}
-                />
-                <CheckRow
-                  label="Length"
-                  value={`${lineEstimate} estimated lines · ${charCount.toLocaleString()} characters`}
-                  good={lineEstimate <= 68 && charCount <= 4_600}
-                />
-                <CheckRow
-                  label="Contact details"
-                  value={
-                    currentContact.name && currentContact.email
-                      ? "Name and email found"
-                      : currentContact.name
-                        ? "Name found · email missing"
-                        : currentContact.email
-                          ? "Email found · name missing"
-                          : "Missing name and email"
-                  }
-                  good={currentContact.name && currentContact.email}
-                />
-                <CheckRow
-                  label="Truth check"
-                  value={`${unverifiedLeftOut} unverified lines left out`}
-                  good={unverifiedLeftOut === 0}
-                />
-              </div>
-              <p className="mt-4 text-xs leading-5 text-[#526077]">
-                Your accepted edits were merged into a fresh copy of the original resume. Rejected
-                and unverified claims were left out.
+              </header>
+              <section className="mt-4" aria-labelledby="resume-checks-title">
+                <h3 id="resume-checks-title" className="mb-2 text-xs font-semibold text-[#344b56]">
+                  Resume checks
+                </h3>
+                <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                  <CheckRow
+                    label="Single-column layout"
+                    value={singleColumnCheck?.detail ?? "Checking layout..."}
+                    good={singleColumnCheck?.status === "pass"}
+                  />
+                  <CheckRow
+                    label="Length"
+                    value={formatA4PageEstimate(estimatedPageCount)}
+                    good={estimatedPageCount !== null && estimatedPageCount <= 1}
+                    pending={estimatedPageCount === null}
+                    advisory={estimatedPageCount !== null && estimatedPageCount > 1}
+                  />
+                  <CheckRow
+                    label="PDF contact details"
+                    value={pdfContactCheck?.detail ?? "Checking PDF contact details..."}
+                    good={pdfContactCheck?.status === "pass"}
+                    pending={pdfContactCheck?.status === "pending"}
+                  />
+                  <CheckRow
+                    label="Truth check"
+                    value={
+                      unverifiedLeftOut === 0
+                        ? "No unverified claims found"
+                        : `${unverifiedLeftOut} unverified ${unverifiedLeftOut === 1 ? "line" : "lines"} removed`
+                    }
+                    good={unverifiedLeftOut === 0}
+                  />
+                </div>
+              </section>
+              {renderFinalAtsReadiness()}
+              <p className="mt-4 rounded-lg border border-[#e6ece8] bg-[#f8faf9] px-3 py-2.5 text-xs leading-5 text-[#526077]">
+                Accepted edits are merged into a fresh copy of your original resume. Rejected and
+                unverified claims are left out.
               </p>
-              <label className="mt-4 block text-xs font-medium text-[#526077]">
-                Save version as
-                <input
-                  value={saveName}
-                  maxLength={100}
-                  onChange={(event) => setSaveName(event.target.value)}
-                  className="mt-1.5 w-full min-w-0 rounded-lg border border-[#b9ccc7] bg-[#f4f8f6] px-3 py-2.5 text-sm text-[#0b1220] outline-none focus:border-[#277083]"
-                />
-              </label>
+              <div className="mt-4 border-t border-[#e8eeeb] pt-4">
+                <label className="block text-xs font-semibold text-[#344b56]">
+                  Save version as
+                  <input
+                    value={saveName}
+                    maxLength={100}
+                    onChange={(event) => setSaveName(event.target.value)}
+                    className="mt-1.5 w-full min-w-0 rounded-lg border border-[#b9ccc7] bg-white px-3 py-2.5 text-sm font-normal text-[#0b1220] outline-none focus:border-[#277083] focus:ring-2 focus:ring-[#277083]/15"
+                  />
+                </label>
+              </div>
             </article>
             <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
               <div
@@ -3507,6 +4011,23 @@ html body .resume .r-skills li + li::before { content: none !important; }
                 <span className="text-rose-800">− Removed</span>
               </div>
             </div>
+            {missingToast ? (
+              <div
+                role="status"
+                className="no-print mb-3 flex items-center justify-between rounded-lg border border-[#D1FAE5] bg-[#F4FDF8] px-3 py-2 text-xs text-[#064E3B]"
+              >
+                <span>{missingToast.message}</span>
+                {missingToast.undoId ? (
+                  <button
+                    type="button"
+                    onClick={undoMissingAction}
+                    className="font-semibold underline"
+                  >
+                    Undo
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             {currentResume ? (
               <div className="mt-3">
                 <TailorResumeDocument
@@ -3573,7 +4094,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
                     id="tailor-upgrade-title"
                     className="mt-1 text-xl font-semibold tracking-[-0.025em] text-[#102b2a]"
                   >
-                    You’ve used your 3 free tailors <span aria-hidden="true">&#x1F389;</span>
+                    You&apos;ve used your 3 free tailors <span aria-hidden="true">&#x1F389;</span>
                   </h2>
                 </div>
               </div>
@@ -3850,7 +4371,7 @@ html body .resume .r-skills li + li::before { content: none !important; }
         }}
       />
 
-      {error ? (
+      {error && !standalone ? (
         <div
           role="alert"
           className="mx-auto mt-4 flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"
@@ -3939,18 +4460,184 @@ html body .resume .r-skills li + li::before { content: none !important; }
           </button>
         </div>
       ) : null}
+      <ResumePdfSuccessPrompt
+        open={resumePdfPrompt.open}
+        onClose={resumePdfPrompt.close}
+        onDismiss={resumePdfPrompt.dismiss}
+        onComplete={resumePdfPrompt.complete}
+        signedIn={signedIn}
+        themeId={themeId}
+        job={{
+          kind: resumePdfPromptJob.kind,
+          company,
+          currentStatus: resumePdfPromptJob.status,
+          onAddToBoard: signedIn
+            ? saveToTracker
+            : async () => {
+                router.push("/sign-in?next=%2Ftracker");
+                return true;
+              },
+          onMarkApplied: markPromptJobApplied,
+          onOpenBoard: () => router.push("/tracker"),
+        }}
+      />
     </section>
   );
 }
 
-function CheckRow({ label, value, good }: { label: string; value: string; good: boolean }) {
+function CheckRow({
+  label,
+  value,
+  good,
+  pending = false,
+  advisory = false,
+}: {
+  label: string;
+  value: string;
+  good: boolean;
+  pending?: boolean;
+  advisory?: boolean;
+}) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className={good ? "text-[#14794b]" : "text-[#a34b19]"}>
-        {good ? <Check className="mr-1 inline size-3.5" /> : <X className="mr-1 inline size-3.5" />}
-        <span className="text-[#172737]">{label}</span>
-      </span>
-      <span className="max-w-[62%] text-right text-xs text-[#617581]">{value}</span>
+    <div className="min-w-0 rounded-xl border border-[#e5ebe8] bg-[#fcfdfc] px-3 py-2.5">
+      <div className="flex items-center gap-1.5">
+        {pending ? (
+          <CircleHelp className="size-3.5 shrink-0 text-[#7a8580]" />
+        ) : advisory ? (
+          <CircleAlert className="size-3.5 shrink-0 text-amber-700" />
+        ) : good ? (
+          <Check className="size-3.5 shrink-0 text-[#14794b]" />
+        ) : (
+          <X className="size-3.5 shrink-0 text-[#a34b19]" />
+        )}
+        <span className="text-xs font-semibold text-[#172737]">{label}</span>
+      </div>
+      <p className="mt-1.5 pl-5 text-xs leading-5 text-[#617581]">{value}</p>
+    </div>
+  );
+}
+
+type GhostRequirement = {
+  id: string;
+  skill: string;
+  mustHave: boolean;
+  section: ConfirmedMissing["section"];
+};
+
+function GhostSkillRow({
+  requirement,
+  active,
+  confirming,
+  description,
+  onOpen,
+  onCancel,
+  onChange,
+  onConfirm,
+  onSkip,
+}: {
+  requirement: GhostRequirement;
+  active: boolean;
+  confirming: boolean;
+  description: string;
+  onOpen: () => void;
+  onCancel: () => void;
+  onChange: (value: string) => void;
+  onConfirm: () => void;
+  onSkip: () => void;
+}) {
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!confirming) return;
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 40);
+    return () => window.clearTimeout(timer);
+  }, [confirming]);
+  return (
+    <div
+      id={`ghost-${encodeURIComponent(requirement.skill)}`}
+      data-ghost-row="true"
+      className={`no-print scroll-mt-24 rounded-xl border border-dashed border-[#FDA4AF] bg-[#FFF9FA] p-3 transition ${active ? "ring-4 ring-[#F43F5E]/12" : ""}`}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="grid size-7 place-items-center rounded-lg bg-[#FFE4E6] text-[#BE123C]">
+          +
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold text-[#881337]">
+            {requirement.skill}
+            {requirement.mustHave ? " · Must-have" : ""}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[#BE123C]">
+            Missing from your resume — not included in PDF unless confirmed
+          </p>
+        </div>
+        {!confirming ? (
+          <>
+            <button
+              type="button"
+              onClick={onOpen}
+              className="rounded-lg bg-[#059669] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#047857]"
+            >
+              I have this
+            </button>
+            <button
+              type="button"
+              onClick={onSkip}
+              className="rounded-lg border border-[#FECDD3] bg-white px-3 py-1.5 text-xs font-medium text-[#525C68] hover:border-[#FDA4AF]"
+            >
+              Skip
+            </button>
+          </>
+        ) : null}
+      </div>
+      {confirming ? (
+        <div className="mt-3 rounded-xl border border-[#FECDD3] bg-white p-3">
+          <label
+            className="block text-xs font-semibold text-[#1F2937]"
+            htmlFor={`ghost-confirm-${requirement.id}`}
+          >
+            Add a quick line about your {requirement.skill} experience (only your words are used):
+          </label>
+          <textarea
+            ref={inputRef}
+            id={`ghost-confirm-${requirement.id}`}
+            rows={2}
+            value={description}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                onCancel();
+              }
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && description.trim())
+                onConfirm();
+            }}
+            placeholder={`Describe a real example where you used ${requirement.skill}.`}
+            className="mt-2 w-full resize-none rounded-lg border border-[#D4D8D6] bg-[#FAFBFB] px-3 py-2 text-[13px] leading-relaxed text-[#14181F] focus:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
+          />
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-[#525C68]">
+              Saves into <strong>{requirement.section}</strong> and includes it in your PDF.
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={onCancel}
+                className="rounded-lg px-3 py-1.5 text-xs text-[#525C68]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!description.trim()}
+                onClick={onConfirm}
+                className="rounded-lg bg-[#059669] px-3.5 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:bg-[#D1D5DB]"
+              >
+                Confirm &amp; add
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -3963,6 +4650,17 @@ function TailorResumeDocument({
   onHighlight,
   onAskTru,
   onUpdate,
+  missingRequirements = [],
+  activeGhostSkill = null,
+  confirmingGhost = null,
+  confirmGhostText = "",
+  onOpenGhost,
+  onCancelGhost,
+  onChangeGhost,
+  onConfirmGhost,
+  onSkipGhost,
+  confirmedAdditions = [],
+  onRemoveConfirmed,
 }: {
   data: ResumeData;
   view: "diff" | "final" | "original";
@@ -3971,7 +4669,52 @@ function TailorResumeDocument({
   onHighlight: (lineId: string) => void;
   onAskTru: (line: string) => void;
   onUpdate: (id: string, patch: Partial<ReviewItem>) => void;
+  missingRequirements?: GhostRequirement[];
+  activeGhostSkill?: string | null;
+  confirmingGhost?: string | null;
+  confirmGhostText?: string;
+  onOpenGhost?: (skill: string) => void;
+  onCancelGhost?: () => void;
+  onChangeGhost?: (value: string) => void;
+  onConfirmGhost?: (skill: string) => void;
+  onSkipGhost?: (skill: string) => void;
+  confirmedAdditions?: ConfirmedMissing[];
+  onRemoveConfirmed?: (id: string) => void;
 }) {
+  function renderGhostRows(section: GhostRequirement["section"]) {
+    if (
+      view !== "diff" ||
+      !onOpenGhost ||
+      !onCancelGhost ||
+      !onChangeGhost ||
+      !onConfirmGhost ||
+      !onSkipGhost
+    )
+      return null;
+    const rows = missingRequirements.filter((item) => item.section === section);
+    if (!rows.length) return null;
+    return (
+      <div className="no-print mt-4 space-y-2.5">
+        <p className="text-xs font-semibold text-[#BE123C]">
+          Missing from your resume · confirm to add to your PDF
+        </p>
+        {rows.map((requirement) => (
+          <GhostSkillRow
+            key={requirement.id}
+            requirement={requirement}
+            active={activeGhostSkill === requirement.skill}
+            confirming={confirmingGhost === requirement.skill}
+            description={confirmingGhost === requirement.skill ? confirmGhostText : ""}
+            onOpen={() => onOpenGhost(requirement.skill)}
+            onCancel={onCancelGhost}
+            onChange={onChangeGhost}
+            onConfirm={() => onConfirmGhost(requirement.skill)}
+            onSkip={() => onSkipGhost(requirement.skill)}
+          />
+        ))}
+      </div>
+    );
+  }
   function lineClass(lineId: string) {
     return `group relative min-w-0 rounded-sm transition ${highlightedLine === lineId ? "bg-[#e5f3ef] ring-2 ring-[#0f5c5c]/25" : ""}`;
   }
@@ -3989,7 +4732,6 @@ function TailorResumeDocument({
   }
 
   function bulletContent(item: ReviewItem) {
-    const longRewrite = item.original.length + item.suggested.length > 220;
     if (view !== "diff") return item.original;
     if (item.editing) {
       return (
@@ -4028,43 +4770,21 @@ function TailorResumeDocument({
         </div>
       );
     }
-    if (longRewrite) {
-      return (
-        <div className="mt-2 grid min-w-0 gap-2">
-          <div className="min-w-0 rounded-lg bg-rose-50 px-3 py-2">
-            <p className="text-[11px] font-medium text-rose-800">Before</p>
-            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-rose-950 [overflow-wrap:anywhere]">
-              {item.original}
-            </p>
-          </div>
-          <div className="min-w-0 rounded-lg bg-emerald-50 px-3 py-2">
-            <p className="text-[11px] font-medium text-emerald-800">After</p>
-            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-emerald-950 [overflow-wrap:anywhere]">
-              {item.suggested}
-            </p>
-          </div>
-        </div>
-      );
-    }
     return (
-      <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[#14181f] [overflow-wrap:anywhere]">
-        {wordDiff(item.original, item.suggested).map((part, index) => {
-          const key = `${item.id}-part-${index}`;
-          if (part.type === "added")
-            return (
-              <ins key={key} className="rounded bg-emerald-100 text-emerald-950 no-underline">
-                {part.text}
-              </ins>
-            );
-          if (part.type === "removed")
-            return (
-              <del key={key} className="rounded bg-rose-100 text-rose-950 decoration-rose-600">
-                {part.text}
-              </del>
-            );
-          return <span key={key}>{part.text}</span>;
-        })}
-      </p>
+      <div className="mt-2 grid min-w-0 gap-2">
+        <div className="min-w-0 rounded-lg bg-rose-50 px-3 py-2">
+          <p className="text-[11px] font-medium text-rose-800">− Before</p>
+          <p className="whitespace-pre-wrap break-words text-sm leading-6 text-rose-950 line-through decoration-[#ce5353] [overflow-wrap:anywhere]">
+            {item.original || "The referenced bullet was not found."}
+          </p>
+        </div>
+        <div className="min-w-0 rounded-lg bg-emerald-50 px-3 py-2">
+          <p className="text-[11px] font-medium text-emerald-800">+ After</p>
+          <p className="whitespace-pre-wrap break-words text-sm leading-6 text-emerald-950 [overflow-wrap:anywhere]">
+            {item.suggested}
+          </p>
+        </div>
+      </div>
     );
   }
 
@@ -4072,54 +4792,56 @@ function TailorResumeDocument({
     const item = reviewItems.find(
       (review) => review.experienceId === jobId && review.bulletIndex === bulletIndex,
     );
+    const confirmed = confirmedAdditions.find(
+      (addition) => addition.section === "experience" && bullet.startsWith(`${addition.skill}:`),
+    );
     const verified = item ? rewriteVerified(item) : false;
     return (
       <li
         key={lineId}
         id={`resume-${lineId}`}
         data-resume-line={lineId}
-        className={`${lineClass(lineId)} pl-1 text-sm leading-6 text-[#252a32]`}
+        className={`${lineClass(lineId)} ${item && view === "diff" ? `list-none rounded-xl border p-4 text-sm leading-6 ${item.decision === "accepted" ? "border-emerald-500 bg-white" : item.decision === "rejected" ? "border-rose-300 bg-white" : "border-[#d8e3de] bg-white"}` : `pl-1 text-sm leading-6 text-[#252a32] ${confirmed && view === "diff" ? "rounded-md bg-[#F4FDF8] ring-1 ring-[#A7F3D0]" : ""}`}`}
       >
+        {confirmed && view === "diff" ? (
+          <span className="mr-1 text-xs font-semibold text-[#047857]">Confirmed:</span>
+        ) : null}
+        {item && view === "diff" ? (
+          <div
+            className={`flex items-center gap-1.5 text-xs font-medium ${item.decision === "accepted" ? "text-emerald-800" : item.decision === "rejected" ? "text-rose-800" : verified ? "text-[#526077]" : "text-amber-800"}`}
+          >
+            {item.decision === "accepted" ? (
+              <>
+                <CheckCircle2 className="size-3.5" /> Accepted
+              </>
+            ) : item.decision === "rejected" ? (
+              <>
+                <X className="size-3.5 text-rose-700" /> Rejected
+              </>
+            ) : verified ? (
+              <>
+                <CircleHelp className="size-3.5 text-[#66756f]" /> Pending
+              </>
+            ) : (
+              <>
+                <CircleAlert className="size-3.5 text-amber-700" /> Needs proof
+              </>
+            )}
+          </div>
+        ) : null}
         {item && view === "diff" ? bulletContent(item) : bullet}
         {askButton(item && view === "diff" ? item.suggested : bullet)}
+        {confirmed && onRemoveConfirmed ? (
+          <button
+            type="button"
+            onClick={() => onRemoveConfirmed(confirmed.id)}
+            className="no-print ml-2 rounded px-2 py-0.5 text-xs font-semibold text-[#047857] hover:bg-[#ECFDF5]"
+          >
+            Confirmed · Remove
+          </button>
+        ) : null}
         {item && view === "diff" ? (
-          <div className="mt-2 min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              {item.decision === "accepted" ? (
-                <CheckCircle2 className="size-3.5 text-emerald-700" />
-              ) : item.decision === "rejected" ? (
-                <X className="size-3.5 text-rose-700" />
-              ) : verified ? (
-                <CircleHelp className="size-3.5 text-[#66756f]" />
-              ) : (
-                <CircleAlert className="size-3.5 text-amber-700" />
-              )}
-              <span
-                className={
-                  item.decision === "accepted"
-                    ? "text-emerald-800"
-                    : item.decision === "rejected"
-                      ? "text-rose-800"
-                      : verified
-                        ? "text-[#526077]"
-                        : "text-amber-800"
-                }
-              >
-                {item.decision === "accepted"
-                  ? "Accepted"
-                  : item.decision === "rejected"
-                    ? "Rejected"
-                    : verified
-                      ? "Pending"
-                      : "Needs proof"}
-              </span>
-              <span
-                className="min-w-0 truncate text-[#617581]"
-                title={`Source: ${item.sourceNote} · Job: ${item.postingQuote}`}
-              >
-                Reason: {item.sourceNote} · {item.postingQuote}
-              </span>
-            </div>
+          <div className="mt-3 min-w-0">
             {item.verificationErrors.length && !verified ? (
               <p className="mt-1 break-words text-xs text-amber-800 [overflow-wrap:anywhere]">
                 {item.verificationErrors.join(" ")}
@@ -4143,21 +4865,21 @@ function TailorResumeDocument({
                 type="button"
                 disabled={!verified}
                 onClick={() => onUpdate(item.id, { decision: "accepted" })}
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c] ${item.decision === "accepted" ? "border-emerald-700 bg-emerald-700 text-white" : "border-[#9abdb1] text-[#145f5d] disabled:opacity-40"}`}
+                className={`rounded-md border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c] ${item.decision === "accepted" ? "border-emerald-700 bg-[#eaf7ef] text-[#126344]" : "border-[#9abdb1] text-[#145f5d] disabled:opacity-40"}`}
               >
                 Accept
               </button>
               <button
                 type="button"
                 onClick={() => onUpdate(item.id, { decision: "rejected" })}
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c] ${item.decision === "rejected" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-[#cbd8d2] text-[#526077]"}`}
+                className={`rounded-md border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c] ${item.decision === "rejected" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-[#cbd8d2] text-[#526077]"}`}
               >
                 Reject
               </button>
               <button
                 type="button"
                 onClick={() => onUpdate(item.id, { editing: true, editDraft: item.suggested })}
-                className="rounded-full border border-[#cbd8d2] px-3 py-1.5 text-xs text-[#526077] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
+                className="rounded-md border border-[#cbd8d2] px-3 py-1.5 text-xs text-[#526077] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5c5c]"
               >
                 Edit
               </button>
@@ -4174,6 +4896,12 @@ function TailorResumeDocument({
                 </button>
               ) : null}
             </div>
+            <p className="mt-3 whitespace-pre-wrap break-words text-xs leading-5 text-[#617581] [overflow-wrap:anywhere]">
+              {item.sourceNote}
+            </p>
+            <p className="mt-1 whitespace-pre-wrap break-words text-[11px] leading-4 text-[#71808a] [overflow-wrap:anywhere]">
+              JD quote: {item.postingQuote}
+            </p>
           </div>
         ) : null}
       </li>
@@ -4231,9 +4959,24 @@ function TailorResumeDocument({
               {data.profile.summary}
             </p>
             {askButton(data.profile.summary)}
+            {confirmedAdditions
+              .filter((item) => item.section === "summary")
+              .map((item) =>
+                onRemoveConfirmed ? (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onRemoveConfirmed(item.id)}
+                    className="no-print ml-2 rounded px-2 py-0.5 text-xs font-semibold text-[#047857] hover:bg-[#ECFDF5]"
+                  >
+                    Confirmed · Remove {item.skill}
+                  </button>
+                ) : null,
+              )}
           </div>
         </section>
       ) : null}
+      {renderGhostRows("summary")}
 
       {data.jobs.length ? (
         <section className="mt-5">
@@ -4264,30 +5007,50 @@ function TailorResumeDocument({
           </div>
         </section>
       ) : null}
+      {renderGhostRows("experience")}
 
       {data.skills.length ? (
         <section className="mt-5">
           <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-[#0f5c5c]">
             Skills
           </h2>
-          <ul className="flex flex-wrap gap-2">
+          <ul className="m-0 flex flex-wrap list-none gap-x-0 p-0">
             {data.skills.map((skill, index) => {
               const lineId = `skill-${index}`;
+              const confirmed = confirmedAdditions.find(
+                (item) => item.section === "skills" && item.skill === skill,
+              );
               return (
                 <li
                   key={lineId}
                   id={`resume-${lineId}`}
                   data-resume-line={lineId}
-                  className={`${lineClass(lineId)} max-w-full rounded-full border border-[#dce8e3] bg-[#f7faf8] px-3 py-1 text-[12px] leading-5 text-[#344b56]`}
+                  className={`${lineClass(lineId)} inline-flex max-w-full items-baseline text-sm leading-6 ${confirmed ? "text-[#047857]" : "text-[#344b56]"}`}
                 >
                   {skill}
+                  {index < data.skills.length - 1 ? (
+                    <span aria-hidden="true" className="whitespace-pre text-[#64748b]">
+                      {" · "}
+                    </span>
+                  ) : null}
                   {askButton(skill)}
+                  {confirmed && onRemoveConfirmed ? (
+                    <button
+                      type="button"
+                      aria-label={`Remove confirmed ${skill}`}
+                      onClick={() => onRemoveConfirmed(confirmed.id)}
+                      className="no-print ml-1 inline-grid size-4 place-items-center text-[#047857] hover:text-[#065f46]"
+                    >
+                      ×
+                    </button>
+                  ) : null}
                 </li>
               );
             })}
           </ul>
         </section>
       ) : null}
+      {renderGhostRows("skills")}
 
       {data.projects.length ? (
         <section className="mt-5">
@@ -4334,6 +5097,20 @@ function TailorResumeDocument({
                   {education.details ? (
                     <p className="mt-1 text-sm leading-5">{education.details}</p>
                   ) : null}
+                  {confirmedAdditions
+                    .filter((item) => item.section === "education")
+                    .map((item) =>
+                      onRemoveConfirmed ? (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => onRemoveConfirmed(item.id)}
+                          className="no-print mr-2 mt-1 rounded px-2 py-0.5 text-xs font-semibold text-[#047857] hover:bg-[#ECFDF5]"
+                        >
+                          Confirmed · Remove {item.skill}
+                        </button>
+                      ) : null,
+                    )}
                 </div>
                 {education.dates ? (
                   <span className="shrink-0 text-xs text-[#526077]">{education.dates}</span>
@@ -4343,6 +5120,7 @@ function TailorResumeDocument({
           </div>
         </section>
       ) : null}
+      {renderGhostRows("education")}
 
       {data.certifications.length ? (
         <section className="mt-5">

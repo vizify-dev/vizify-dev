@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { VizifyTopBar } from "@/components/VizifyTopBar";
+import { getReplyRateByResumeVersion } from "@/lib/tracker-reply-rate";
 import {
   FREE_TRACKED_JOB_LIMIT,
   type TrackedJob,
@@ -180,6 +181,8 @@ export default function TrackerBoard({
   const [feedbackError, setFeedbackError] = useState("");
   const [savingFeedback, setSavingFeedback] = useState(false);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [detailsJobId, setDetailsJobId] = useState("");
+  const detailsJob = jobs.find((job) => job.id === detailsJobId) ?? null;
 
   useEffect(() => {
     void fetch("/api/tailor/quota")
@@ -206,21 +209,7 @@ export default function TrackerBoard({
   const interviewJobs = jobs.filter(
     (job) => job.status === "interviewing" || job.status === "offer",
   );
-  const repliesByVersion = useMemo(() => {
-    const groups = new Map<string, { replies: number; total: number }>();
-    for (const job of jobs) {
-      const version = job.resumeVersion.trim() || "Unlabeled resume";
-      const row = groups.get(version) ?? { replies: 0, total: 0 };
-      row.total += 1;
-      if (job.status === "interviewing" || job.status === "offer") row.replies += 1;
-      groups.set(version, row);
-    }
-    return [...groups.entries()].map(([version, value]) => ({
-      version,
-      ...value,
-      rate: value.total ? Math.round((value.replies / value.total) * 100) : 0,
-    }));
-  }, [jobs]);
+  const repliesByVersion = useMemo(() => getReplyRateByResumeVersion(jobs), [jobs]);
 
   async function patchJob(id: string, patch: TrackerPatch) {
     setError("");
@@ -361,7 +350,7 @@ export default function TrackerBoard({
       <div className="mx-auto max-w-[1480px] px-4 py-7 sm:px-7 lg:px-10 lg:py-10">
         <header className="flex flex-wrap items-start justify-between gap-5">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#277083]">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#277083]">
               Your job search
             </p>
             <h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">
@@ -377,7 +366,7 @@ export default function TrackerBoard({
           <div className="flex flex-wrap items-center gap-3">
             {!isPro ? (
               <p className="text-xs text-[#617581]">
-                {jobs.length} / {FREE_TRACKED_JOB_LIMIT} tracked jobs
+                {jobs.length} of {FREE_TRACKED_JOB_LIMIT} free slots used
               </p>
             ) : (
               <p className="text-xs font-semibold text-[#277083]">Unlimited tracking</p>
@@ -456,7 +445,7 @@ export default function TrackerBoard({
           </section>
         ) : activeTab === "pipeline" ? (
           <>
-            <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-5">
+            <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               {COLUMNS.map((column) => {
                 const columnJobs = jobs.filter((job) => job.status === column.id);
                 return (
@@ -476,12 +465,12 @@ export default function TrackerBoard({
                       setDraggedId("");
                       setDropTarget("");
                     }}
-                    className={`min-w-0 rounded-2xl border p-3 transition ${dropTarget === column.id ? "border-[#277083] bg-[#dcece8] ring-2 ring-[#277083]/20" : "border-[#d3dfdc] bg-[#eaf1ee]"}`}
+                    className={`min-w-0 rounded-2xl border p-3 transition ${dropTarget === column.id ? "border-[#277083] bg-[#dcece8] ring-2 ring-[#277083]/20" : columnJobs.length ? "border-[#d3dfdc] bg-[#eaf1ee]" : "border-dashed border-[#dce5e2] bg-[#f8faf9]"}`}
                   >
                     <div className="flex items-start justify-between gap-2 px-1 pb-3">
                       <div>
                         <h2 className={`text-sm font-semibold ${column.color}`}>{column.label}</h2>
-                        <p className="mt-0.5 text-[10px] leading-4 text-[#83928e]">
+                        <p className="mt-0.5 text-xs leading-4 text-[#617581]">
                           {column.description}
                         </p>
                       </div>
@@ -495,6 +484,27 @@ export default function TrackerBoard({
                       {columnJobs.map((job) => (
                         <article
                           key={job.id}
+                          role="group"
+                          tabIndex={0}
+                          aria-label={`Open details for ${job.role}`}
+                          onClick={(event) => {
+                            if (
+                              (event.target as HTMLElement).closest(
+                                "a,button,input,select,textarea",
+                              )
+                            )
+                              return;
+                            setDetailsJobId(job.id);
+                          }}
+                          onKeyDown={(event) => {
+                            if (
+                              (event.key === "Enter" || event.key === " ") &&
+                              event.target === event.currentTarget
+                            ) {
+                              event.preventDefault();
+                              setDetailsJobId(job.id);
+                            }
+                          }}
                           draggable
                           onDragStart={(event) => {
                             setDraggedId(job.id);
@@ -505,7 +515,7 @@ export default function TrackerBoard({
                             setDraggedId("");
                             setDropTarget("");
                           }}
-                          className={`rounded-xl border border-[#d3dfdc] bg-white p-3.5 shadow-[0_8px_24px_-24px_rgba(11,18,32,.6)] transition ${draggedId === job.id ? "opacity-50" : ""}`}
+                          className={`cursor-pointer rounded-xl border border-[#d3dfdc] bg-white p-3.5 shadow-[0_8px_24px_-24px_rgba(11,18,32,.6)] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#277083] ${draggedId === job.id ? "opacity-50" : ""}`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
@@ -523,16 +533,23 @@ export default function TrackerBoard({
                                 target="_blank"
                                 rel="noreferrer"
                                 aria-label={`Open job posting for ${job.role}`}
+                                title="Open job posting"
                                 className="shrink-0 rounded-lg p-1.5 text-[#617581] hover:bg-[#f1f6f3] hover:text-[#245b6c]"
                               >
                                 <ExternalLink className="size-4" />
                               </a>
                             ) : null}
                           </div>
-                          <p className="mt-3 text-[11px] text-[#83928e]">
+                          <p className="mt-3 text-xs text-[#617581]">
                             {formatDate(job.appliedOn ?? job.createdAt)}{" "}
                             <span className="mx-1">·</span>{" "}
-                            {job.resumeVersion || "Resume version not named"}
+                            {job.resumeProjectId ? (
+                              <>
+                                Tailored resume <span aria-hidden="true">&#10003;</span>
+                              </>
+                            ) : (
+                              job.resumeVersion || "Resume not linked"
+                            )}
                           </p>
                           <div
                             className={`mt-2 rounded-lg px-2.5 py-2 text-xs font-medium ${column.bg} ${column.color}`}
@@ -541,25 +558,33 @@ export default function TrackerBoard({
                             {job.nextStep}
                           </div>
                           {job.status === "rejected" && job.rejectionReason ? (
-                            <p className="mt-2 text-[11px] text-[#8e4c3a]">
+                            <p className="mt-2 text-xs text-[#8e4c3a]">
                               Reason: {job.rejectionReason}
                             </p>
                           ) : null}
                           <div className="mt-2 flex items-center justify-between border-y border-[#edf1ef] py-2">
-                            <span className="text-[11px] text-[#617581]">Resume match</span>
+                            <span className="text-xs text-[#617581]">
+                              {job.resumeProjectId ? "Tailored match" : "Resume match"}
+                            </span>
                             <span className="text-sm font-semibold text-[#277083]">
                               {job.matchScore}%
                             </span>
                           </div>
                           {job.missingSkills.length ? (
-                            <p className="mt-2 line-clamp-2 text-[11px] leading-5 text-[#8b642b]">
-                              Needs review: {job.missingSkills.join(", ")}
+                            <p
+                              className="mt-2 line-clamp-2 text-xs leading-5 text-[#78521f]"
+                              title={`Missing from resume: ${job.missingSkills.join(", ")}`}
+                            >
+                              Missing from resume: {job.missingSkills.slice(0, 2).join(", ")}
+                              {job.missingSkills.length > 2
+                                ? ` +${job.missingSkills.length - 2}`
+                                : ""}
                             </p>
                           ) : null}
 
                           {editingInterviewId === job.id ? (
                             <div className="mt-3 rounded-lg border border-[#dfd7f1] bg-[#f8f5fd] p-2.5">
-                              <label className="block text-[10px] font-semibold uppercase tracking-wide text-[#7258a8]">
+                              <label className="block text-xs font-semibold uppercase tracking-wide text-[#7258a8]">
                                 Interview round
                                 <select
                                   value={job.interviewRound ?? "HR"}
@@ -583,7 +608,7 @@ export default function TrackerBoard({
                                   ))}
                                 </select>
                               </label>
-                              <label className="mt-2 block text-[10px] font-semibold uppercase tracking-wide text-[#7258a8]">
+                              <label className="mt-2 block text-xs font-semibold uppercase tracking-wide text-[#7258a8]">
                                 Date
                                 <input
                                   type="date"
@@ -605,14 +630,14 @@ export default function TrackerBoard({
                                   type="button"
                                   disabled={updating === job.id}
                                   onClick={() => void saveInterview(job)}
-                                  className="rounded-full bg-[#7258a8] px-3 py-1.5 text-[11px] font-semibold text-white"
+                                  className="rounded-full bg-[#7258a8] px-3 py-1.5 text-xs font-semibold text-white"
                                 >
                                   Save details
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setEditingInterviewId("")}
-                                  className="rounded-full border border-[#d8d0ea] px-3 py-1.5 text-[11px] text-[#526077]"
+                                  className="rounded-full border border-[#d8d0ea] px-3 py-1.5 text-xs text-[#526077]"
                                 >
                                   Close
                                 </button>
@@ -621,7 +646,7 @@ export default function TrackerBoard({
                           ) : null}
                           {reasonJobId === job.id ? (
                             <div className="mt-3 rounded-lg border border-[#f1d5cc] bg-[#fff8f5] p-2.5">
-                              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#a4513b]">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-[#a4513b]">
                                 Optional reason
                               </p>
                               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -633,7 +658,7 @@ export default function TrackerBoard({
                                       void patchJob(job.id, { rejectionReason: reason });
                                       setReasonJobId("");
                                     }}
-                                    className={`rounded-full border px-2.5 py-1 text-[10px] ${job.rejectionReason === reason ? "border-[#a4513b] bg-[#a4513b] text-white" : "border-[#e4c9c0] bg-white text-[#77483d]"}`}
+                                    className={`rounded-full border px-2.5 py-1 text-xs ${job.rejectionReason === reason ? "border-[#a4513b] bg-[#a4513b] text-white" : "border-[#e4c9c0] bg-white text-[#77483d]"}`}
                                   >
                                     {reason}
                                   </button>
@@ -642,7 +667,7 @@ export default function TrackerBoard({
                               <button
                                 type="button"
                                 onClick={() => setReasonJobId("")}
-                                className="mt-2 text-[10px] text-[#617581] underline"
+                                className="mt-2 text-xs text-[#526077] underline"
                               >
                                 Skip reason
                               </button>
@@ -650,13 +675,23 @@ export default function TrackerBoard({
                           ) : null}
 
                           <div className="mt-3 flex items-center justify-between gap-2">
-                            <Link
-                              href={`/tailor?${new URLSearchParams({ ...(job.resumeProjectId ? { projectId: job.resumeProjectId } : {}), jobId: job.id }).toString()}`}
-                              className="inline-flex min-w-0 items-center gap-1.5 truncate text-[11px] font-semibold text-[#245b6c] hover:underline"
-                            >
-                              <ExternalLink className="size-3.5 shrink-0" />
-                              Tailor / Match
-                            </Link>
+                            {job.resumeProjectId ? (
+                              <button
+                                type="button"
+                                disabled={updating === job.id || job.status !== "saved"}
+                                onClick={() => void moveCardTo(job, "applied")}
+                                className="rounded-full bg-[#245b6c] px-3 py-2 text-xs font-semibold text-white hover:bg-[#194655] disabled:opacity-50"
+                              >
+                                Apply
+                              </button>
+                            ) : (
+                              <Link
+                                href={`/tailor?${new URLSearchParams({ jobId: job.id }).toString()}`}
+                                className="rounded-full bg-[#245b6c] px-3 py-2 text-xs font-semibold text-white hover:bg-[#194655]"
+                              >
+                                Tailor resume
+                              </Link>
+                            )}
                             <div className="flex shrink-0 gap-1">
                               {COLUMNS.findIndex((columnItem) => columnItem.id === job.status) >
                               0 ? (
@@ -705,8 +740,8 @@ export default function TrackerBoard({
                         </article>
                       ))}
                       {!columnJobs.length ? (
-                        <p className="rounded-xl border border-dashed border-[#c5d4cf] px-3 py-6 text-center text-[11px] text-[#83928e]">
-                          Drop a card here
+                        <p className="rounded-xl border border-dashed border-[#dce5e2] px-3 py-6 text-center text-xs text-[#617581]">
+                          No roles in this stage
                         </p>
                       ) : null}
                     </div>
@@ -715,16 +750,144 @@ export default function TrackerBoard({
               })}
             </div>
 
+            {detailsJob ? (
+              <div
+                className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#0b1220]/45 p-4"
+                role="presentation"
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget) setDetailsJobId("");
+                }}
+              >
+                <section
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="tracker-job-details-title"
+                  className="my-8 max-h-[min(85vh,760px)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#d3dfdc] bg-white p-5 shadow-2xl sm:p-7"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-[#277083]">
+                        Application details
+                      </p>
+                      <h2
+                        id="tracker-job-details-title"
+                        className="mt-1 text-2xl font-semibold text-[#172737]"
+                      >
+                        {detailsJob.role}
+                      </h2>
+                      <p className="mt-1 text-sm text-[#526077]">
+                        {detailsJob.company || "Company not listed"}
+                        {detailsJob.location ? ` · ${detailsJob.location}` : ""}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Close job details"
+                      onClick={() => setDetailsJobId("")}
+                      className="rounded-lg border border-[#d3dfdc] p-2 text-[#526077] hover:bg-[#f4f8f6]"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                  <dl className="mt-5 grid gap-3 rounded-xl bg-[#f4f8f6] p-4 text-sm sm:grid-cols-2">
+                    <div>
+                      <dt className="text-xs text-[#617581]">Stage</dt>
+                      <dd className="mt-1 font-medium">
+                        {COLUMNS.find((column) => column.id === detailsJob.status)?.label}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#617581]">Resume</dt>
+                      <dd className="mt-1 font-medium">
+                        {detailsJob.resumeProjectId ? (
+                          <>
+                            Tailored resume <span aria-hidden="true">&#10003;</span>
+                          </>
+                        ) : (
+                          detailsJob.resumeVersion || "Resume not linked"
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#617581]">Match</dt>
+                      <dd className="mt-1 font-medium">{detailsJob.matchScore}%</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#617581]">Applied</dt>
+                      <dd className="mt-1 font-medium">{formatDate(detailsJob.appliedOn)}</dd>
+                    </div>
+                  </dl>
+                  {detailsJob.missingSkills.length ? (
+                    <p className="mt-4 text-sm leading-6 text-[#78521f]">
+                      Missing from resume: {detailsJob.missingSkills.join(", ")}
+                    </p>
+                  ) : null}
+                  <h3 className="mt-5 text-sm font-semibold">Job description</h3>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#344b56]">
+                    {detailsJob.jobDescription || "No job description saved."}
+                  </p>
+                  {detailsJob.notes ? (
+                    <>
+                      <h3 className="mt-5 text-sm font-semibold">Notes</h3>
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#344b56]">
+                        {detailsJob.notes}
+                      </p>
+                    </>
+                  ) : null}
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf1ef] pt-4">
+                    {detailsJob.resumeProjectId ? (
+                      <button
+                        type="button"
+                        disabled={updating === detailsJob.id || detailsJob.status !== "saved"}
+                        onClick={() => void moveCardTo(detailsJob, "applied")}
+                        className="rounded-full bg-[#245b6c] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                      >
+                        Apply
+                      </button>
+                    ) : (
+                      <Link
+                        href={`/tailor?${new URLSearchParams({ jobId: detailsJob.id }).toString()}`}
+                        className="rounded-full bg-[#245b6c] px-4 py-2.5 text-sm font-semibold text-white"
+                      >
+                        Tailor resume
+                      </Link>
+                    )}
+                    <div className="flex items-center gap-3">
+                      {isRealUrl(detailsJob.jobUrl) ? (
+                        <a
+                          href={detailsJob.jobUrl!}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Open job posting for ${detailsJob.role}`}
+                          title="Open job posting"
+                          className="rounded-lg border border-[#d3dfdc] p-2 text-[#245b6c]"
+                        >
+                          <ExternalLink className="size-4" />
+                        </a>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => setDetailsJobId("")}
+                        className="rounded-full border border-[#b9ccc7] px-4 py-2.5 text-sm font-semibold text-[#344b56]"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            ) : null}
+
             <section aria-label="Job search insights" className="mt-7 grid gap-4 lg:grid-cols-2">
               {repliesByVersion.length ? (
                 <article className="rounded-2xl border border-[#d3dfdc] bg-white p-5">
                   <h2 className="text-sm font-semibold">Reply rate by resume version</h2>
                   <p className="mt-1 text-xs text-[#617581]">
-                    Interview and Offer stages count as replies.
+                    Interview, Offer, and rejections other than “No reply” count as replies.
                   </p>
                   <div className="mt-4 overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="text-[10px] uppercase tracking-wide text-[#83928e]">
+                      <thead className="text-xs uppercase tracking-wide text-[#617581]">
                         <tr>
                           <th className="pb-2 font-semibold">Resume version</th>
                           <th className="pb-2 font-semibold">Replies</th>
@@ -752,7 +915,7 @@ export default function TrackerBoard({
               ) : null}
               {rejectedSkill ? (
                 <article className="rounded-2xl border border-[#d3dfdc] bg-white p-5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#a4513b]">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#a4513b]">
                     Learning signal
                   </p>
                   <h2 className="mt-2 text-sm font-semibold">Recurring missing skill</h2>
@@ -880,7 +1043,7 @@ export default function TrackerBoard({
                           onClick={() =>
                             void patchJob(job.id, { notes: noteDrafts[job.id] ?? job.notes })
                           }
-                          className="mt-2 rounded-full border border-[#b9ccc7] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#245b6c]"
+                          className="mt-2 rounded-full border border-[#b9ccc7] bg-white px-3 py-1.5 text-xs font-semibold text-[#245b6c]"
                         >
                           Save note
                         </button>
@@ -931,13 +1094,13 @@ export default function TrackerBoard({
                             {job.company || "Company not listed"}
                             {job.contactName ? ` · ${job.contactName}` : ""}
                           </p>
-                          <p className="mt-1 text-[11px] text-[#83928e]">
+                          <p className="mt-1 text-xs text-[#617581]">
                             {job.resumeVersion || "Resume version not named"} · next step:{" "}
                             {job.nextStep}
                           </p>
                         </div>
                         <span
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${state === "due" ? "bg-amber-50 text-amber-800" : state === "sent" ? "bg-emerald-50 text-emerald-800" : "bg-[#eff4f2] text-[#617581]"}`}
+                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${state === "due" ? "bg-amber-50 text-amber-800" : state === "sent" ? "bg-emerald-50 text-emerald-800" : "bg-[#eff4f2] text-[#526077]"}`}
                         >
                           {state === "due"
                             ? "Due · "
@@ -947,7 +1110,7 @@ export default function TrackerBoard({
                           {formatDate(followUpDate(job))}
                         </span>
                       </div>
-                      <label className="mt-3 block text-[11px] font-medium text-[#617581]">
+                      <label className="mt-3 block text-xs font-medium text-[#526077]">
                         Contact name
                         <input
                           value={job.contactName}
@@ -1051,7 +1214,7 @@ export default function TrackerBoard({
                             <button
                               type="button"
                               onClick={() => loadDraft(job, draft?.mode ?? "email")}
-                              className="text-[11px] font-medium text-[#245b6c] underline"
+                              className="text-xs font-medium text-[#245b6c] underline"
                             >
                               Reset draft
                             </button>
@@ -1066,7 +1229,7 @@ export default function TrackerBoard({
                             </p>
                           ) : draft ? (
                             <>
-                              <label className="mt-3 block text-[11px] font-semibold text-[#617581]">
+                              <label className="mt-3 block text-xs font-semibold text-[#526077]">
                                 Subject
                                 <input
                                   value={draft.subject}
@@ -1079,7 +1242,7 @@ export default function TrackerBoard({
                                   className="mt-1 w-full rounded-lg border border-[#d3dfdc] bg-white px-3 py-2 text-xs font-normal text-[#172737]"
                                 />
                               </label>
-                              <label className="mt-2 block text-[11px] font-semibold text-[#617581]">
+                              <label className="mt-2 block text-xs font-semibold text-[#526077]">
                                 Message
                                 <textarea
                                   value={draft.body}
@@ -1111,7 +1274,7 @@ export default function TrackerBoard({
                                 >
                                   Open in email
                                 </a>
-                                <span className="self-center text-[10px] text-[#83928e]">
+                                <span className="self-center text-xs text-[#617581]">
                                   Review details before sending.
                                 </span>
                               </div>
@@ -1170,7 +1333,7 @@ export default function TrackerBoard({
           >
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#277083]">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#277083]">
                   Applications
                 </p>
                 <h2 id="tracker-upgrade-title" className="mt-2 text-xl font-semibold">

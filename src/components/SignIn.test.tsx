@@ -45,7 +45,7 @@ describe("SignIn", () => {
 
     expect(
       screen.getByText(
-        "You’ve reached the 3-draft guest limit. Sign in to keep your drafts and create more resumes.",
+        "You have reached the 3-draft guest limit. Sign in to keep your drafts and create more resumes.",
       ),
     ).toBeVisible();
     expect(screen.getByRole("heading", { name: "Guest limit reached." })).toBeVisible();

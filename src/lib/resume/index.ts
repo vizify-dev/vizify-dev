@@ -32,14 +32,14 @@ const CATEGORIZED_SKILLS_CSS = `
   display: block !important;
   columns: 1 !important;
   column-count: 1 !important;
-  list-style: none !important;
+  list-style: disc !important;
   margin: 0 !important;
-  padding: 0 !important;
+  padding: 0 0 0 1.25em !important;
 }
 .resume ul.r-skills--categorized > li {
-  display: block !important;
-  list-style: none !important;
-  margin: 0 0 2px !important;
+  display: list-item !important;
+  list-style: disc outside !important;
+  margin: 0 0 3px !important;
   padding: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -48,7 +48,11 @@ const CATEGORIZED_SKILLS_CSS = `
   color: inherit !important;
   font: inherit !important;
   line-height: inherit !important;
+  overflow-wrap: anywhere !important;
   break-inside: avoid !important;
+}
+.resume ul.r-skills--categorized > li > strong {
+  margin-right: 0.35em !important;
 }`;
 const esc = (value: string) => value.replace(/[&<>"']/g, (character) => ESC[character]);
 const splitWithIndices = (value: string) =>
@@ -969,7 +973,7 @@ function renderSection(
     const renderedSkills = skillGroups
       .map(({ label, skills }) => {
         const labelHtml = label
-          ? `<strong>${editableValue(label.row, "details", esc(label.value), withBlocks, label.index)}</strong> `
+          ? `<strong class="r-skill-category">${editableValue(label.row, "details", esc(label.value), withBlocks, label.index)}</strong>`
           : "";
         const skillsHtml = skills
           .map(({ value, row, index }) =>

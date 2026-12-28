@@ -14,8 +14,7 @@ export default defineConfig({
     // Library tests run in Node; component tests opt into a DOM with "// @vitest-environment jsdom".
     environment: "node",
     testTimeout: 30_000,
-    maxWorkers: 8,
-    minWorkers: 1,
+    maxWorkers: 2,
     setupFiles: ["./vitest.setup.ts"],
     exclude: [...configDefaults.exclude, "tests/e2e/**"],
     coverage: {
