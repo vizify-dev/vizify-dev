@@ -24,6 +24,18 @@ const siteStructuredData = {
       url: "https://www.vizify.dev/",
       publisher: { "@id": "https://www.vizify.dev/#organization" },
     },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://www.vizify.dev/#software",
+      name: "Vizify",
+      url: "https://www.vizify.dev/",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      description:
+        "A free, browser-first resume builder with role templates, guided editing, customizable themes, live preview, and PDF or HTML export.",
+      isAccessibleForFree: true,
+      publisher: { "@id": "https://www.vizify.dev/#organization" },
+    },
   ],
 };
 

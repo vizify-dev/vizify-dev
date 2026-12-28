@@ -8,7 +8,7 @@
 
 **Your career deserves more than a resume.**
 
-Turn your resume data into polished, ATS-friendly resumes with live editing, customizable themes, and more.
+Vizify is a free, browser-first resume builder. Start from a role template, edit your content and design, preview changes live, and export PDF or HTML.
 
 Build your resume your way. Edit through the Guided Studio or take full control with CSV and CSS. Preview every change instantly and export a professional document without being locked into proprietary formats.
 
@@ -112,10 +112,12 @@ Choose from professionally designed themes and customize them to match your pref
 
 Vizify brings multiple resume-focused capabilities together.
 
-- **AI Resume Tailoring** — Adapt your resume to a specific job posting.
-- **AI Resume Chat** — Get assistance with improving your resume.
+- **AI Resume Tailoring** — Adapt your resume to a specific job posting. Requires sign-in and must be enabled in the deployment.
+- **AI Resume Chat** — Get assistance with reviewing resume edits. Requires sign-in and must be enabled in the deployment.
 - **ATS Checks** — Review your resume for potential formatting and content issues.
 - **Resume Differentiator** — Explore ways to identify what makes your resume stand out.
+
+ATS checks do not guarantee how an employer's applicant tracking system will evaluate a resume.
 
 ### 5. Multi-Format Export
 
@@ -133,6 +135,7 @@ Export your work in convenient formats:
 - Optional Supabase authentication.
 - Cloud project dashboard and synchronization.
 - Guest-to-account project migration.
+- Signed-in Job Tracker for application statuses and next steps.
 
 ---
 

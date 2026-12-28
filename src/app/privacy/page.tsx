@@ -6,7 +6,29 @@ export const metadata: Metadata = {
   description:
     "Learn how Vizify handles local browser storage, optional cloud sync, cookies, account data and deletion choices for the resumes and projects you create.",
   alternates: { canonical: "https://www.vizify.dev/privacy" },
-  openGraph: { url: "https://www.vizify.dev/privacy" },
+  openGraph: {
+    type: "website",
+    siteName: "Vizify",
+    title: "Vizify Privacy Policy",
+    description:
+      "Learn how Vizify handles local browser storage, optional cloud sync, cookies, account data and deletion choices for the resumes and projects you create.",
+    url: "https://www.vizify.dev/privacy",
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Vizify resume builder",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Vizify Privacy Policy",
+    description:
+      "Learn how Vizify handles local browser storage, optional cloud sync, cookies, account data and deletion choices for the resumes and projects you create.",
+    images: ["/og-image.jpg"],
+  },
 };
 
 export default function Page() {

@@ -195,10 +195,10 @@ export default async function RoleTemplatePage({ params }: PageProps) {
           </h1>
 
           <p className="mt-6 max-w-2xl text-base leading-8 text-zinc-600 sm:text-lg">
-            {blueprint.roleTrack}. Build a clear, structured resume designed
-            around the experience and skills relevant to this role. Use the
-            starter guidance as a framework, then replace every example with
-            accurate details from your own background.
+            {blueprint.roleTrack}. Vizify is a free, browser-first resume builder with role-focused
+            starter guidance, live editing, a preview, and PDF export. Use this {blueprint.title}{" "}
+            resume structure to organize relevant skills, experience, education, and projects, then
+            replace every example with accurate details from your own background.
           </p>
 
           <div className="mt-9 flex flex-wrap gap-3">

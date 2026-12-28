@@ -258,10 +258,11 @@ function smoothScrollToElement(element: HTMLElement, offset = 64) {
 }
 
 const HERO_ROTATING_LINES = [
-  "Land the job.",
-  "Pass every ATS.",
-  "Tailor in seconds.",
-  "Track every role.",
+  "Build with your own data.",
+  "Preview while you edit.",
+  "AI Tailor for job postings.",
+  "Track job applications.",
+  "Export a resume you control.",
 ];
 
 const CTA_ROTATING_LINES = ["Land the job.", "Apply with clarity.", "Stand out honestly."];
@@ -407,15 +408,39 @@ const TOUR_TABS: { id: TourKey; num: string; label: string }[] = [
 const FAQ_ITEMS = [
   {
     q: "Is Vizify really free to start?",
-    a: "Yes. All 17 templates, live editing, ATS checks, PDF/HTML/TXT exports, the Job Board, and your local Tracker are free. You also get 3 free AI Tailor runs when you sign in for the first time.",
+    a: "You can start editing a resume in your browser without an account. Vizify includes role-based starting points, live editing, customizable themes, and PDF or HTML export.",
   },
   {
     q: "When will I be asked to sign in?",
-    a: "Never when you first visit. You only sign in the moment you click AI Tailor for the first time, so your 3 free AI credits stay linked to your account.",
+    a: "Basic local resume editing does not require an account. Sign-in is used for account features such as cloud projects.",
+  },
+  {
+    q: "Why use Vizify instead of Google Docs?",
+    a: "Google Docs is a general document editor. Vizify keeps resume content editable as structured CSV, lets you customize the design with themes or CSS, shows a live preview, and exports a PDF or HTML file.",
+  },
+  {
+    q: "Can Vizify tailor my resume to a job posting?",
+    a: "The optional AI Tailor compares your resume with a job posting and proposes edits for you to review. It requires sign-in and must be enabled in the deployment.",
+  },
+  {
+    q: "Can I chat with AI about my resume?",
+    a: "The optional AI Resume Chat can suggest resume edits for review. AI assistance requires sign-in and must be enabled in the deployment.",
+  },
+  {
+    q: "Does Vizify include a job application tracker?",
+    a: "The signed-in Job Tracker lets you keep application statuses and next steps together. Its route and account features must be available in the deployment.",
+  },
+  {
+    q: "Can Vizify guarantee that my resume will pass an ATS?",
+    a: "No. Resume checks can flag formatting and content issues, but no resume builder can guarantee how every employer's applicant tracking system will evaluate a resume.",
+  },
+  {
+    q: "Are the table, board, card, ID card, and certificate views available?",
+    a: "Those CSV-based views are implemented in Vizify but are off by default. A deployment can enable them with feature flags.",
   },
   {
     q: "Where is my resume stored?",
-    a: "Your drafts, edits, and tracker board stay saved privately in your browser on this device. Uploading a TXT or MD file stays completely local; PDF parsing uses the app parser endpoint.",
+    a: "Guest resume drafts stay in your browser on this device. If you sign in and use cloud projects, those projects are saved to your account.",
   },
   {
     q: "Does Vizify write fake skills or numbers into my resume?",
@@ -423,11 +448,11 @@ const FAQ_ITEMS = [
   },
   {
     q: "What file formats can I import and export?",
-    a: "Import any existing PDF, DOCX, TXT, or MD resume. Export crisp PDF, standalone HTML, or plain TXT whenever you are ready to apply.",
+    a: "You can import supported PDF, DOCX, TXT, or Markdown resumes. Export your resume as PDF, standalone HTML, or CSV.",
   },
   {
     q: "Does Vizify apply to jobs or send emails automatically?",
-    a: "No. Vizify drafts your outreach and day-7 follow-up notes so you can review, copy, and send from your own inbox.",
+    a: "No. Vizify helps you prepare and export a resume. You choose where and when to apply.",
   },
 ];
 
@@ -747,8 +772,10 @@ export function VizifyHome({
                   transition={{ duration: 0.65, delay: 0.18, ease: EASE_EDITORIAL }}
                   className="mx-auto mt-3.5 max-w-[540px] text-[16.5px] sm:text-[17.5px] leading-[1.6] text-[#475569]"
                 >
-                  Build an ATS-friendly resume in 3 minutes. Import your old resume or start from a
-                  role, tailor it to any job and track applications. Free, no signup.
+                  Vizify is a free, browser-first resume builder for students and job seekers. Start
+                  with a role template or your own resume, edit your content and design, preview
+                  changes live, and export a PDF or HTML file. Optional sign-in features can help
+                  tailor a resume to a job and track applications when enabled.
                 </motion.p>
 
                 <motion.div
@@ -1216,7 +1243,9 @@ export function VizifyHome({
                   style={{ fontFamily: '"Fraunces", Georgia, serif' }}
                 >
                   Three clean styles.{" "}
-                  <em className="italic text-[#2563EB]">Every word stays ATS-safe.</em>
+                  <em className="italic text-[#2563EB]">
+                    Keep your resume clear and ATS-friendly.
+                  </em>
                 </h2>
                 <p className="mt-3.5 text-[16px] leading-[1.6] text-[#526077]">
                   Switch visual hierarchy in one click without breaking reading order or altering a
@@ -1290,7 +1319,7 @@ export function VizifyHome({
                   <div className="mb-4 flex items-center justify-between text-[12px] font-semibold text-[#64748B]">
                     <span>Live preview · {activeThemeMeta.label} theme</span>
                     <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#059669]">
-                      ATS-safe
+                      ATS-friendly
                     </span>
                   </div>
                   <AnimatePresence mode="wait" initial={false}>
