@@ -4,8 +4,15 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import LaunchPage from "./LaunchPage";
 
+const mocks = vi.hoisted(() => ({
+  push: vi.fn(),
+  searchParam: vi.fn(),
+}));
+
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: mocks.push }),
+  usePathname: () => "/",
+  useSearchParams: () => ({ get: mocks.searchParam }),
 }));
 
 class MockIntersectionObserver {
@@ -34,13 +41,20 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.searchParam.mockReturnValue(null);
 });
 
 describe("exact Vizify landing page", () => {
   it("renders the reference sections and keeps the existing Vizify brand", () => {
     render(<LaunchPage />);
 
-    expect(screen.getByRole("button", { name: "Vizify home" })).toBeVisible();
+    const nav = within(screen.getByRole("navigation", { name: "Primary navigation" }));
+    expect(nav.getByRole("button", { name: "Builder" })).toBeVisible();
+    expect(nav.getByRole("button", { name: "How it works" })).toBeVisible();
+    expect(nav.getByRole("button", { name: "Board" })).toBeVisible();
+    expect(nav.queryByRole("button", { name: "Jobs" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Build my resume" })).toBeVisible();
     expect(screen.getAllByRole("heading", { name: /Build your resume/i }).length).toBeGreaterThan(
       0,
     );
@@ -93,39 +107,61 @@ describe("exact Vizify landing page", () => {
     expect(cards[5]).toHaveClass("-right-20");
   });
 
-  it("uses the exact primary navigation and opens the guided resume flow", async () => {
+  it("keeps the landing page clear and routes Start here to the resume start page", async () => {
     const user = userEvent.setup();
     render(<LaunchPage />);
-
-    const nav = within(screen.getByRole("navigation", { name: "Primary navigation" }));
-    expect(screen.getByRole("banner")).toHaveClass("bg-[#EFF7FF]/95");
-    expect(nav.getByRole("button", { name: "Builder" })).toBeVisible();
-    expect(nav.getByRole("button", { name: "How it works" })).toBeVisible();
-    expect(nav.getByRole("button", { name: "Tracker" })).toBeVisible();
-    expect(nav.queryByRole("button", { name: "Job Board" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Build my resume" })).toBeVisible();
 
     await user.click(screen.getAllByRole("button", { name: "Start here" })[0]);
-    const scanDialog = screen.getByRole("dialog");
-    expect(scanDialog).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Let's set up your resume" })).toBeVisible();
+    expect(mocks.push).toHaveBeenLastCalledWith("/start");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Start here" })[1]);
+    expect(mocks.push).toHaveBeenLastCalledWith("/start");
+  }, 15000);
+
+  it("routes the landing header CTA to the resume start page", async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: vi.fn(() => ({ matches: true }) as MediaQueryList),
+    });
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    render(<LaunchPage />);
+
+    await user.click(screen.getByRole("button", { name: "Build my resume" }));
+    expect(mocks.push).toHaveBeenCalledWith("/start");
   });
 
-  it("opens a responsive anchored navigation drawer", async () => {
+  it("opens the editor design drawer from the Browse templates CTA", async () => {
     const user = userEvent.setup();
     render(<LaunchPage />);
 
-    const menuButton = screen.getByRole("button", { name: "Open navigation menu" });
-    expect(menuButton).toHaveAttribute("aria-expanded", "false");
-    expect(menuButton).toHaveClass("md:hidden");
+    await user.click(screen.getByRole("button", { name: /Browse templates/ }));
 
-    await user.click(menuButton);
-    expect(menuButton).toHaveAttribute("aria-expanded", "true");
-    expect(document.querySelector("#header-navigation-drawer")).toHaveClass(
-      "absolute",
-      "right-5",
-      "top-[calc(100%+8px)]",
+    expect(mocks.push).toHaveBeenCalledWith("/editor?panel=design");
+  });
+
+  it("opens the computer file picker from the landing resume upload action", async () => {
+    const user = userEvent.setup();
+    const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
+    render(<LaunchPage />);
+
+    await user.click(screen.getByRole("button", { name: /Choose your resume file/ }));
+
+    expect(clickSpy).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    clickSpy.mockRestore();
+  });
+
+  it("opens the job tailoring tab when the URL requests it", () => {
+    mocks.searchParam.mockReturnValue("job");
+    render(<LaunchPage />);
+
+    expect(screen.getByRole("tab", { name: "I have a job in mind" })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
+    expect(screen.getByLabelText("Paste the job description")).toBeInTheDocument();
   });
 
   it("opens and closes the sample resume scan", async () => {

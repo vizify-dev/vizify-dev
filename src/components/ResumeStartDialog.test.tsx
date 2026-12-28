@@ -194,6 +194,17 @@ describe("ResumeStartDialog", () => {
     expect(fresh).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("opens the computer file picker when Upload my resume is clicked", async () => {
+    const user = userEvent.setup();
+    const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
+    render(<ResumeStartDialog open onClose={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: /Upload my resume/ }));
+
+    expect(clickSpy).toHaveBeenCalled();
+    clickSpy.mockRestore();
+  });
+
   it("opens the selected profession's starter template from the Studio shortcut", async () => {
     const user = userEvent.setup();
     render(<ResumeStartDialog open onClose={vi.fn()} />);

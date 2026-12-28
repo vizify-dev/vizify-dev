@@ -7,6 +7,7 @@ import Logo from "@/components/Logo";
 import { createClient } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/safe-next-path";
 import { clearGuestModeSession, persistGuestModeSession } from "@/lib/storage";
+import { OAUTH_NEXT_COOKIE, OAUTH_RETURN_TO_COOKIE } from "@/lib/oauth-redirect";
 
 const ERROR_CODE_MESSAGES: Record<string, string> = {
   auth_callback_failed: "We couldn't complete sign-in. Please try again.",
@@ -16,11 +17,13 @@ const ERROR_CODE_MESSAGES: Record<string, string> = {
 const REASON_MESSAGES: Record<string, string> = {
   sign_in_required: "Sign in to view and manage your saved resumes.",
   auth_required: "Sign in to open this project.",
+  project_limit_reached:
+    "You’ve reached the 3-draft guest limit. Sign in to keep your drafts and create more resumes.",
 };
 
 const FIELD =
-  "h-[48px] w-full rounded-[8px] border border-[#e2e2e2] bg-[#ffffff] px-[14px] text-[15px] text-[#000000] placeholder:text-[#757575] " +
-  "focus-visible:outline-2 focus-visible:outline-[#276ef1]";
+  "h-[48px] w-full rounded-[8px] border border-[#d6e2de] bg-white px-[14px] text-[15px] text-[#0B1220] placeholder:text-[#64748B] " +
+  "focus-visible:outline-2 focus-visible:outline-[#245B6C]";
 
 function EyeIcon({ off }: { off: boolean }) {
   return (
@@ -97,12 +100,35 @@ export default function SignIn({
   const reasonMessage = !error && reason ? (REASON_MESSAGES[reason] ?? null) : null;
 
   function getDestination() {
-    return safeNextPath(new URLSearchParams(window.location.search).get("next"));
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get("next");
+    if (next) return safeNextPath(next);
+
+    const referrer = document.referrer;
+    if (referrer === window.location.origin || referrer.startsWith(`${window.location.origin}/`)) {
+      const previous = new URL(referrer);
+      if (previous.pathname !== "/sign-in") {
+        return safeNextPath(`${previous.pathname}${previous.search}${previous.hash}`);
+      }
+    }
+
+    return safeNextPath(null);
+  }
+
+  function getCloseDestination() {
+    const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+    return returnTo ? safeNextPath(returnTo) : "/";
   }
 
   function getCallbackUrl(destination: string) {
+    const returnTo = getCloseDestination();
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${OAUTH_NEXT_COOKIE}=${encodeURIComponent(destination)}; Path=/; Max-Age=600; SameSite=Lax${secure}`;
+    document.cookie = `${OAUTH_RETURN_TO_COOKIE}=${encodeURIComponent(returnTo)}; Path=/; Max-Age=600; SameSite=Lax${secure}`;
+
     const callback = new URL("/auth/callback", window.location.origin);
     callback.searchParams.set("next", destination);
+    callback.searchParams.set("returnTo", returnTo);
     return callback.toString();
   }
 
@@ -112,7 +138,7 @@ export default function SignIn({
     const destination = getDestination();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: { redirectTo: getCallbackUrl(destination) },
     });
     if (error) setError(error.message);
   }
@@ -161,33 +187,32 @@ export default function SignIn({
   }
 
   return (
-    <Dialog open onClose={() => goTo("/")} className="relative z-50">
-      {/* Backdrop — Headless UI handles focus trap, Escape, and scroll lock automatically */}
-      <div className="fixed inset-0 bg-[#111816]/55 backdrop-blur-[3px]" aria-hidden="true" />
+    <Dialog open onClose={() => goTo(getCloseDestination())} className="relative z-50">
+      <div className="fixed inset-0 bg-[#EAF3F7]" aria-hidden="true" />
 
       <div className="fixed inset-0 z-50 grid items-start justify-items-center overflow-y-auto p-[12px] sm:p-[16px] lg:p-[24px]">
-        <DialogPanel className="my-auto grid w-full max-w-[860px] overflow-hidden rounded-[18px] shadow-[0_36px_100px_-28px_rgba(0,0,0,0.6)] sm:rounded-[22px] md:min-h-[658px] md:grid-cols-[0.72fr_1fr]">
+        <DialogPanel className="my-auto grid w-full max-w-[900px] overflow-hidden rounded-[18px] border border-[#d6e2de] shadow-[0_36px_100px_-28px_rgba(11,18,32,0.28)] sm:rounded-[22px] md:min-h-[620px] md:grid-cols-[0.72fr_1fr]">
           <section
-            className="hidden flex-col bg-[#000000] p-5 text-white md:flex md:p-[30px]"
+            className="hidden flex-col bg-[#0B1220] p-5 text-white md:flex md:p-[30px]"
             aria-label="Projects workspace benefits"
           >
             <div className="flex items-center gap-[12px]">
               <Logo onDark />
             </div>
             <h1 className="mt-7 max-w-[340px] font-sans text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] md:mt-[40px] md:text-[34px]">
-              One workspace for every role you target.
+              Keep every resume in one workspace.
             </h1>
             <ul className="mt-5 space-y-[18px] text-[14px] leading-[1.6] text-white/75 md:mt-[28px]">
               <li>
-                <strong className="text-white">Up to 10 projects</strong> — separate master resumes
-                and role-specific copies cleanly.
+                <strong className="text-white">Up to 10 projects</strong> — keep master resumes and
+                tailored copies organized.
               </li>
               <li>
-                <strong className="text-white">1-click duplicate &amp; tailor</strong> — clone your
-                base resume for every application without losing edits.
+                <strong className="text-white">Role-specific copies</strong> — tailor each resume
+                without overwriting your master.
               </li>
               <li>
-                <strong className="text-white">Automatic draft transfer</strong> —{" "}
+                <strong className="text-white">Guest draft transfer</strong> —{" "}
                 {newProjectIntent ? (
                   <>Your guest projects carry right into your account when you sign in.</>
                 ) : (
@@ -210,7 +235,7 @@ export default function SignIn({
                 <div className="rounded-[10px] border border-white/10 bg-white/[0.05] px-[14px] py-[12px]">
                   <p className="text-[13px] font-semibold">
                     Full-Stack Engineer — Stripe{" "}
-                    <span className="float-right text-[#276ef1]">+ New</span>
+                    <span className="float-right text-[#7DB6AA]">+ New</span>
                   </p>
                   <p className="mt-[3px] font-mono text-[10px] text-white/50">
                     Tailored copy · Ready to export
@@ -221,20 +246,24 @@ export default function SignIn({
           </section>
 
           <section
-            className="relative order-1 bg-[#ffffff] p-5 text-[#000000] sm:p-[32px] md:order-2"
+            className="relative order-1 bg-[#F0F6F3] p-5 text-[#0B1220] sm:p-[32px] md:order-2"
             aria-label="Sign in"
           >
             <Link
               href="/"
               aria-label="Close sign-in"
-              className="absolute top-3 right-3 grid size-[36px] place-items-center rounded-full text-[24px] leading-none text-[#545454] hover:bg-[#eeeeee] focus-visible:outline-2 focus-visible:outline-[#276ef1] sm:top-[24px] sm:right-[24px]"
+              onClick={(event) => {
+                event.preventDefault();
+                goTo(getCloseDestination());
+              }}
+              className="absolute top-3 right-3 grid size-[36px] place-items-center rounded-full text-[24px] leading-none text-[#526077] hover:bg-[#e2ece8] focus-visible:outline-2 focus-visible:outline-[#245B6C] sm:top-[24px] sm:right-[24px]"
             >
               ×
             </Link>
             <p
-              className={`text-[13px] font-medium ${newProjectIntent ? "text-[#276ef1]" : "text-[#545454]"}`}
+              className={`text-[13px] font-medium ${newProjectIntent ? "text-[#245B6C]" : "text-[#526077]"}`}
             >
-              {newProjectIntent ? "Multi-project workspace" : "Projects workspace"}
+              {newProjectIntent ? "Create a project" : "Your Vizify workspace"}
             </p>
             <h2
               id="sign-in-title"
@@ -246,13 +275,15 @@ export default function SignIn({
             >
               {mode === "in"
                 ? newProjectIntent
-                  ? "Sign in to start a new project."
-                  : "Sign in to create & manage projects."
+                  ? reason === "project_limit_reached"
+                    ? "Guest limit reached."
+                    : "Sign in to start a new project."
+                  : "Sign in to save your work."
                 : "Create your free account."}
             </h2>
             {/* Reason banner (neutral — e.g. "sign in to view your resumes") */}
             {reasonMessage && (
-              <p className="mt-[12px] rounded-[8px] border border-[#e2e2e2] bg-[#f6f6f6] px-[12px] py-[10px] text-[13px] text-[#545454]">
+              <p className="mt-[12px] rounded-[8px] border border-[#d6e2de] bg-[#eaf3f7] px-[12px] py-[10px] text-[13px] text-[#526077]">
                 {reasonMessage}
               </p>
             )}
@@ -266,17 +297,15 @@ export default function SignIn({
                 {error}
               </div>
             )}
-            <p className="mt-[12px] max-w-[420px] text-[14px] leading-[1.65] text-[#545454]">
+            <p className="mt-[12px] max-w-[420px] text-[14px] leading-[1.65] text-[#526077]">
               {newProjectIntent
-                ? "Keep one master resume and spin up separate tailored versions for each role or company without overwriting your original."
-                : "Guests can edit and export one local draft. Sign in free to unlock your multi-project workspace, cloud sync, and 1-click resume copies."}
+                ? "Keep a master resume and create tailored copies for each role without overwriting your original."
+                : "Your guest draft stays on this device. Sign in to sync your work, manage multiple resumes, and create tailored copies."}
             </p>
 
             <button
               type="button"
-              className={`mt-[24px] flex h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[9px] text-[14px] font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1] sm:gap-[12px] ${
-                newProjectIntent ? "bg-black hover:bg-[#242424]" : "bg-[#000000] hover:bg-[#292929]"
-              }`}
+              className={`mt-[24px] flex h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[9px] text-[14px] font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245B6C] sm:gap-[12px] ${"bg-[#0B1220] hover:bg-[#1E293B]"}`}
               onClick={google}
             >
               <GoogleIcon />
@@ -284,10 +313,10 @@ export default function SignIn({
               <span aria-hidden="true">→</span>
             </button>
 
-            <div className="my-[20px] flex items-center gap-[12px] text-[12px] text-[#757575]">
-              <span className="h-px flex-1 bg-[#e2e2e2]" />
+            <div className="my-[20px] flex items-center gap-[12px] text-[12px] text-[#64748B]">
+              <span className="h-px flex-1 bg-[#d6e2de]" />
               or sign in with email
-              <span className="h-px flex-1 bg-[#e2e2e2]" />
+              <span className="h-px flex-1 bg-[#d6e2de]" />
             </div>
 
             <form onSubmit={onSubmit} noValidate>
@@ -295,7 +324,7 @@ export default function SignIn({
                 <div className="mb-[16px]">
                   <label
                     htmlFor="name"
-                    className="mb-[7px] block text-[13px] font-medium text-[#545454]"
+                    className="mb-[7px] block text-[13px] font-medium text-[#526077]"
                   >
                     Your name (optional)
                   </label>
@@ -313,7 +342,7 @@ export default function SignIn({
 
               <label
                 htmlFor="email"
-                className="mb-[7px] block text-[13px] font-medium text-[#545454]"
+                className="mb-[7px] block text-[13px] font-medium text-[#526077]"
               >
                 Work or personal email
               </label>
@@ -331,12 +360,12 @@ export default function SignIn({
               {!newProjectIntent && (
                 <>
                   <div className="mt-[16px] mb-[7px] flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <label htmlFor="password" className="text-[13px] font-medium text-[#545454]">
+                    <label htmlFor="password" className="text-[13px] font-medium text-[#526077]">
                       Password
                     </label>
                     <Link
                       href="mailto:support@vizify.dev?subject=Sign-in%20help"
-                      className="text-[12px] text-[#276ef1] hover:underline"
+                      className="text-[12px] text-[#245B6C] hover:underline"
                     >
                       Need help?
                     </Link>
@@ -357,7 +386,7 @@ export default function SignIn({
                       onClick={() => setShow((s) => !s)}
                       aria-label={show ? "Hide password" : "Show password"}
                       aria-pressed={show}
-                      className="absolute top-1/2 right-[12px] -translate-y-1/2 cursor-pointer rounded-[4px] p-[4px] text-[#545454] hover:text-[#000000] focus-visible:outline-2 focus-visible:outline-[#276ef1]"
+                      className="absolute top-1/2 right-[12px] -translate-y-1/2 cursor-pointer rounded-[4px] p-[4px] text-[#526077] hover:text-[#0B1220] focus-visible:outline-2 focus-visible:outline-[#245B6C]"
                     >
                       <EyeIcon off={show} />
                     </button>
@@ -379,7 +408,7 @@ export default function SignIn({
               <button
                 type="submit"
                 disabled={busy || !email || (!newProjectIntent && !password)}
-                className="mt-[18px] flex h-[46px] w-full cursor-pointer items-center justify-center gap-[8px] rounded-[9px] border border-[#000000] bg-white text-[14px] font-semibold text-[#000000] transition-colors hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1] disabled:cursor-default disabled:opacity-50"
+                className="mt-[18px] flex h-[46px] w-full cursor-pointer items-center justify-center gap-[8px] rounded-[9px] border border-[#245B6C] bg-white text-[14px] font-semibold text-[#0B1220] transition-colors hover:bg-[#eaf3f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245B6C] disabled:cursor-default disabled:opacity-50"
               >
                 {busy
                   ? "Please wait…"
@@ -392,11 +421,11 @@ export default function SignIn({
             </form>
 
             {!newProjectIntent && (
-              <p className="mt-[16px] text-center text-[12px] text-[#545454]">
+              <p className="mt-[16px] text-center text-[12px] text-[#526077]">
                 {mode === "in" ? "New to Vizify? " : "Already have an account? "}
                 <button
                   type="button"
-                  className="cursor-pointer font-medium text-[#276ef1] hover:underline"
+                  className="cursor-pointer font-medium text-[#245B6C] hover:underline"
                   onClick={() => {
                     setMode(mode === "in" ? "up" : "in");
                     setError("");
@@ -407,21 +436,23 @@ export default function SignIn({
                 </button>
               </p>
             )}
-            <p className="mt-[18px] border-t border-[#e2e2e2] pt-[16px] text-[12px] text-[#757575]">
+            <p className="mt-[18px] border-t border-[#d6e2de] pt-[16px] text-[12px] text-[#64748B]">
               {newProjectIntent
                 ? "Your guest projects will be saved to your workspace after sign-in."
-                : "Your current local draft moves into your workspace automatically."}
+                : "Your current guest draft moves into your workspace after sign-in."}
             </p>
-            <Link
-              href="/editor?guest=1"
-              className="mt-[12px] inline-block text-[12px] text-[#276ef1] underline underline-offset-2"
-              onClick={(event) => {
-                event.preventDefault();
-                goTo(persistGuestModeSession() ? "/editor" : "/editor?guest=1");
-              }}
-            >
-              Keep editing as guest
-            </Link>
+            {reason !== "project_limit_reached" && (
+              <Link
+                href="/editor?guest=1"
+                className="mt-[12px] inline-block text-[12px] text-[#245B6C] underline underline-offset-2"
+                onClick={(event) => {
+                  event.preventDefault();
+                  goTo(persistGuestModeSession() ? "/editor" : "/editor?guest=1");
+                }}
+              >
+                Keep editing as guest
+              </Link>
+            )}
           </section>
         </DialogPanel>
       </div>

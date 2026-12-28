@@ -5,8 +5,14 @@ import type { User } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AuthButton from "./AuthButton";
 
+const mocks = vi.hoisted(() => ({
+  signInWithOAuth: vi.fn(),
+}));
+
 vi.mock("@/lib/supabase/client", () => ({
-  createClient: () => ({ auth: { signOut: vi.fn() } }),
+  createClient: () => ({
+    auth: { signOut: vi.fn(), signInWithOAuth: mocks.signInWithOAuth },
+  }),
 }));
 
 let originalWidth: number | undefined;
@@ -20,6 +26,23 @@ afterEach(() => {
 });
 
 describe("AuthButton", () => {
+  it("returns Google sign-in to the current page", async () => {
+    mocks.signInWithOAuth.mockResolvedValue({ error: null });
+    window.history.replaceState({}, "", "/editor?guest=1#preview");
+    render(<AuthButton user={null} onSignOut={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Continue with Google/ }));
+
+    expect(mocks.signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: {
+        redirectTo:
+          "http://localhost:3000/auth/callback?next=%2Feditor%3Fguest%3D1%23preview&returnTo=%2Feditor%3Fguest%3D1%23preview",
+      },
+    });
+  });
+
   it("shows account initials and keeps the named menu inside a narrow viewport", async () => {
     originalWidth = window.innerWidth;
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 235 });
@@ -75,7 +98,7 @@ describe("AuthButton", () => {
     const menuContents = within(menu);
     expect(menuContents.getByText("Alex Morgan")).toBeInTheDocument();
     expect(menuContents.getByText("alex.morgan@vizify.dev")).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "All projects (3)" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "My Resumes (3)" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Quick switch drawer" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Open active resume" })).toHaveAttribute(
       "href",
@@ -89,7 +112,7 @@ describe("AuthButton", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
     fireEvent.click(accountButton);
-    fireEvent.click(await screen.findByRole("menuitem", { name: "All projects (3)" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "My Resumes (3)" }));
     expect(onOpenProjects).toHaveBeenCalledOnce();
   });
 });

@@ -6,6 +6,7 @@ import {
   LEGACY_DEFAULT_RESUME_CSV,
   RESUME_THEME_DEFS,
 } from "./resume";
+import { applyResumeStyle, DEFAULT_RESUME_STYLE } from "./form";
 import { SAMPLE_PHOTO_SRC, SAMPLE_SIDEBAR, SAMPLE_UIUX } from "./resume-samples";
 import { loadResumeThemes } from "./themes/load";
 import { readWideResumeRows } from "./wide-format";
@@ -183,6 +184,20 @@ describe("resume CSV headers", () => {
     expect(html).toContain('<article class="resume">');
   });
 
+  it("shows editable name and role placeholders on a blank resume canvas", () => {
+    const blankCsv = "section,title,subtitle,date,details\nName,,,,";
+    const standardHtml = resumeToHtml(blankCsv, "", undefined, "", true);
+    const atsHtml = resumeToHtml(blankCsv, "", "ats", "", true);
+
+    for (const html of [standardHtml, atsHtml]) {
+      expect(html).toContain("YOUR NAME");
+      expect(html).toContain("ROLE TITLE");
+      expect(html).toContain('data-vizify-edit="title"');
+      expect(html).toContain('data-vizify-edit="subtitle"');
+      expect(html).not.toContain("Software Engineer");
+    }
+  });
+
   describe("ATS resume layout", () => {
     it("renders escaped, single-column semantic content without the photo or unsupported sections", () => {
       const csv = `section,title,subtitle,date,details
@@ -223,6 +238,42 @@ describe("resume CSV headers", () => {
       expect(html).toContain('data-layout="ats"');
       expect(html).not.toContain("fonts.googleapis.com");
       expect(html).not.toContain("<img");
+    });
+
+    it("applies section visibility styles to ATS sections", () => {
+      const csv = `section,title,subtitle,date,details
+Name,Ada Lovelace,Engineer,,
+Summary,,,,Builds reliable systems.
+Experience,Engineer,Analytical Engines,2024,Shipped improvements.
+Skills,,,,TypeScript|Python`;
+      const style: typeof DEFAULT_RESUME_STYLE = {
+        ...DEFAULT_RESUME_STYLE,
+        hiddenSections: ["experience"],
+      };
+      const css = applyResumeStyle("", style);
+      const html = buildResumeDocument(csv, css, "", "ats");
+
+      expect(html).toContain('.resume .r-sec[data-s="experience"] { display: none !important; }');
+      expect(html).toContain(
+        '<section class="r-sec" data-s="experience" data-ats-section="Experience">',
+      );
+      expect(html).toContain('<main class="r-body">');
+    });
+
+    it("omits hidden sections from live HTML in standard and ATS layouts", () => {
+      const csv = `section,title,subtitle,date,details
+Name,Ada Lovelace,Engineer,,
+Summary,,,,Builds reliable systems.
+Experience,Engineer,Analytical Engines,2024,Shipped improvements.
+Skills,,,,TypeScript|Python`;
+      const hiddenSections = ["experience"];
+      const standardHtml = resumeToHtml(csv, "", undefined, "", true, hiddenSections);
+      const atsHtml = resumeToHtml(csv, "", "ats", "", true, hiddenSections);
+
+      expect(standardHtml).not.toContain("Analytical Engines");
+      expect(standardHtml).toContain("TypeScript");
+      expect(atsHtml).not.toContain("Analytical Engines");
+      expect(atsHtml).toContain("TypeScript");
     });
   });
 

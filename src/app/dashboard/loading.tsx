@@ -1,42 +1,43 @@
 export default function DashboardLoading() {
   return (
-    <main aria-busy="true" aria-label="Loading your projects" className="min-h-screen bg-[#ffffff]">
-      {/* Header skeleton */}
-      <header className="flex min-h-[64px] items-center justify-between border-b border-white/10 bg-[#000000] px-[20px] sm:px-[40px]">
-        <div className="h-[28px] w-[80px] motion-safe:animate-pulse rounded-[6px] bg-white/10" />
-        <div className="h-[36px] w-[120px] motion-safe:animate-pulse rounded-[8px] bg-white/10" />
+    <main
+      aria-busy="true"
+      aria-label="Loading My Resumes"
+      className="min-h-screen bg-[radial-gradient(ellipse_at_top,_#e0eee9_0%,_#eff5f2_48%,_#eff5f2_100%)]"
+    >
+      <header className="flex min-h-16 items-center justify-between gap-5 border-b border-[#d8e4df] bg-white/90 px-5 backdrop-blur-md sm:px-10">
+        <div className="h-7 w-20 animate-pulse rounded-md bg-[#dce9e4]" />
+        <nav aria-hidden="true" className="hidden h-16 items-center gap-7 sm:flex">
+          <div className="h-4 w-20 animate-pulse rounded bg-[#dce9e4]" />
+          <div className="h-4 w-16 animate-pulse rounded bg-[#e7efeb]" />
+          <div className="h-4 w-16 animate-pulse rounded bg-[#e7efeb]" />
+        </nav>
+        <div className="flex items-center gap-3">
+          <div className="hidden h-[38px] w-28 animate-pulse rounded-full bg-[#dce9e4] sm:block" />
+          <div className="h-10 w-28 animate-pulse rounded-full border border-[#dce9e4] bg-white" />
+        </div>
       </header>
 
-      <section className="mx-auto max-w-[1200px] px-[20px] py-[40px] sm:px-[40px] sm:py-[44px]">
-        {/* Breadcrumb */}
-        <div className="h-[14px] w-[180px] motion-safe:animate-pulse rounded bg-[#e2e2e2]" />
+      <section className="min-h-[calc(100vh-64px)] px-5 py-9 sm:px-8 sm:py-10">
+        <div className="mx-auto max-w-[925px]">
+          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <div className="h-11 w-56 animate-pulse rounded-lg bg-[#dce9e4]" />
+              <div className="mt-3 h-4 w-72 max-w-full animate-pulse rounded bg-[#e1ece7]" />
+            </div>
+            <div className="flex gap-2.5">
+              <div className="h-[38px] w-[138px] animate-pulse rounded-full border border-[#d1e0da] bg-white/80" />
+              <div className="h-[38px] w-[128px] animate-pulse rounded-full bg-[#bdd3ca]" />
+            </div>
+          </div>
 
-        {/* Title */}
-        <div className="mt-[10px] h-[44px] w-[260px] motion-safe:animate-pulse rounded bg-[#e2e2e2]" />
-
-        {/* Subtitle */}
-        <div className="mt-[10px] h-[16px] max-w-[480px] motion-safe:animate-pulse rounded bg-[#e2e2e2]" />
-
-        {/* Search + filter row */}
-        <div className="mt-[32px] flex gap-[8px]">
-          <div className="h-[40px] w-full max-w-[260px] motion-safe:animate-pulse rounded-[8px] bg-[#e2e2e2]" />
-          <div className="h-[40px] w-[80px] motion-safe:animate-pulse rounded-[8px] bg-[#e2e2e2]" />
-        </div>
-
-        {/* Project card grid */}
-        <div className="mt-[24px] grid gap-[16px] sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div
-              key={i}
-              className="h-[240px] motion-safe:animate-pulse rounded-[12px] border border-[#e2e2e2] bg-white"
-            />
-          ))}
+          <div className="mt-6 h-[102px] animate-pulse rounded-2xl border border-[#d1e0da] bg-white/65" />
         </div>
       </section>
 
-      <div className="sr-only" role="status">
-        Loading your projects
-      </div>
+      <p className="sr-only" role="status">
+        Loading My Resumes
+      </p>
     </main>
   );
 }

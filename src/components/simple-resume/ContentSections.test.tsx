@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ResumeCertification, ResumeEducation, ResumeProject } from "@/lib/resume/form";
@@ -68,6 +68,29 @@ describe("resume content sections", () => {
     expect(screen.queryByRole("textbox", { name: "Details" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add education" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove education" })).not.toBeInTheDocument();
+  });
+
+  it("selects education start and end months while keeping existing year ranges editable", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<EducationSection education={[education]} onChange={onChange} />);
+    await user.click(screen.getByText("Education"));
+    await user.click(
+      screen.getByRole("button", { name: "Choose dates for B.S. Computer Science" }),
+    );
+
+    const startDate = screen.getByLabelText("Start date for B.S. Computer Science");
+    const endDate = screen.getByLabelText("End date for B.S. Computer Science");
+    expect(startDate).toHaveValue("2020-01");
+    expect(endDate).toHaveValue("2024-12");
+
+    fireEvent.change(startDate, { target: { value: "2023-08" } });
+    fireEvent.change(endDate, { target: { value: "2027-05" } });
+    await user.click(screen.getByRole("button", { name: "Apply dates" }));
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ dates: "Aug 2023 – May 2027" }),
+    ]);
   });
 
   it("creates an education entry when an empty education field is first edited", async () => {

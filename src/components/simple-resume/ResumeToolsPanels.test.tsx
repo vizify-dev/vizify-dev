@@ -122,7 +122,7 @@ describe("resume AI and ATS tools", () => {
 
     expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
-      "/sign-in?next=%2Feditor",
+      "/sign-in?next=%2Feditor&returnTo=%2Feditor",
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });

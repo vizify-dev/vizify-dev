@@ -2,7 +2,7 @@
 
 import { act, renderHook } from "@testing-library/react";
 import type { User } from "@supabase/supabase-js";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useUser } from "./useUser";
 
 const mocks = vi.hoisted(() => ({
@@ -16,8 +16,14 @@ vi.mock("@/lib/supabase/client", () => ({
 
 describe("useUser", () => {
   beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "test-anon-key");
     mocks.getUser.mockReset();
     mocks.onAuthStateChange.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("does not overwrite a signed-in auth event with a stale user lookup", async () => {

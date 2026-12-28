@@ -9,7 +9,7 @@ import { loadResumeThemes } from "@/lib/resume/themes/load";
 import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = {
-  title: "Your Projects",
+  title: "My Resumes",
   robots: { index: false, follow: false },
 };
 

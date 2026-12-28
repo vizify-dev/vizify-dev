@@ -20,7 +20,9 @@ async function ProjectEditorContent({ params }: { params: Promise<{ projectId: s
   const { projectId } = await params;
   const next = `/editor/${encodeURIComponent(projectId)}`;
   const user = await currentUser();
-  if (!user) redirect(`/sign-in?next=${encodeURIComponent(next)}&reason=auth_required`);
+  if (!user) {
+    redirect(`/sign-in?next=${encodeURIComponent(next)}&returnTo=%2Feditor&reason=auth_required`);
+  }
 
   let initialProject: CloudProject | null = null;
   let initialProjectError = "";

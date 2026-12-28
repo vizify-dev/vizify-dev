@@ -400,6 +400,29 @@ Contact,,,,https://www.linkedin.com/in/jordan`);
     expect(css).toContain("border-color: var(--accent) !important;");
   });
 
+  it("keeps the name and section headings on the selected accent after preset styles", () => {
+    const css = applyResumeStyle(".resume {}", {
+      ...DEFAULT_RESUME_STYLE,
+      accent: "#123456",
+      typography: "minimal",
+    });
+    const accentHeadingRule = [
+      "html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head h1,",
+      "html body .resume:not(.resume--graphic):not(.resume--uiux) .r-id h1,",
+      "html body .resume:not(.resume--graphic):not(.resume--uiux) .r-title,",
+      "html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec h2,",
+      "html body .resume--ats > header h1,",
+      "html body .resume--ats .r-sec h2 {",
+      "  color: var(--accent) !important;",
+      "}",
+    ].join("\n");
+
+    expect(css).toContain("--accent: #123456;");
+    expect(css.lastIndexOf(accentHeadingRule)).toBeGreaterThan(
+      css.indexOf("color: #1f2933 !important;"),
+    );
+  });
+
   it("applies selected heading and body fonts while preserving legacy styles", () => {
     const academic = normalizeResumeStyle({ typography: "academic" });
     const academicCss = applyResumeStyle(".resume {}", academic);
