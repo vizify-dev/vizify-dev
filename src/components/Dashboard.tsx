@@ -35,9 +35,12 @@ import { PROFESSION_PRESETS, type ProfessionPresetId } from "@/lib/resume/preset
 import { buildResumeDocument } from "@/lib/resume";
 import { parseResume } from "@/lib/resume/form";
 import { copyOriginalResumePdf } from "@/lib/resume/original-pdf-storage";
-import { download, printHtml } from "@/lib/export";
+import { buildResumePdfFilename, download, printHtml } from "@/lib/export";
 import { buildProjectExportDocument, getProjectExportFilename } from "@/lib/project-export";
 import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
+import ResumePdfSuccessPrompt, {
+  useFirstResumePdfPrompt,
+} from "@/components/ResumePdfSuccessPrompt";
 
 type Props = {
   defaultResumeCss: string;
@@ -149,6 +152,8 @@ export default function Dashboard({
 }: Props) {
   const router = useRouter();
   const { user, loading: userLoading } = useUser(initialUser);
+  const resumePdfPrompt = useFirstResumePdfPrompt(Boolean(user));
+  const [resumePdfThemeId, setResumePdfThemeId] = useState<string | null>(defaultResumeThemeId);
   const [projects, setProjects] = useState<CloudProject[]>(initialProjects ?? []);
   const [loading, setLoading] = useState(initialProjects === undefined);
   const [loadError, setLoadError] = useState(initialLoadError);
@@ -647,8 +652,20 @@ export default function Dashboard({
     setActionError("");
     try {
       const detailedProject = await getProject(project.id);
+      const resumePdfFilename =
+        detailedProject.view === "resume"
+          ? (() => {
+              const profile = parseResume(detailedProject.csv ?? "").profile;
+              return buildResumePdfFilename(profile.name, profile.title);
+            })()
+          : undefined;
+      if (detailedProject.view === "resume")
+        setResumePdfThemeId(detailedProject.themeId ?? defaultResumeThemeId);
       printHtml(buildProjectExportDocument(detailedProject, defaultResumeCss), {
         fitResumeToPage: detailedProject.view === "resume",
+        filename: resumePdfFilename,
+        onAfterPrint:
+          detailedProject.view === "resume" ? resumePdfPrompt.afterPrintClosed : undefined,
       });
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Could not open the print dialog.");
@@ -2254,6 +2271,15 @@ export default function Dashboard({
           </DialogPanel>
         </div>
       </Dialog>
+      <ResumePdfSuccessPrompt
+        open={resumePdfPrompt.open}
+        onClose={resumePdfPrompt.close}
+        onDismiss={resumePdfPrompt.dismiss}
+        onComplete={resumePdfPrompt.complete}
+        signedIn={Boolean(user)}
+        themeId={resumePdfThemeId}
+        job={{ kind: "no_job", onOpenBoard: () => router.push("/tracker") }}
+      />
     </main>,
   );
 }

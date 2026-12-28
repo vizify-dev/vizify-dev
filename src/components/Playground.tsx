@@ -18,7 +18,7 @@ import Dashboard from "@/components/Dashboard";
 import EditorPane from "@/components/EditorPane";
 import { EditorShellSkeleton } from "@/components/editor/EditorShellSkeleton";
 import ExportMenu from "@/components/ExportMenu";
-import { download, printHtml } from "@/lib/export";
+import { buildResumePdfFilename, download, printHtml } from "@/lib/export";
 import { ChevronDownIcon, DownloadIcon, EyeIcon, SaveIcon, UploadIcon } from "@/components/Icons";
 import LegalFooter from "@/components/LegalFooter";
 import Logo from "@/components/Logo";
@@ -39,6 +39,9 @@ import SimpleResumeForm from "@/components/SimpleResumeForm";
 import SectionsPanel from "@/components/simple-resume/SectionsPanel";
 import { AiResumeHelper, AtsObserverPanel } from "@/components/simple-resume/ResumeToolsPanels";
 import GuidedTailorPanel from "@/components/simple-resume/GuidedTailorPanel";
+import ResumePdfSuccessPrompt, {
+  useFirstResumePdfPrompt,
+} from "@/components/ResumePdfSuccessPrompt";
 import { TAILOR_DRAFT_STORAGE_KEY } from "@/lib/tailor-draft";
 import AdvancedPanel from "@/components/simple-resume/AdvancedPanel";
 import { useUser } from "@/app/hooks/useUser";
@@ -57,11 +60,8 @@ import {
 } from "@/lib/resume/inline-edit";
 import { importCandidateResumes } from "@/lib/resume/import-csv";
 import { checkAts } from "@/lib/resume/ats-check";
-import {
-  createResumePreviewFile,
-  isResumeDocumentFile,
-  parseResumeUpload,
-} from "@/lib/resume/resume-parser-client";
+import { isResumeDocumentFile } from "@/lib/resume/resume-parser-client";
+import { importResumeFile } from "@/lib/resume/import-file";
 import type { ResumeDocument } from "@/lib/resume/resume-document";
 import { blueprintToCsv, getBlueprintById, getBlueprintThemeId } from "@/lib/resume/blueprints";
 import { loadGuestResumeProject } from "@/lib/resume/guest-project-recovery";
@@ -523,7 +523,8 @@ export default function Playground({
   const requestedTemplateApplied = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const { user, loading: userLoading } = useUser();
-  const userId = forceGuestMode || !guestSession.resolved ? null : (user?.id ?? null);
+  const userId = !guestSession.resolved ? null : (user?.id ?? null);
+  const resumePdfPrompt = useFirstResumePdfPrompt(Boolean(userId));
   const userIdRef = useRef(userId);
   const displayOriginalPdf = useCallback(
     (
@@ -749,6 +750,15 @@ export default function Playground({
   const activeCandidateIndex =
     candidates && candidates.length > 0 ? Math.min(candidateIndex, candidates.length - 1) : 0;
   const resumeCsv = candidates?.[activeCandidateIndex]?.csv ?? csv;
+  const resumePdfFilename = useMemo(() => {
+    if (view !== "resume") return undefined;
+    try {
+      const profile = parseResume(resumeCsv).profile;
+      return buildResumePdfFilename(profile.name, profile.title);
+    } catch {
+      return buildResumePdfFilename("", "");
+    }
+  }, [resumeCsv, view]);
   const inlineResumeCsvRef = useRef(resumeCsv);
   inlineResumeCsvRef.current = resumeCsv;
   const parsedResume = useMemo(() => {
@@ -788,14 +798,14 @@ export default function Playground({
   const theme =
     matchedTheme ??
     (view === "resume" ? resumeThemes.find((item) => item.id === activeResumeThemeId) : undefined);
-  const themeId = view === "resume" ? activeResumeThemeId : theme?.id;
+  const themeId = view === "resume" ? (matchedTheme?.id ?? themeIdRef.current) : theme?.id;
   const resumeBaseCss =
     view === "resume" && !css.trim()
       ? resolveResumeThemeCss(resumeThemes, activeResumeThemeId, "")
       : css;
   const resumePreviewCss = view === "resume" ? applyResumeStyle(resumeBaseCss, resumeStyle) : css;
   useLayoutEffect(() => {
-    if (themeId) themeIdRef.current = themeId;
+    if (themeId !== undefined) themeIdRef.current = themeId;
   }, [themeId]);
   const resumeLayout = theme?.ats
     ? "ats"
@@ -1719,7 +1729,10 @@ export default function Playground({
   const setCsv = (value: string) => update("csv", value);
   const setCss = (value: string) => update("css", value);
   const onCsvChange = setCsv;
-  const onCssChange = setCss;
+  const onCssChange = (value: string) => {
+    setCss(value);
+    themeIdRef.current = themeList.find((item) => item.css === value)?.id ?? null;
+  };
   const setCsvRef = useRef(setCsv);
   setCsvRef.current = setCsv;
 
@@ -2086,11 +2099,11 @@ export default function Playground({
         : view === "idcard"
           ? buildIdCardDocument(csv, css)
           : view === "board"
-            ? buildBoardDocument(csv, css, themeId)
+            ? buildBoardDocument(csv, css, themeId ?? undefined)
             : view === "cards"
-              ? buildCardsDocument(csv, css, true, themeId)
+              ? buildCardsDocument(csv, css, true, themeId ?? undefined)
               : view === "certificates"
-                ? buildCertificatesDocument(csv, css, themeId)
+                ? buildCertificatesDocument(csv, css, themeId ?? undefined)
                 : buildResumeDocument(
                     resumeCsv,
                     resumePreviewCss,
@@ -2127,18 +2140,19 @@ export default function Playground({
       importingPdfRef.current = true;
       setIsParsingResume(true);
       try {
-        const parsed = await parseResumeUpload(file);
-        const previewFile = createResumePreviewFile(file, parsed);
-        displayOriginalPdf(previewFile, parsed.document);
+        const imported = await importResumeFile(file);
+        onCsvChange(imported.csv);
+        const original = imported.originalDocument;
+        displayOriginalPdf(original?.previewFile ?? null, original?.document ?? null);
         const projectId =
           requestedGuestProjectId ?? requestedProjectId ?? getActiveGuestProjectId();
-        if (projectId) {
+        if (projectId && original) {
           try {
             await saveOriginalResumeDocument(
               projectId,
-              file,
-              previewFile,
-              parsed.document,
+              original.sourceFile,
+              original.previewFile,
+              original.document,
               file.name,
             );
           } catch (error) {
@@ -2227,11 +2241,11 @@ export default function Playground({
         : view === "idcard"
           ? buildIdCardDocument(csv, css)
           : view === "board"
-            ? buildBoardDocument(csv, css, themeId, false)
+            ? buildBoardDocument(csv, css, themeId ?? undefined, false)
             : view === "cards"
-              ? buildCardsDocument(csv, css, false, themeId)
+              ? buildCardsDocument(csv, css, false, themeId ?? undefined)
               : view === "certificates"
-                ? buildCertificatesDocument(csv, css, themeId, false)
+                ? buildCertificatesDocument(csv, css, themeId ?? undefined, false)
                 : buildResumeDocument(
                     resumeCsv,
                     theme?.ats
@@ -3024,6 +3038,9 @@ export default function Playground({
                   onClick={() =>
                     printHtml(staticDoc(), {
                       fitResumeToPage: true,
+                      onePage: true,
+                      filename: resumePdfFilename,
+                      onAfterPrint: resumePdfPrompt.afterPrintClosed,
                     })
                   }
                   className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#C8D8D3] bg-white px-3.5 text-[13px] font-medium text-[#1F2937] transition-colors hover:bg-[#F8FBFA] max-[900px]:px-2.5"
@@ -3277,6 +3294,9 @@ export default function Playground({
                   printHtml(staticDoc(), {
                     fitResumeToPage: view === "resume",
                     fitTableWidth: view === "table",
+                    onePage: view === "resume",
+                    filename: resumePdfFilename,
+                    onAfterPrint: view === "resume" ? resumePdfPrompt.afterPrintClosed : undefined,
                   })
                 }
               >
@@ -3290,6 +3310,8 @@ export default function Playground({
                     html={doc}
                     csv={csv}
                     staticHtml={staticDoc()}
+                    pdfFilename={resumePdfFilename}
+                    onResumePdfPrintClosed={resumePdfPrompt.afterPrintClosed}
                     buttonLabel="More"
                     buttonVariant="ghost"
                     buttonClassName="!text-white hover:bg-white/10"
@@ -4118,6 +4140,15 @@ export default function Playground({
         />
       )}
       {!simpleResumeMode && <LegalFooter />}
+      <ResumePdfSuccessPrompt
+        open={resumePdfPrompt.open}
+        onClose={resumePdfPrompt.close}
+        onDismiss={resumePdfPrompt.dismiss}
+        onComplete={resumePdfPrompt.complete}
+        signedIn={Boolean(userId)}
+        themeId={themeId ?? null}
+        job={{ kind: "no_job", onOpenBoard: () => router.push("/tracker") }}
+      />
     </div>
   );
 }

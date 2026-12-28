@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { LlmFn } from "@/lib/ai/tailor/llm";
 import { analyzeJobPosting, JobAnalysisSchema, type JobAnalysis } from "@/lib/tailor/job-analysis";
 
-const CACHE_VERSION = "job-analysis-claude-v1";
+const CACHE_VERSION = "job-analysis-claude-v3";
 const inFlight = new Map<string, Promise<JobAnalysis>>();
 
 function getCacheClient() {
@@ -15,19 +15,11 @@ function getCacheClient() {
   return createClient(url, serviceKey, { auth: { persistSession: false } });
 }
 
-function makeCacheKey(text: string, context: { title?: string; company?: string }) {
+function makeCacheKey(text: string) {
   const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-5-6";
   const normalizedText = text.normalize("NFKC").replace(/\r\n?/g, "\n").trim();
   return createHash("sha256")
-    .update(
-      JSON.stringify([
-        CACHE_VERSION,
-        model,
-        context.title?.trim() ?? "",
-        context.company?.trim() ?? "",
-        normalizedText,
-      ]),
-    )
+    .update(JSON.stringify([CACHE_VERSION, model, normalizedText]))
     .digest("hex");
 }
 
@@ -78,7 +70,7 @@ export async function analyzeJobPostingWithCache(
   context: { title?: string; company?: string },
   llm: LlmFn,
 ): Promise<JobAnalysis> {
-  const cacheKey = makeCacheKey(text, context);
+  const cacheKey = makeCacheKey(text);
   const pending = inFlight.get(cacheKey);
   if (pending) return pending;
 

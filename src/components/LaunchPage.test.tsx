@@ -51,7 +51,7 @@ describe("exact Vizify landing page", () => {
     const nav = within(screen.getByRole("navigation", { name: "Primary navigation" }));
     expect(nav.getByRole("button", { name: "Builder" })).toBeVisible();
     expect(nav.getByRole("button", { name: "How it works" })).toBeVisible();
-    expect(nav.getByRole("button", { name: "Board" })).toBeVisible();
+    expect(nav.getByRole("button", { name: "Job Board" })).toBeVisible();
     expect(nav.queryByRole("button", { name: "Jobs" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Build my resume" })).toBeVisible();
@@ -87,7 +87,8 @@ describe("exact Vizify landing page", () => {
     const themeGrid = document.querySelector("#themes .grid");
 
     expect(root).toBeInTheDocument();
-    expect(heading).toHaveClass("text-[clamp(2.25rem,12vw,2.85rem)]");
+    expect(heading).toHaveClass("text-[clamp(2rem,9vw,2.65rem)]");
+    expect(heading).toHaveClass("sm:text-[clamp(2.5rem,4.5vw,3.75rem)]");
     expect(rotatingLine).toBeInTheDocument();
     expect(themeGrid?.firstElementChild).toHaveClass("min-w-0");
   });

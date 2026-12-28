@@ -70,11 +70,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       update.next_step = "Follow up in 7 days";
       update.next_follow_up_date = current.next_follow_up_date ?? addDays(appliedOn, 7);
     } else if (input.status === "interviewing") {
+      if (!current.applied_on) update.applied_on = todayUtc();
       update.interview_round = null;
       update.interview_date = null;
       update.next_step = "Add interview details";
       update.next_follow_up_date = null;
     } else if (input.status === "offer") {
+      if (!current.applied_on) update.applied_on = todayUtc();
       update.next_step = "Review offer";
       update.next_follow_up_date = null;
     } else {

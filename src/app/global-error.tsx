@@ -107,7 +107,7 @@ export default function GlobalError({ reset }: { error: Error; reset: () => void
                 color: "#525252",
               }}
             >
-              Vizify hit an unexpected error. Your saved work is safe — reload to get back in.
+              Vizify hit an unexpected error. Your saved work is safe. Reload or open the editor.
             </p>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -115,8 +115,8 @@ export default function GlobalError({ reset }: { error: Error; reset: () => void
                 Reload Vizify
               </button>
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- global-error replaces the entire html/body tree so next/link router context is unavailable */}
-              <a href="/" className="vz-btn vz-secondary">
-                Back to Home
+              <a href="/editor" className="vz-btn vz-secondary">
+                Open Resume Editor
               </a>
             </div>
           </div>

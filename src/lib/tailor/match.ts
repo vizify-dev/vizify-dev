@@ -1,26 +1,73 @@
 import { parseResume } from "@/lib/resume/form";
 import { parseCsv } from "@/lib/csv-parser";
+import type { JobRequirement } from "@/lib/tailor/job-analysis";
 
 export type MatchedRequirement = {
   skill: string;
   status: "matched" | "learning" | "missing";
   evidence: string;
+  type?: "must-have" | "nice-to-have";
+  weight?: number;
+  aliases?: string[];
+  evidenceQuote?: string;
 };
 
 const normalize = (value: string) =>
   value
-    .toLocaleLowerCase()
+    .toLowerCase()
     .replace(/[^\p{L}\p{N}+#./-]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 const hasTerm = (text: string, skill: string) =>
   ` ${normalize(text)} `.includes(` ${normalize(skill)} `);
+const RESUME_TERM_ALIASES = [
+  ["JavaScript", "JS"],
+  ["PostgreSQL", "Postgres"],
+  ["Kubernetes", "K8s"],
+  ["Node.js", "NodeJS"],
+] as const;
+
+function resumeTermVariants(term: string) {
+  const normalizedTerm = normalize(term);
+  const equivalentTerms = RESUME_TERM_ALIASES.find((group) =>
+    group.some((alias) => normalize(alias) === normalizedTerm),
+  );
+  return equivalentTerms ? [...equivalentTerms, term] : [term];
+}
+
 const LEARNING =
   /\b(learning|beginner|studying|coursework|familiar with|currently taking|basic knowledge)\b/i;
 
-export function matchRequirements(requiredSkills: string[], csv: string): MatchedRequirement[] {
+type RequirementInput = string | JobRequirement;
+
+const normalizeRequirement = (requirement: RequirementInput) =>
+  typeof requirement === "string"
+    ? { skill: requirement, type: undefined, weight: 1, aliases: [], evidenceQuote: undefined }
+    : {
+        skill: requirement.term,
+        type: requirement.type,
+        weight: requirement.weight ?? (requirement.type === "must-have" ? 3 : 1),
+        aliases: requirement.aliases ?? [],
+        evidenceQuote: requirement.evidenceQuote,
+      };
+
+export function matchRequirements(
+  requiredSkills: RequirementInput[],
+  csv: string,
+): MatchedRequirement[] {
+  const uniqueRequirements = new Map<string, ReturnType<typeof normalizeRequirement>>();
+  for (const input of requiredSkills) {
+    const requirement = normalizeRequirement(input);
+    const aliasGroup = RESUME_TERM_ALIASES.find((group) =>
+      group.some((alias) => normalize(alias) === normalize(requirement.skill)),
+    );
+    const key = aliasGroup ? normalize(aliasGroup[0]) : normalize(requirement.skill);
+    const existing = uniqueRequirements.get(key);
+    if (!existing || requirement.weight > existing.weight) uniqueRequirements.set(key, requirement);
+  }
+  const normalizedRequirements = [...uniqueRequirements.values()];
   if (!csv.trim() || !parseCsv(csv).some((row) => row.some((cell) => cell.trim()))) {
-    return requiredSkills.map((skill) => ({ skill, status: "missing", evidence: "" }));
+    return normalizedRequirements.map((item) => ({ ...item, status: "missing", evidence: "" }));
   }
   const resume = parseResume(csv);
   const content = [
@@ -32,24 +79,27 @@ export function matchRequirements(requiredSkills: string[], csv: string): Matche
     ...resume.education.flatMap((item) => [item.degree, item.details]),
   ].filter(Boolean);
 
-  return requiredSkills.map((skill) => {
-    const matches = content.filter((item) => hasTerm(item, skill));
-    if (!matches.length) return { skill, status: "missing", evidence: "" };
+  return normalizedRequirements.map((requirement) => {
+    const { skill, aliases } = requirement;
+    const terms = [...resumeTermVariants(skill), ...aliases.flatMap(resumeTermVariants)];
+    const matches = content.filter((item) => terms.some((term) => hasTerm(item, term)));
+    if (!matches.length) return { ...requirement, status: "missing", evidence: "" };
     const directEvidence = matches.some((item) => !LEARNING.test(item));
     const learning = !directEvidence;
     const evidence = matches[0] ?? "";
-    return { skill, status: learning ? "learning" : "matched", evidence };
+    return { ...requirement, status: learning ? "learning" : "matched", evidence };
   });
 }
 
 export function calculateMatchScore(items: MatchedRequirement[]) {
   if (!items.length) return 0;
-  const score = items.reduce(
-    (total, item) =>
-      total + (item.status === "matched" ? 1 : item.status === "learning" ? 0.25 : 0),
+  const totalWeight = items.reduce((total, item) => total + (item.weight ?? 1), 0);
+  if (!totalWeight) return 0;
+  const matchedWeight = items.reduce(
+    (total, item) => total + (item.status === "matched" ? (item.weight ?? 1) : 0),
     0,
   );
-  return Math.round((score / items.length) * 100);
+  return Math.round((matchedWeight / totalWeight) * 100);
 }
 
 export function estimateResumeLines(csv: string) {

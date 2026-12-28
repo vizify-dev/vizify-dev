@@ -29,17 +29,34 @@ export async function GET(request: Request) {
     return response;
   }
 
+  function redirectToSignIn(errorCode: string) {
+    const signIn = new URL("/sign-in", origin);
+    const destination = safeNextPath(next || "/editor");
+    signIn.searchParams.set("error", errorCode);
+    signIn.searchParams.set("next", destination);
+    signIn.searchParams.set("returnTo", safeNextPath(returnTo || destination));
+    return clearRedirectCookies(NextResponse.redirect(signIn));
+  }
+
+  const oauthError = searchParams.get("error");
+  const oauthErrorCode = searchParams.get("error_code");
+  if (oauthError || oauthErrorCode) {
+    const errorCode =
+      oauthErrorCode === "bad_oauth_state"
+        ? "oauth_state_expired"
+        : oauthError === "access_denied"
+          ? "oauth_denied"
+          : "auth_callback_failed";
+    return redirectToSignIn(errorCode);
+  }
+
   const code = searchParams.get("code");
-  if (code) {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) {
-      const signIn = new URL("/sign-in", origin);
-      signIn.searchParams.set("error", "auth_callback_failed");
-      signIn.searchParams.set("next", safeNextPath(next));
-      if (returnTo) signIn.searchParams.set("returnTo", safeNextPath(returnTo));
-      return clearRedirectCookies(NextResponse.redirect(signIn));
-    }
+  if (!code) return redirectToSignIn("auth_callback_failed");
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  if (error) {
+    return redirectToSignIn("auth_callback_failed");
   }
   const destination = new URL(safeNextPath(next), origin);
   destination.searchParams.set("guestDraft", "migrate");

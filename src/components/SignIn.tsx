@@ -12,6 +12,7 @@ import { OAUTH_NEXT_COOKIE, OAUTH_RETURN_TO_COOKIE } from "@/lib/oauth-redirect"
 const ERROR_CODE_MESSAGES: Record<string, string> = {
   auth_callback_failed: "We couldn't complete sign-in. Please try again.",
   oauth_denied: "Sign-in was canceled. Try again whenever you're ready.",
+  oauth_state_expired: "Your sign-in session expired. Please try again.",
 };
 
 const REASON_MESSAGES: Record<string, string> = {
@@ -19,7 +20,7 @@ const REASON_MESSAGES: Record<string, string> = {
   auth_required: "Sign in to open this project.",
   tailor_requires_sign_in: "Sign in to use AI Tailor for a job.",
   project_limit_reached:
-    "You’ve reached the 3-draft guest limit. Sign in to keep your drafts and create more resumes.",
+    "You have reached the 3-draft guest limit. Sign in to keep your drafts and create more resumes.",
 };
 
 const FIELD =

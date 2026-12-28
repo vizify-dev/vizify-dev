@@ -1,8 +1,6 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
-import { VizifyTopBar } from "@/components/VizifyTopBar";
 import type { CloudProject } from "@/lib/cloud";
 import { RESUME_THEME_DEFS } from "@/lib/resume/resume";
 import {
@@ -53,7 +51,6 @@ export default function StandaloneTailorPage({
   resumeOptions?: Array<{ id: string; name: string }>;
   initialJob?: TailorSeedJob | null;
 }) {
-  const router = useRouter();
   const draftStore = useMemo(() => createTailorDraftStore(project?.id), [project?.id]);
   const editorDraft = useSyncExternalStore(
     draftStore.subscribe,
@@ -87,20 +84,9 @@ export default function StandaloneTailorPage({
 
   return (
     <main className="min-h-screen bg-[#f4f7f8] text-[#0b1220]">
-      <VizifyTopBar
-        activeView="tailor"
-        onNavigate={(view) => {
-          if (view === "home") router.push("/");
-          else if (view === "resume") {
-            router.push(
-              activeProjectId ? `/editor/${encodeURIComponent(activeProjectId)}` : "/editor",
-            );
-          } else router.push("/tracker");
-        }}
-      />
       <GuidedTailorPanel
         csv={activeProject?.csv ?? ""}
-        css={activeProject?.css ?? ""}
+        css={activeProject?.css?.trim() ? activeProject.css : fallbackCss}
         layout={resumeLayout}
         themeId={activeProject?.themeId ?? null}
         photo={activeProject?.photo ?? ""}

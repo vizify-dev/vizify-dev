@@ -14,6 +14,7 @@ interface SystemStateShellProps {
   description: string;
   primaryAction: Action;
   secondaryAction?: Action;
+  brandHref?: string;
 }
 
 function PrimaryButton({ action }: { action: Action }) {
@@ -56,13 +57,14 @@ export function SystemStateShell({
   description,
   primaryAction,
   secondaryAction,
+  brandHref = "/",
 }: SystemStateShellProps) {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-[#f6f6f6] px-[16px] py-[48px]">
       <div className="w-full max-w-[420px] rounded-[18px] border border-[#e2e2e2] bg-white p-[32px] text-center shadow-[0_8px_24px_-8px_rgba(0,0,0,0.10)]">
         {/* Brand mark */}
         <div className="mb-[24px] flex justify-center">
-          <Link href="/" aria-label="Vizify home">
+          <Link href={brandHref} aria-label="Vizify home">
             <VizifyMark size="sm" />
           </Link>
         </div>
