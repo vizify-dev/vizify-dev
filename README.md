@@ -1,4 +1,3 @@
-
 <p align="center">
   <a href="https://www.vizify.dev">
     <img src="public/og-image.jpg" alt="Vizify — Build your resume. Pass every ATS." width="100%" />
@@ -40,14 +39,14 @@
 
 ## At a Glance
 
-| Capability | What you get |
-| :--- | :--- |
-| **Import** | PDF, DOCX, TXT, or Markdown |
-| **Truth Lock** | Tailoring grounded in your existing facts |
-| **Inline Diff** | Review, accept, reject, or edit every change |
-| **Resume Styles** | Plain, Ledger, Margin, and Boardroom |
-| **Export** | Selectable PDF, HTML, TXT, and CSV |
-| **Application Board** | Track roles from Saved through Interview |
+| Capability            | What you get                                 |
+| :-------------------- | :------------------------------------------- |
+| **Import**            | PDF, DOCX, TXT, or Markdown                  |
+| **Truth Lock**        | Tailoring grounded in your existing facts    |
+| **Inline Diff**       | Review, accept, reject, or edit every change |
+| **Resume Styles**     | Plain, Ledger, Margin, and Boardroom         |
+| **Export**            | Selectable PDF, HTML, TXT, and CSV           |
+| **Application Board** | Track roles from Saved through Interview     |
 
 ---
 
@@ -93,7 +92,7 @@ Inspired by [CSSV (Comma-Separated Styled Values)](https://github.com/rhpaiva/cs
 
 ---
 
-## One Calm Flow. *From import to offer.*
+## One Calm Flow. _From import to offer._
 
 ```text
   IMPORT           MATCH               DIFF              ATS CHECK          EXPORT & BOARD
@@ -108,16 +107,16 @@ Drop your existing resume or paste a job description to skip the blank page.
 
 - **Import** — Upload any **PDF, DOCX, TXT, or MD** resume (or start fresh one question at a time).
 - **Live Sheet Editing** — Click directly on text in the resume preview or use the optional Quick Form to edit profile details, summary, experience, projects, education, skills, and section ordering.
-- **Role-Specific Templates** — Built for *Software Engineer, Data Analyst, Product Manager, UX Designer, Business Analyst, Marketing Associate, Finance Analyst, Fresh Graduate, Operations Lead, Sales Executive, HR Specialist, Content Strategist*, and more.
+- **Role-Specific Templates** — Built for _Software Engineer, Data Analyst, Product Manager, UX Designer, Business Analyst, Marketing Associate, Finance Analyst, Fresh Graduate, Operations Lead, Sales Executive, HR Specialist, Content Strategist_, and more.
 - **Version Management** — Save and switch between multiple resume versions tailored for different roles.
 
 ### 2. One Honest Match Score — Truth-Lock AI Tailor
 
-Stronger words. *Zero invented facts.*
+Stronger words. _Zero invented facts._
 
 - **Synonym-Aware Matching** — Paste any job description and see how your resume aligns (for example, recognizing PostgreSQL alongside SQL) with one clear score and the reason behind it.
 - **Ghost Skill Rows (Missing Skills)** — Important skills from the posting that aren't in your resume are flagged separately. They never enter your preview, export, or saved versions unless you confirm them with real proof.
-- **Before & After Rewrites** — Replaces passive *"Responsible for..."* filler with crisp action verbs using only verified tools and numbers already present in your draft.
+- **Before & After Rewrites** — Replaces passive _"Responsible for..."_ filler with crisp action verbs using only verified tools and numbers already present in your draft.
 - **Saved Tailor Snapshots** — Keep named tailored snapshots tied to specific job applications with their match score.
 
 ### 3. See Every Changed Word — Inline Diff Review
@@ -137,7 +136,7 @@ Stronger words. *Zero invented facts.*
 Review readability and parser safety before you export:
 
 - **Interactive Readiness Checklist**
-  - Standard section headings (*Summary, Experience, Projects, Education, Skills*)
+  - Standard section headings (_Summary, Experience, Projects, Education, Skills_)
   - Clean single-column reading order (top-to-bottom flow)
   - Action verbs and concrete facts
   - Job-matched keywords aligned via Truth Lock receipts
@@ -156,12 +155,12 @@ For users who want complete control over data and layout:
 
 ### 7. Clean, Single-Column Resume Styles
 
-| **Theme** | **Style** | **Description** |
-| :--- | :--- | :--- |
-| **Plain** | Minimal single column | Quiet, unadorned hierarchy built for strict corporate and campus ATS parsers |
-| **Ledger** | Structured rules | Crisp hairline dividers and balanced section labels for analyst, finance, and ops roles |
-| **Margin** | Editorial serif | Generous left-aligned rhythm with restrained typographic contrast for product and tech teams |
-| **Boardroom** | Refined executive | Polished professional layout for senior and client-facing roles |
+| **Theme**     | **Style**             | **Description**                                                                              |
+| :------------ | :-------------------- | :------------------------------------------------------------------------------------------- |
+| **Plain**     | Minimal single column | Quiet, unadorned hierarchy built for strict corporate and campus ATS parsers                 |
+| **Ledger**    | Structured rules      | Crisp hairline dividers and balanced section labels for analyst, finance, and ops roles      |
+| **Margin**    | Editorial serif       | Generous left-aligned rhythm with restrained typographic contrast for product and tech teams |
+| **Boardroom** | Refined executive     | Polished professional layout for senior and client-facing roles                              |
 
 ### 8. Matched Jobs, Application Board & Follow-Ups
 
@@ -181,14 +180,14 @@ For users who want complete control over data and layout:
 
 One data-driven playground for creating structured documents and layouts from CSV:
 
-| **View** | **Capabilities** |
-| :--- | :--- |
-| **Resume** | ATS-conscious resumes with customizable themes |
-| **Table** | Sortable and filterable data tables |
-| **Jira Board** | Kanban-style boards generated from CSV |
-| **Cards** | Responsive card layouts |
-| **ID Cards** | Printable identification cards |
-| **Certificates** | Customizable printable certificates |
+| **View**         | **Capabilities**                               |
+| :--------------- | :--------------------------------------------- |
+| **Resume**       | ATS-conscious resumes with customizable themes |
+| **Table**        | Sortable and filterable data tables            |
+| **Jira Board**   | Kanban-style boards generated from CSV         |
+| **Cards**        | Responsive card layouts                        |
+| **ID Cards**     | Printable identification cards                 |
+| **Certificates** | Customizable printable certificates            |
 
 Additional views are controlled through feature flags and may not be enabled in every deployment.
 
@@ -216,7 +215,7 @@ Use `|` inside the details column to separate bullet points or individual skill 
 
 - **Node.js 24** (see `.nvmrc`; Node.js >=20.9 supported)
 - **pnpm 10**
-- **Docker** *(optional — for original-layout PDF/DOCX uploads)*
+- **Docker** _(optional — for original-layout PDF/DOCX uploads)_
 
 ### Installation
 
@@ -273,34 +272,34 @@ Only enable feature flags for capabilities configured in your deployment. AI Tai
 
 ## Available Scripts
 
-| **Command** | **Description** |
-| :--- | :--- |
-| `pnpm dev` | Start the development server |
-| `pnpm build` | Build the production application |
-| `pnpm start` | Serve the production build |
-| `pnpm lint` | Run ESLint |
-| `pnpm typecheck` | Run TypeScript checks |
-| `pnpm test` | Run tests using Vitest |
-| `pnpm test:coverage` | Generate test coverage |
-| `pnpm format` | Format files using Prettier |
-| `pnpm format:check` | Check formatting |
+| **Command**          | **Description**                  |
+| :------------------- | :------------------------------- |
+| `pnpm dev`           | Start the development server     |
+| `pnpm build`         | Build the production application |
+| `pnpm start`         | Serve the production build       |
+| `pnpm lint`          | Run ESLint                       |
+| `pnpm typecheck`     | Run TypeScript checks            |
+| `pnpm test`          | Run tests using Vitest           |
+| `pnpm test:coverage` | Generate test coverage           |
+| `pnpm format`        | Format files using Prettier      |
+| `pnpm format:check`  | Check formatting                 |
 
 ---
 
 ## Tech Stack
 
-| **Category** | **Technologies** |
-| :--- | :--- |
-| Framework | Next.js 16, React 19 |
-| Language | TypeScript 5 |
-| Styling | Tailwind CSS 4, Sass |
-| Code Editors | Monaco Editor |
-| UI Components | Headless UI |
-| Validation | Zod |
+| **Category**   | **Technologies**                                                           |
+| :------------- | :------------------------------------------------------------------------- |
+| Framework      | Next.js 16, React 19                                                       |
+| Language       | TypeScript 5                                                               |
+| Styling        | Tailwind CSS 4, Sass                                                       |
+| Code Editors   | Monaco Editor                                                              |
+| UI Components  | Headless UI                                                                |
+| Validation     | Zod                                                                        |
 | Data & Parsing | Custom CSV parser, ATS Observer & readiness engine, Docker PDF/DOCX parser |
-| Auth & Cloud | Supabase |
-| Testing | Vitest, Testing Library |
-| Code Quality | ESLint, Prettier, Husky |
+| Auth & Cloud   | Supabase                                                                   |
+| Testing        | Vitest, Testing Library                                                    |
+| Code Quality   | ESLint, Prettier, Husky                                                    |
 
 ---
 
