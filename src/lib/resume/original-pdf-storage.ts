@@ -17,6 +17,35 @@ type OriginalPdfRecord = {
   sourceCsv?: string;
 };
 
+export type OriginalResumeDocxPreviewExpectation = {
+  filename: string;
+  sourceCsv?: string;
+  document: ResumeDocument | null;
+  sourceDocument: ResumeDocument | null;
+};
+
+export function canReplaceOriginalResumeDocxPreview(
+  record:
+    | {
+        filename?: string;
+        sourceCsv?: string;
+        document?: ResumeDocument | null;
+        sourceDocument?: ResumeDocument | null;
+      }
+    | undefined,
+  expected: OriginalResumeDocxPreviewExpectation,
+): boolean {
+  return Boolean(
+    record &&
+    /\.docx$/i.test(record.filename ?? "") &&
+    record.filename === expected.filename &&
+    record.sourceCsv === expected.sourceCsv &&
+    JSON.stringify(record.document ?? null) === JSON.stringify(expected.document) &&
+    JSON.stringify(record.sourceDocument ?? record.document ?? null) ===
+      JSON.stringify(expected.sourceDocument),
+  );
+}
+
 export function isOriginalResumeCsvCurrent(
   sourceCsv: string | undefined,
   currentCsv: string,
@@ -192,6 +221,40 @@ export async function saveOriginalResumeModel(
         reject(transaction.error ?? new Error("Could not save the original resume edits."));
       transaction.onabort = () =>
         reject(transaction.error ?? new Error("Saving the original resume edits was canceled."));
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export async function replaceOriginalResumeDocxPreview(
+  projectId: string,
+  expected: OriginalResumeDocxPreviewExpectation,
+  previewFile: Blob,
+  document: ResumeDocument,
+): Promise<boolean> {
+  const database = await openDatabase();
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const transaction = database.transaction(STORE_NAME, "readwrite");
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.get(projectId);
+      let replaced = false;
+      request.onsuccess = () => {
+        const record = request.result as OriginalPdfRecord | undefined;
+        if (!canReplaceOriginalResumeDocxPreview(record, expected)) {
+          return;
+        }
+        store.put({ ...record, previewFile, document, sourceDocument: document });
+        replaced = true;
+      };
+      request.onerror = () =>
+        reject(request.error ?? new Error("Could not read the saved DOCX resume."));
+      transaction.oncomplete = () => resolve(replaced);
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error("Could not update the saved DOCX preview."));
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error("Updating the saved DOCX preview was canceled."));
     });
   } finally {
     database.close();

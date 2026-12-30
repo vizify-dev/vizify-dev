@@ -87,6 +87,16 @@ describe("Dashboard", () => {
     expect(await screen.findByRole("heading", { name: "Start a resume project." })).toBeVisible();
   });
 
+  it("places resume upload beside the project creation modes", async () => {
+    render(<Dashboard defaultResumeCss="" defaultResumeThemeId={null} openNewProjectOnLoad />);
+
+    const tailorTab = await screen.findByRole("tab", { name: /Tailor for a job/ });
+    const uploadButton = screen.getByRole("button", { name: "Upload a resume" });
+
+    expect(tailorTab.parentElement?.parentElement).toBe(uploadButton.parentElement);
+    expect(screen.queryByText("PDF, DOCX, TXT, or Markdown")).not.toBeInTheDocument();
+  });
+
   it("shows an empty resume state and offers to create a resume", async () => {
     render(<Dashboard defaultResumeCss="" defaultResumeThemeId={null} />);
 
