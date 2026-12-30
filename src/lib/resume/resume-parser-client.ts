@@ -8,6 +8,18 @@ import { applyPdfJsTextLayout } from "./pdf-text-layout";
 export const MAX_RESUME_UPLOAD_BYTES = 5 * 1024 * 1024;
 const PARSER_REQUEST_TIMEOUT_MS = 60_000;
 
+function getParserBaseUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_RESUME_PARSER_URL?.trim() ||
+    (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "")
+  ).replace(/\/+$/, "");
+}
+
+export function wakeResumeParser(): void {
+  const url = getParserBaseUrl();
+  if (url) void fetch(`${url}/health`).catch(() => {});
+}
+
 export function isResumeDocumentFile(file: File): boolean {
   return (
     file.type === "application/pdf" ||
@@ -20,7 +32,7 @@ export function isResumeDocumentFile(file: File): boolean {
 export function createResumePreviewFile(sourceFile: File, parsed: ParsedResumeUpload): File {
   if (parsed.document.sourceFormat === "pdf") return sourceFile;
   if (!parsed.previewPdfBase64) {
-    throw new Error("The parser did not return a PDF preview for this DOCX file.");
+    throw new Error("This DOCX file could not be converted. Save it as a PDF and upload it again.");
   }
 
   const binary = atob(parsed.previewPdfBase64);
@@ -63,52 +75,70 @@ export async function parseResumeUpload(
     throw new Error("Choose a resume file that is 5 MB or smaller.");
   }
 
-  const baseUrl =
-    process.env.NEXT_PUBLIC_RESUME_PARSER_URL?.trim() ||
-    (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "");
+  const baseUrl = getParserBaseUrl();
   if (!baseUrl) {
-    throw new Error("The resume parser service is not configured for this deployment.");
+    throw new Error("Resume reading is unavailable right now. Try again later.");
   }
 
-  const form = new FormData();
-  form.append("file", file);
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), PARSER_REQUEST_TIMEOUT_MS);
-  let response: Response;
+  let response: Response | undefined;
   let payload: unknown;
-  try {
-    response = await fetch(`${baseUrl.replace(/\/+$/, "")}/parse`, {
-      method: "POST",
-      body: form,
-      signal: controller.signal,
-    });
-    payload = await response.json().catch(() => null);
-  } catch {
-    if (controller.signal.aborted) {
-      throw new Error("Resume parsing timed out. Try a smaller file or upload it again.");
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let timedOut = false;
+    const form = new FormData();
+    form.append("file", file);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, PARSER_REQUEST_TIMEOUT_MS);
+    try {
+      response = await fetch(`${baseUrl}/parse`, {
+        method: "POST",
+        body: form,
+        signal: controller.signal,
+      });
+      if (response.status === 502 || response.status === 503 || response.status === 504) {
+        if (attempt === 0) continue;
+        throw new Error("The resume reader is still starting. Try again in a minute.");
+      }
+      payload = await response.json().catch(() => null);
+      break;
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith("The resume reader is still")) {
+        throw error;
+      }
+      if (attempt === 1) {
+        throw new Error(
+          timedOut
+            ? "The resume reader is taking longer than expected. Try again in a minute."
+            : "Could not reach the resume reader. Check your connection and try again.",
+        );
+      }
+    } finally {
+      clearTimeout(timeout);
     }
-    throw new Error("Could not reach the resume parser service. Make sure it is running.");
-  } finally {
-    clearTimeout(timeout);
   }
 
-  if (!response.ok) {
+  if (!response?.ok) {
+    if (response && response.status >= 500) {
+      throw new Error("The resume reader could not process this file. Try again in a minute.");
+    }
     const message =
       typeof payload === "object" &&
       payload !== null &&
       "detail" in payload &&
       typeof payload.detail === "string"
         ? payload.detail
-        : "The resume parser could not process this file.";
+        : "The resume reader could not process this file. Try saving it as a PDF and upload it again.";
     throw new Error(message);
   }
 
   if (typeof payload !== "object" || payload === null || !("document" in payload)) {
-    throw new Error("The resume parser returned an invalid document.");
+    throw new Error("The resume reader could not read this file. Save it as a PDF and try again.");
   }
   const parsedDocument = resumeDocumentSchema.safeParse(payload.document);
   if (!parsedDocument.success) {
-    throw new Error("The resume parser returned an unsupported document structure.");
+    throw new Error("The resume reader could not read this file. Save it as a PDF and try again.");
   }
   const previewPdfBase64 =
     "previewPdfBase64" in payload &&

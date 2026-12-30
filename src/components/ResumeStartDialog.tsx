@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/Button";
 import {
@@ -14,8 +14,14 @@ import {
 import { toCsv as serializeRows } from "@/lib/csv-serialize";
 import { parseResume, toCsv as serializeResume } from "@/lib/resume/form";
 import { importResumeFile as importResumeFileWithLayout } from "@/lib/resume/import-file";
-import { saveOriginalResumeDocument } from "@/lib/resume/original-pdf-storage";
-import type { ImportedOriginalResumeDocument } from "@/lib/resume/resume-parser-client";
+import {
+  saveOriginalResumeDocument,
+  saveOriginalResumeDocumentWhenReady,
+} from "@/lib/resume/original-pdf-storage";
+import {
+  wakeResumeParser,
+  type ImportedOriginalResumeDocument,
+} from "@/lib/resume/resume-parser-client";
 import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
 import {
   getProfessionResumeStyle,
@@ -208,11 +214,20 @@ export default function ResumeStartDialog({
   const [importedResume, setImportedResume] = useState<ReturnType<typeof parseResume> | null>(null);
   const [importedOriginalDocument, setImportedOriginalDocument] =
     useState<ImportedOriginalResumeDocument | null>(null);
+  const [importedOriginalPdf, setImportedOriginalPdf] = useState<File | null>(null);
+  const [importedOriginalDocumentReady, setImportedOriginalDocumentReady] = useState<
+    Promise<ImportedOriginalResumeDocument | null> | undefined
+  >();
   const [uploadedFileName, setUploadedFileName] = useState("");
   const [isImporting, setIsImporting] = useState(false);
+  const [importStage, setImportStage] = useState("");
   const [error, setError] = useState("");
   const [savedProject, setSavedProject] = useState<GuestProject | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) wakeResumeParser();
+  }, [open]);
 
   function clearError() {
     setError("");
@@ -246,8 +261,9 @@ export default function ResumeStartDialog({
 
     clearError();
     setIsImporting(true);
+    setImportStage("Preparing upload…");
     try {
-      const fileImport = await importResumeFileWithLayout(file);
+      const fileImport = await importResumeFileWithLayout(file, { onProgress: setImportStage });
       const csv = fileImport.csv;
 
       const imported = parseResume(csv);
@@ -259,6 +275,8 @@ export default function ResumeStartDialog({
       setImportedThemeId(fileImport.themeId);
       setImportedResume(imported);
       setImportedOriginalDocument(fileImport.originalDocument ?? null);
+      setImportedOriginalPdf(fileImport.originalPdf ?? null);
+      setImportedOriginalDocumentReady(fileImport.originalDocumentReady);
       setUploadedFileName(file.name);
       setProfessionChoice(matchingProfession?.id ?? (importedRole ? "other" : ""));
       setDetails((current) => ({
@@ -285,6 +303,7 @@ export default function ResumeStartDialog({
       );
     } finally {
       setIsImporting(false);
+      setImportStage("");
     }
   }
 
@@ -304,6 +323,8 @@ export default function ResumeStartDialog({
       setImportedThemeId("resume-plain");
       setImportedResume(null);
       setImportedOriginalDocument(null);
+      setImportedOriginalPdf(null);
+      setImportedOriginalDocumentReady(undefined);
       setUploadedFileName("");
     }
     clearError();
@@ -352,6 +373,7 @@ export default function ResumeStartDialog({
           importedOriginalDocument.previewFile,
           importedOriginalDocument.document,
           importedOriginalDocument.sourceFile.name,
+          importedCsv,
         );
       } catch (saveError) {
         setError(
@@ -361,7 +383,29 @@ export default function ResumeStartDialog({
         );
         return;
       }
+    } else if (importedOriginalPdf) {
+      try {
+        await saveOriginalResumeDocument(
+          project.id,
+          importedOriginalPdf,
+          importedOriginalPdf,
+          null,
+          importedOriginalPdf.name,
+          importedCsv,
+        );
+      } catch {
+        setError(
+          "Your resume was saved, but its uploaded PDF could not be stored in this browser.",
+        );
+        return;
+      }
     }
+    saveOriginalResumeDocumentWhenReady(
+      project.id,
+      uploadedFileName,
+      importedCsv,
+      importedOriginalDocumentReady,
+    );
 
     if (preset && !persistResumeStyle(project.id, getProfessionResumeStyle(preset))) {
       setError("Your draft was saved, but its profession style could not be saved. Try again.");
@@ -429,6 +473,7 @@ export default function ResumeStartDialog({
                         accept="application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,.pdf,.docx,.txt"
                         aria-label="Choose a resume file"
                         className="sr-only"
+                        disabled={isImporting}
                         onChange={(event) => void importResumeFile(event)}
                       />
                       {(
@@ -440,6 +485,7 @@ export default function ResumeStartDialog({
                         <button
                           key={sourceOption}
                           type="button"
+                          disabled={isImporting}
                           aria-pressed={source === sourceOption}
                           onClick={() =>
                             sourceOption === "upload"
@@ -492,6 +538,11 @@ export default function ResumeStartDialog({
                         </button>
                       ))}
                     </div>
+                    {isImporting && (
+                      <p role="status" className="text-[12px] text-ink3">
+                        {importStage || "Starting the resume reader"}. This can take a minute.
+                      </p>
+                    )}
 
                     {source === "upload" && (
                       <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-3">

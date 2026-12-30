@@ -60,7 +60,7 @@ import {
 } from "@/lib/resume/inline-edit";
 import { importCandidateResumes } from "@/lib/resume/import-csv";
 import { checkAts } from "@/lib/resume/ats-check";
-import { isResumeDocumentFile } from "@/lib/resume/resume-parser-client";
+import { isResumeDocumentFile, wakeResumeParser } from "@/lib/resume/resume-parser-client";
 import { importResumeFile } from "@/lib/resume/import-file";
 import type { ResumeDocument } from "@/lib/resume/resume-document";
 import { blueprintToCsv, getBlueprintById, getBlueprintThemeId } from "@/lib/resume/blueprints";
@@ -69,8 +69,10 @@ import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
 import {
   getOriginalResumeDocument,
   hasOriginalResumePdf,
+  isOriginalResumeCsvCurrent,
   saveOriginalResumeModel,
   saveOriginalResumeDocument,
+  saveOriginalResumeDocumentWhenReady,
 } from "@/lib/resume/original-pdf-storage";
 import {
   parseResume,
@@ -479,6 +481,7 @@ export default function Playground({
   const [inlineEditDraft, setInlineEditDraft] = useState<ResumeInlineEdit[]>([]);
   const [uploadError, setUploadError] = useState("");
   const [isParsingResume, setIsParsingResume] = useState(false);
+  const [resumeImportStage, setResumeImportStage] = useState("");
   const [resumeStyle, setResumeStyle] =
     useState<NormalizedResumeStyleSettings>(DEFAULT_RESUME_STYLE);
   const [simpleMobilePreview, setSimpleMobilePreview] = useState(
@@ -522,6 +525,7 @@ export default function Playground({
   const requestedProfessionApplied = useRef<string | null>(null);
   const requestedTemplateApplied = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  useEffect(() => wakeResumeParser(), []);
   const { user, loading: userLoading } = useUser();
   const userId = !guestSession.resolved ? null : (user?.id ?? null);
   const resumePdfPrompt = useFirstResumePdfPrompt(Boolean(userId));
@@ -590,6 +594,36 @@ export default function Playground({
       active = false;
     };
   }, [displayOriginalPdf, guestSession.resolved, requestedGuestProjectId, requestedProjectId]);
+  useEffect(() => {
+    const projectId = requestedGuestProjectId ?? requestedProjectId ?? getActiveGuestProjectId();
+    if (!projectId) return;
+    let active = true;
+    const onOriginalResumeReady = (event: Event) => {
+      const detail = (event as CustomEvent<{ projectId?: string; sourceCsv?: string }>).detail;
+      if (
+        detail?.projectId !== projectId ||
+        !isOriginalResumeCsvCurrent(detail.sourceCsv, dataRef.current.resume.csv)
+      ) {
+        return;
+      }
+      void getOriginalResumeDocument(projectId)
+        .then((record) => {
+          if (active && isOriginalResumeCsvCurrent(detail.sourceCsv, dataRef.current.resume.csv)) {
+            displayOriginalPdf(
+              record?.previewFile ?? null,
+              record?.document ?? null,
+              record?.sourceDocument ?? record?.document ?? null,
+            );
+          }
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("vizify:original-resume-ready", onOriginalResumeReady);
+    return () => {
+      active = false;
+      window.removeEventListener("vizify:original-resume-ready", onOriginalResumeReady);
+    };
+  }, [displayOriginalPdf, requestedGuestProjectId, requestedProjectId]);
   useEffect(() => {
     if (!requestedProjectId || user || userLoading) return;
 
@@ -2139,13 +2173,16 @@ export default function Playground({
       setUploadError("");
       importingPdfRef.current = true;
       setIsParsingResume(true);
+      setResumeImportStage("Preparing upload…");
       try {
-        const imported = await importResumeFile(file);
+        const imported = await importResumeFile(file, { onProgress: setResumeImportStage });
         onCsvChange(imported.csv);
         const original = imported.originalDocument;
-        displayOriginalPdf(original?.previewFile ?? null, original?.document ?? null);
+        const originalPdf = imported.originalPdf;
         const projectId =
           requestedGuestProjectId ?? requestedProjectId ?? getActiveGuestProjectId();
+        if (original) displayOriginalPdf(original.previewFile, original.document);
+        else if (originalPdf) displayOriginalPdf(originalPdf, null);
         if (projectId && original) {
           try {
             await saveOriginalResumeDocument(
@@ -2154,6 +2191,7 @@ export default function Playground({
               original.previewFile,
               original.document,
               file.name,
+              imported.csv,
             );
           } catch (error) {
             setUploadError(
@@ -2162,6 +2200,27 @@ export default function Playground({
                 : "The original resume is shown for this session, but could not be saved locally.",
             );
           }
+        } else if (projectId && originalPdf) {
+          try {
+            await saveOriginalResumeDocument(
+              projectId,
+              originalPdf,
+              originalPdf,
+              null,
+              originalPdf.name,
+              imported.csv,
+            );
+          } catch {
+            setUploadError("The uploaded PDF is open, but could not be saved in this browser.");
+          }
+        }
+        if (projectId && imported.originalDocumentReady) {
+          saveOriginalResumeDocumentWhenReady(
+            projectId,
+            file.name,
+            imported.csv,
+            imported.originalDocumentReady,
+          );
         }
       } catch (error) {
         setUploadError(
@@ -2170,6 +2229,7 @@ export default function Playground({
       } finally {
         importingPdfRef.current = false;
         setIsParsingResume(false);
+        setResumeImportStage("");
       }
       return;
     }
@@ -2261,6 +2321,9 @@ export default function Playground({
     simpleResumeMode &&
     loaded &&
     (forceGuestMode || (guestSession.resolved && !userId && !userLoading));
+  const guestSignInNext = requestedGuestProjectId
+    ? `/dashboard?openGuestProject=${encodeURIComponent(requestedGuestProjectId)}`
+    : "/dashboard";
   const guestHeaderPending =
     (!guestSession.resolved && !guestQueryMode) || Boolean(requestedGuestProjectId && !loaded);
   const templatePending = Boolean(
@@ -2921,6 +2984,7 @@ export default function Playground({
               type="file"
               accept={RESUME_DOCUMENT_ACCEPT}
               hidden
+              disabled={isParsingResume}
               onChange={onUpload}
             />
             <div className="resume-fluid-shell relative mx-auto grid min-h-[64px] w-full grid-cols-[minmax(220px,auto)_1fr_auto] items-center gap-x-4 max-[640px]:grid-rows-[44px_36px] min-[641px]:h-16">
@@ -3115,7 +3179,7 @@ export default function Playground({
                 </Link>
               ) : (
                 <Link
-                  href={guestResumeMode ? signInHref("/dashboard") : "/dashboard"}
+                  href={guestResumeMode ? signInHref(guestSignInNext) : "/dashboard"}
                   className="flex shrink-0 items-center gap-[6px] text-[13px] font-medium text-white/75 hover:text-white"
                 >
                   {guestResumeMode && (
@@ -3188,13 +3252,20 @@ export default function Playground({
               )}
             </div>
 
-            <input ref={fileInput} type="file" accept={CSV_ACCEPT} hidden onChange={onUpload} />
+            <input
+              ref={fileInput}
+              type="file"
+              accept={CSV_ACCEPT}
+              hidden
+              disabled={isParsingResume}
+              onChange={onUpload}
+            />
             <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-1 overflow-visible sm:justify-end sm:gap-2 lg:w-auto">
               {guestResumeMode && status === "saved" ? (
                 <Link
                   href={signInHref(
                     requestedGuestProjectId || guestResumeMode
-                      ? "/dashboard"
+                      ? guestSignInNext
                       : requestedProjectId
                         ? `/editor/${encodeURIComponent(requestedProjectId)}`
                         : "/editor",
@@ -3235,7 +3306,7 @@ export default function Playground({
                 <Link
                   href={signInHref(
                     requestedGuestProjectId || guestResumeMode
-                      ? "/dashboard"
+                      ? guestSignInNext
                       : requestedProjectId
                         ? `/editor/${encodeURIComponent(requestedProjectId)}`
                         : "/editor",
@@ -3368,7 +3439,7 @@ export default function Playground({
                   </Menu>
                   {!userId && (
                     <Link
-                      href={signInHref("/editor")}
+                      href={signInHref(guestResumeMode ? guestSignInNext : "/editor")}
                       className="inline-flex h-9 shrink-0 items-center rounded-md border border-white/25 px-3 text-[13px] font-medium text-white transition-colors hover:bg-white/10"
                     >
                       Sign in
@@ -3425,7 +3496,11 @@ export default function Playground({
           </p>
           <Link
             href={signInHref(
-              requestedProjectId ? `/editor/${encodeURIComponent(requestedProjectId)}` : "/editor",
+              guestResumeMode
+                ? guestSignInNext
+                : requestedProjectId
+                  ? `/editor/${encodeURIComponent(requestedProjectId)}`
+                  : "/editor",
             )}
             className="inline-flex h-[28px] shrink-0 items-center rounded-[7px] bg-black px-3 text-[12px] font-semibold text-white hover:bg-[#292929]"
           >
@@ -3917,7 +3992,7 @@ export default function Playground({
                     >
                       <UploadIcon />
                       {isParsingResume ? (
-                        "Parsing resume..."
+                        resumeImportStage || "Parsing resume..."
                       ) : (
                         <>
                           <span className="hidden min-[420px]:inline">Upload PDF/DOCX</span>
@@ -4038,6 +4113,15 @@ export default function Playground({
                 className="shrink-0 border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700"
               >
                 {uploadError}
+              </p>
+            )}
+
+            {isParsingResume && (
+              <p
+                role="status"
+                className="shrink-0 border-b border-[#e2e2e2] bg-white px-4 py-2 text-xs text-[#526077]"
+              >
+                {resumeImportStage || "Starting the resume reader"}. This can take a minute.
               </p>
             )}
 

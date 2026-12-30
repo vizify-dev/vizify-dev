@@ -67,47 +67,48 @@ def _span_run(span: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _text_block(block: dict[str, Any], element_id: str, page_width: float) -> dict[str, Any] | None:
-    lines = block.get("lines", [])
-    spans = [span for line in lines for span in line.get("spans", []) if span.get("text", "").strip()]
-    if not spans:
-        return None
-
-    runs = [_span_run(span) for span in spans]
-    line_rects = [fitz.Rect(line["bbox"]) for line in lines if line.get("spans")]
-    x0 = min(rect.x0 for rect in line_rects)
-    x1 = max(rect.x1 for rect in line_rects)
-    y0 = min(rect.y0 for rect in line_rects)
-    y1 = max(rect.y1 for rect in line_rects)
-    center_offset = abs(((x0 + x1) / 2) - (page_width / 2))
-    alignment = "center" if center_offset < page_width * 0.08 else "left"
-    if alignment == "left" and x1 > page_width * 0.8 and x0 > page_width * 0.4:
-        alignment = "right"
+def _text_block(block: dict[str, Any], element_id: str, page_width: float) -> list[dict[str, Any]]:
+    lines = [line for line in block.get("lines", []) if line.get("spans")]
+    if not lines:
+        return []
 
     line_positions = sorted(
         {round(float(line["bbox"][1]), 2) for line in lines if line.get("spans")}
     )
     gaps = [right - left for left, right in zip(line_positions, line_positions[1:]) if right > left]
-    line_spacing = float(statistics.median(gaps)) if gaps else float(spans[0].get("size", 0))
-    font = str(spans[0].get("font", "sans-serif"))
-    flags = int(spans[0].get("flags", 0))
+    result: list[dict[str, Any]] = []
+    for line_index, line in enumerate(lines):
+        spans = [span for span in line.get("spans", []) if span.get("text", "").strip()]
+        if not spans:
+            continue
 
-    return {
-        "type": "text",
-        "id": element_id,
-        "bounds": _bounds((x0, y0, x1, y1)),
-        "text": "\n".join(
-            "".join(str(span.get("text", "")) for span in line.get("spans", []))
-            for line in lines
-        ).strip(),
-        "fontFamily": font,
-        "fontSize": float(spans[0].get("size", 0)),
-        "fontWeight": 700 if "bold" in font.lower() or flags & 16 else 400,
-        "color": _hex_color(spans[0].get("color")) or "#000000",
-        "alignment": alignment,
-        "lineSpacing": line_spacing,
-        "runs": runs,
-    }
+        rect = fitz.Rect(line["bbox"])
+        center_offset = abs(((rect.x0 + rect.x1) / 2) - (page_width / 2))
+        alignment = "center" if center_offset < page_width * 0.08 else "left"
+        if alignment == "left" and rect.x1 > page_width * 0.8 and rect.x0 > page_width * 0.4:
+            alignment = "right"
+
+        first_span = spans[0]
+        font = str(first_span.get("font", "sans-serif"))
+        flags = int(first_span.get("flags", 0))
+        result.append(
+            {
+                "type": "text",
+                "id": f"{element_id}-l{line_index}",
+                "bounds": _bounds(rect),
+                "text": "".join(str(span.get("text", "")) for span in spans).strip(),
+                "fontFamily": font,
+                "fontSize": float(first_span.get("size", 0)),
+                "fontWeight": 700 if "bold" in font.lower() or flags & 16 else 400,
+                "color": _hex_color(first_span.get("color")) or "#000000",
+                "alignment": alignment,
+                "lineSpacing": float(statistics.median(gaps))
+                if gaps
+                else float(first_span.get("size", 0)),
+                "runs": [_span_run(span) for span in spans],
+            }
+        )
+    return result
 
 
 def _drawing_path(items: list[tuple[Any, ...]]) -> list[dict[str, Any]]:
@@ -165,10 +166,10 @@ def _parse_pdf(pdf_bytes: bytes, source_format: str) -> dict[str, Any]:
             for block_index, block in enumerate(page_dict.get("blocks", [])):
                 block_id = f"p{page_number}-b{block_index}"
                 if block.get("type") == 0:
-                    text = _text_block(block, block_id, float(page.rect.width))
-                    if text:
+                    text_lines = _text_block(block, block_id, float(page.rect.width))
+                    if text_lines:
                         found_text = True
-                        elements.append(text)
+                        elements.extend(text_lines)
                 elif block.get("type") == 1:
                     image_bytes = block.get("image", b"")
                     if not image_bytes:
@@ -286,6 +287,83 @@ def _convert_docx_to_pdf(content: bytes) -> bytes:
         return pdf_path.read_bytes()
 
 
+def _fit_docx_pdf_to_one_page(content: bytes) -> bytes:
+    with fitz.open(stream=content, filetype="pdf") as source:
+        if source.page_count <= 1:
+            return content
+
+        parts: list[tuple[int, list[fitz.Rect]]] = []
+        for number, page in enumerate(source):
+            rects = [
+                fitz.Rect(block[:4])
+                for block in page.get_text("blocks")
+                if len(block) > 6 and block[6] == 0 and str(block[4]).strip()
+            ]
+            rects.extend(fitz.Rect(image["bbox"]) for image in page.get_image_info())
+            page_area = page.rect.width * page.rect.height
+            for drawing in page.get_drawings():
+                rect = fitz.Rect(drawing["rect"])
+                if rect.width * rect.height < 0.9 * page_area:
+                    rects.append(rect)
+            if rects:
+                parts.append((number, rects))
+        if not parts:
+            return content
+
+        size = source[0].rect
+        margin, gap = 20, 8
+        x0 = max(0, min(rect.x0 for _, rects in parts for rect in rects) - 6)
+        x1 = min(size.width, max(rect.x1 for _, rects in parts for rect in rects) + 6)
+        clips = [
+            (
+                number,
+                fitz.Rect(
+                    x0,
+                    max(0, min(rect.y0 for rect in rects) - 2),
+                    x1,
+                    min(size.height, max(rect.y1 for rect in rects) + 2),
+                ),
+            )
+            for number, rects in parts
+        ]
+        total = sum(clip.height for _, clip in clips) + gap * (len(clips) - 1)
+        if x1 <= x0 or total <= 0:
+            return content
+        scale = min(
+            1,
+            (size.width - 2 * margin) / (x1 - x0),
+            (size.height - 2 * margin) / total,
+        )
+
+        with fitz.open() as output:
+            target_page = output.new_page(width=source[0].rect.width, height=source[0].rect.height)
+            left, y = (size.width - (x1 - x0) * scale) / 2, margin
+            for number, clip in clips:
+                box = fitz.Rect(left, y, left + clip.width * scale, y + clip.height * scale)
+                target_page.show_pdf_page(box, source, number, clip=clip)
+                for link in source[number].get_links():
+                    if not link.get("uri"):
+                        continue
+                    rect = fitz.Rect(link["from"]) & clip
+                    if rect.is_empty:
+                        continue
+                    target_page.insert_link(
+                        {
+                            "kind": fitz.LINK_URI,
+                            "uri": link["uri"],
+                            "from": fitz.Rect(
+                                left + (rect.x0 - clip.x0) * scale,
+                                y + (rect.y0 - clip.y0) * scale,
+                                left + (rect.x1 - clip.x0) * scale,
+                                y + (rect.y1 - clip.y0) * scale,
+                            ),
+                        }
+                    )
+                y += (clip.height + gap) * scale
+
+            return output.tobytes(garbage=4, deflate=True)
+
+
 def parse_upload(filename: str, content: bytes, content_type: str = "") -> dict[str, Any]:
     if len(content) > MAX_UPLOAD_BYTES:
         raise DocumentParseError("Choose a resume file that is 5 MB or smaller.", status_code=413)
@@ -315,7 +393,7 @@ def parse_upload(filename: str, content: bytes, content_type: str = "") -> dict[
                     )
         except (zipfile.BadZipFile, OSError) as error:
             raise DocumentParseError("This file is not a valid DOCX document.", status_code=415) from error
-        preview_pdf = _convert_docx_to_pdf(content)
+        preview_pdf = _fit_docx_pdf_to_one_page(_convert_docx_to_pdf(content))
         if len(preview_pdf) > MAX_PREVIEW_PDF_BYTES:
             raise DocumentParseError("The converted PDF preview is too large.", status_code=413)
 

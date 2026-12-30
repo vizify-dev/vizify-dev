@@ -44,6 +44,7 @@ import {
 } from "@/lib/tailor/ats-readiness";
 import type { TailorProposal, TailorRewrite } from "@/lib/tailor/proposal";
 import { importResumeFile } from "@/lib/resume/import-file";
+import { wakeResumeParser } from "@/lib/resume/resume-parser-client";
 import AskTruDrawer, { type ChatProposal } from "./AskTruDrawer";
 import TailorMatchScoreStrip from "./TailorMatchScoreStrip";
 import MissingSkillsWizard, {
@@ -840,6 +841,10 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
     { id: "review", label: "Review changes" },
     { id: "final", label: "Final check" },
   ];
+
+  useEffect(() => {
+    if (resumeDialogOpen) wakeResumeParser();
+  }, [resumeDialogOpen]);
 
   async function loadBaseResume(value: string) {
     if (value === "upload") {
@@ -4244,6 +4249,7 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
               onDrop={(event) => {
                 event.preventDefault();
                 setDragOver(false);
+                if (resumeLoading) return;
                 const file = event.dataTransfer.files[0];
                 if (file) void importBaseResume(file);
               }}
@@ -4255,6 +4261,7 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
                 accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 onChange={(event) => void handleResumeFile(event)}
                 className="sr-only"
+                disabled={resumeLoading}
                 aria-label="Choose a PDF or DOCX resume"
               />
               <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#e6f1ec] text-[#277083]">
@@ -4277,6 +4284,11 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
                   "Browse files"
                 )}
               </button>
+              {resumeLoading && (
+                <p role="status" className="mt-3 text-sm text-[#617581]">
+                  Starting the resume reader, this can take a minute.
+                </p>
+              )}
               {resumeUploadError ? (
                 <p role="alert" className="mt-4 text-sm font-medium text-red-700">
                   {resumeUploadError}

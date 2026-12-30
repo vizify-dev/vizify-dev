@@ -3,7 +3,7 @@
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import AuthButton from "@/components/AuthButton";
 import Button from "@/components/Button";
@@ -34,7 +34,12 @@ import {
 import { PROFESSION_PRESETS, type ProfessionPresetId } from "@/lib/resume/presets";
 import { buildResumeDocument } from "@/lib/resume";
 import { parseResume } from "@/lib/resume/form";
-import { copyOriginalResumePdf } from "@/lib/resume/original-pdf-storage";
+import {
+  copyOriginalResumePdf,
+  saveOriginalResumeDocument,
+  saveOriginalResumeDocumentWhenReady,
+} from "@/lib/resume/original-pdf-storage";
+import { importResumeFile } from "@/lib/resume/import-file";
 import { buildResumePdfFilename, download, printHtml } from "@/lib/export";
 import { buildProjectExportDocument, getProjectExportFilename } from "@/lib/project-export";
 import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
@@ -49,6 +54,7 @@ type Props = {
   onClose?: () => void;
   onOpenProject?: (id: string) => void;
   openNewProjectOnLoad?: boolean;
+  openGuestProjectId?: string | null;
   activeProjectId?: string;
   initialUser?: User;
   initialProjects?: CloudProject[];
@@ -145,6 +151,7 @@ export default function Dashboard({
   onClose,
   onOpenProject,
   openNewProjectOnLoad = false,
+  openGuestProjectId,
   activeProjectId,
   initialUser,
   initialProjects,
@@ -166,6 +173,7 @@ export default function Dashboard({
   const [creationMode, setCreationMode] = useState<CreationMode>("master");
   const [startingStructure, setStartingStructure] = useState<StartingStructure>("engineer");
   const [newProjectName, setNewProjectName] = useState("Software Engineer Resume");
+  const [uploadStage, setUploadStage] = useState("");
   const [targetCompany, setTargetCompany] = useState("");
   const [sourceProjectId, setSourceProjectId] = useState("");
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
@@ -176,6 +184,7 @@ export default function Dashboard({
   const [migrationNotice, setMigrationNotice] = useState("");
   const [guestProjects, setGuestProjects] = useState<GuestProject[]>([]);
   const newProjectRequestHandled = useRef(false);
+  const newProjectFileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!openNewProjectOnLoad || !user || userLoading || newProjectRequestHandled.current) return;
@@ -249,10 +258,16 @@ export default function Dashboard({
             (gp) => !gp.cloudId || !existingCloudIds.has(gp.cloudId),
           );
 
-          if (draftViews.length > 0 || unmigrated.length > 0) {
+          if (draftViews.length > 0 || unmigrated.length > 0 || openGuestProjectId) {
             setMigratingDraft(true);
             void (async () => {
               const created: CloudProject[] = [];
+              const migratedProjectIds = new Map<string, string>();
+              for (const guestProject of localGuestProjects) {
+                if (guestProject.cloudId && existingCloudIds.has(guestProject.cloudId)) {
+                  migratedProjectIds.set(guestProject.id, guestProject.cloudId);
+                }
+              }
               let migrationFailed = false;
               let quotaReached = projectLimit !== null && result.length >= projectLimit;
               let remainingSlots =
@@ -268,6 +283,7 @@ export default function Dashboard({
               };
               for (const guestProject of unmigrated) {
                 if (guestProject.cloudId && existingCloudIds.has(guestProject.cloudId)) {
+                  migratedProjectIds.set(guestProject.id, guestProject.cloudId);
                   try {
                     await copyOriginalResumePdf(guestProject.id, guestProject.cloudId);
                   } catch (error) {
@@ -299,6 +315,7 @@ export default function Dashboard({
                     guestProject.name,
                   );
                   created.push(project);
+                  migratedProjectIds.set(guestProject.id, project.id);
                   remainingSlots -= 1;
                   try {
                     await copyOriginalResumePdf(guestProject.id, project.id);
@@ -393,6 +410,12 @@ export default function Dashboard({
                   clearLocal();
                   clearGuestProjects();
                 }
+                const targetProjectId = openGuestProjectId
+                  ? migratedProjectIds.get(openGuestProjectId)
+                  : undefined;
+                if (targetProjectId) {
+                  router.replace(`/editor/${encodeURIComponent(targetProjectId)}`);
+                }
                 setMigratingDraft(false);
               }
             })();
@@ -410,7 +433,7 @@ export default function Dashboard({
     return () => {
       active = false;
     };
-  }, [user, userLoading, refreshKey]);
+  }, [openGuestProjectId, router, user, userLoading, refreshKey]);
 
   const masterProjects = projects.filter((project) => /master/i.test(project.name));
   const tailoredProjects = projects.filter((project) => !/master/i.test(project.name));
@@ -567,6 +590,71 @@ export default function Dashboard({
       setActionError(error instanceof Error ? error.message : "Could not create the project.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function uploadResumeToNewProject(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || busy) return;
+
+    setBusy(true);
+    setActionError("");
+    setUploadStage("Preparing upload…");
+    try {
+      const imported = await importResumeFile(file, { onProgress: setUploadStage });
+      const projectName = newProjectName.trim() || file.name.replace(/\.[^.]+$/, "");
+      const project = await saveProject(
+        undefined,
+        "resume",
+        imported.csv,
+        "",
+        imported.themeId,
+        undefined,
+        undefined,
+        false,
+        projectName.slice(0, 100),
+      );
+
+      try {
+        if (imported.originalDocument) {
+          const original = imported.originalDocument;
+          await saveOriginalResumeDocument(
+            project.id,
+            original.sourceFile,
+            original.previewFile,
+            original.document,
+            original.sourceFile.name,
+            imported.csv,
+          );
+        } else if (imported.originalPdf) {
+          await saveOriginalResumeDocument(
+            project.id,
+            imported.originalPdf,
+            imported.originalPdf,
+            null,
+            imported.originalPdf.name,
+            imported.csv,
+          );
+        }
+        saveOriginalResumeDocumentWhenReady(
+          project.id,
+          file.name,
+          imported.csv,
+          imported.originalDocumentReady,
+        );
+      } catch (error) {
+        console.warn("Could not save the uploaded original resume locally", error);
+      }
+
+      setProjects((current) => [project, ...current]);
+      setNewProjectOpen(false);
+      openProject(project);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Could not upload this resume.");
+    } finally {
+      setBusy(false);
+      setUploadStage("");
     }
   }
 
@@ -2004,6 +2092,15 @@ export default function Dashboard({
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-[26px] sm:py-[20px]">
+              <input
+                ref={newProjectFileInput}
+                type="file"
+                accept="application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,.pdf,.docx,.txt,.md"
+                aria-label="Choose a resume to upload"
+                className="sr-only"
+                disabled={busy}
+                onChange={(event) => void uploadResumeToNewProject(event)}
+              />
               <div
                 role="tablist"
                 aria-label="Project creation mode"
@@ -2116,7 +2213,30 @@ export default function Dashboard({
                         </span>
                       </span>
                     </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => newProjectFileInput.current?.click()}
+                      className="flex min-h-[62px] cursor-pointer items-center justify-between rounded-[12px] border border-[#e2e2e2] bg-white px-[13px] py-[10px] text-left transition-colors hover:border-[#276ef1] disabled:cursor-wait disabled:opacity-60"
+                    >
+                      <span>
+                        <span className="block text-[13px] font-semibold">
+                          {busy ? uploadStage || "Uploading resume…" : "Upload a resume"}
+                        </span>
+                        <span className="mt-[3px] block text-[11px] text-[#757575]">
+                          PDF, DOCX, TXT, or Markdown
+                        </span>
+                      </span>
+                      <span className="ml-3 text-[18px]" aria-hidden="true">
+                        ↑
+                      </span>
+                    </button>
                   </div>
+                  {busy && uploadStage && (
+                    <p role="status" className="mt-2 text-[11px] text-[#545454]">
+                      {uploadStage}. This can take a minute for DOCX files.
+                    </p>
+                  )}
                 </section>
               ) : (
                 <>
