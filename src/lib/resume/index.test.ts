@@ -121,7 +121,8 @@ describe("resume themes", () => {
     expect(document).toContain("event.data.fitToWidth === true");
     expect(document).toContain("fitResumeToWidth(pageFit)");
     expect(document).toContain("(settings.pageWidth * 0.985) / contentWidth");
-    expect(document).not.toContain("(settings.pageHeight * 0.985) / contentHeight");
+    expect(document).toContain("settings.fitToPage === true");
+    expect(document).toContain("(settings.pageHeight * 0.985) / contentHeight");
     expect(document).toContain("prefers-reduced-motion: no-preference");
     expect(document).toContain('type: "vizify:resume-preview-height"');
     expect(document).not.toContain("vizify-inline-editor");

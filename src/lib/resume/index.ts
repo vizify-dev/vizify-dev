@@ -598,7 +598,12 @@ function fitResumeToWidth(settings) {
   resume.style.setProperty("max-width", settings.pageWidth + "px", "important");
   resume.style.setProperty("min-height", settings.pageHeight + "px", "important");
   var contentWidth = Math.max(resume.offsetWidth, resume.scrollWidth);
-  var scale = Math.min(1, (settings.pageWidth * 0.985) / contentWidth);
+  var contentHeight = Math.max(resume.offsetHeight, resume.scrollHeight);
+  var widthScale = (settings.pageWidth * 0.985) / contentWidth;
+  var heightScale = settings.fitToPage === true && contentHeight > 0
+    ? (settings.pageHeight * 0.985) / contentHeight
+    : 1;
+  var scale = Math.min(1, widthScale, heightScale);
   resume.style.zoom = String(scale);
   resume.style.setProperty("width", settings.pageWidth / scale + "px", "important");
   resume.style.setProperty("max-width", settings.pageWidth / scale + "px", "important");
