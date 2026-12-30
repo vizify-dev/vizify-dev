@@ -2146,43 +2146,53 @@ export default function Dashboard({
                 disabled={busy}
                 onChange={(event) => void uploadResumeToNewProject(event)}
               />
-              <div
-                role="tablist"
-                aria-label="Project creation mode"
-                className="grid grid-cols-1 rounded-[11px] border border-[#e2e2e2] bg-[#eeeeee] p-[4px] min-[380px]:grid-cols-2"
-              >
-                {(
-                  [
-                    ["master", "New master resume"],
-                    ["tailored", "Tailor for a job"],
-                  ] as const
-                ).map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    role="tab"
-                    aria-selected={creationMode === mode}
-                    onClick={() => {
-                      setCreationMode(mode);
-                      setNewProjectName(
-                        mode === "master"
-                          ? startingStructure === "blank"
-                            ? "Untitled Resume"
-                            : `${PROFESSION_PRESETS.find((preset) => preset.id === startingStructure)?.label ?? "Software Engineer"} Resume`
-                          : "Tailored Resume Copy",
-                      );
-                      setActionError("");
-                    }}
-                    className={`flex h-[38px] cursor-pointer items-center justify-center gap-[8px] rounded-[8px] text-[13px] font-medium transition-colors ${
-                      creationMode === mode
-                        ? "bg-white text-[#000000] shadow-sm"
-                        : "text-[#545454] hover:text-[#000000]"
-                    }`}
-                  >
-                    <span aria-hidden="true">{mode === "master" ? "▧" : "▢"}</span>
-                    {label}
-                  </button>
-                ))}
+              <div className="grid grid-cols-1 rounded-[11px] border border-[#e2e2e2] bg-[#eeeeee] p-[4px] min-[540px]:grid-cols-3">
+                <div
+                  role="tablist"
+                  aria-label="Project creation mode"
+                  className="grid grid-cols-2 min-[540px]:col-span-2"
+                >
+                  {(
+                    [
+                      ["master", "New master resume"],
+                      ["tailored", "Tailor for a job"],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="tab"
+                      aria-selected={creationMode === mode}
+                      onClick={() => {
+                        setCreationMode(mode);
+                        setNewProjectName(
+                          mode === "master"
+                            ? startingStructure === "blank"
+                              ? "Untitled Resume"
+                              : `${PROFESSION_PRESETS.find((preset) => preset.id === startingStructure)?.label ?? "Software Engineer"} Resume`
+                            : "Tailored Resume Copy",
+                        );
+                        setActionError("");
+                      }}
+                      className={`flex h-[38px] cursor-pointer items-center justify-center gap-[8px] rounded-[8px] text-[13px] font-medium transition-colors ${
+                        creationMode === mode
+                          ? "bg-white text-[#000000] shadow-sm"
+                          : "text-[#545454] hover:text-[#000000]"
+                      }`}
+                    >
+                      <span aria-hidden="true">{mode === "master" ? "▧" : "▢"}</span>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => newProjectFileInput.current?.click()}
+                  className="flex h-[38px] cursor-pointer items-center justify-center rounded-[8px] px-2 text-[13px] font-medium text-[#545454] transition-colors hover:bg-white hover:text-[#000000] disabled:cursor-wait disabled:opacity-60"
+                >
+                  {busy ? uploadStage || "Uploading resume…" : "Upload a resume"}
+                </button>
               </div>
 
               <label className="mt-[18px] block text-[12px] font-medium text-[#545454]">
@@ -2256,24 +2266,6 @@ export default function Dashboard({
                         <span className="mt-[3px] block text-[11px] text-[#757575]">
                           Clean A4 structure with empty sections
                         </span>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => newProjectFileInput.current?.click()}
-                      className="flex min-h-[62px] cursor-pointer items-center justify-between rounded-[12px] border border-[#e2e2e2] bg-white px-[13px] py-[10px] text-left transition-colors hover:border-[#276ef1] disabled:cursor-wait disabled:opacity-60"
-                    >
-                      <span>
-                        <span className="block text-[13px] font-semibold">
-                          {busy ? uploadStage || "Uploading resume…" : "Upload a resume"}
-                        </span>
-                        <span className="mt-[3px] block text-[11px] text-[#757575]">
-                          PDF, DOCX, TXT, or Markdown
-                        </span>
-                      </span>
-                      <span className="ml-3 text-[18px]" aria-hidden="true">
-                        ↑
                       </span>
                     </button>
                   </div>
