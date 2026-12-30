@@ -60,7 +60,12 @@ import {
 } from "@/lib/resume/inline-edit";
 import { importCandidateResumes } from "@/lib/resume/import-csv";
 import { checkAts } from "@/lib/resume/ats-check";
-import { isResumeDocumentFile, wakeResumeParser } from "@/lib/resume/resume-parser-client";
+import {
+  createResumePreviewFile,
+  isResumeDocumentFile,
+  parseResumeUpload,
+  wakeResumeParser,
+} from "@/lib/resume/resume-parser-client";
 import { importResumeFile } from "@/lib/resume/import-file";
 import type { ResumeDocument } from "@/lib/resume/resume-document";
 import { blueprintToCsv, getBlueprintById, getBlueprintThemeId } from "@/lib/resume/blueprints";
@@ -70,6 +75,7 @@ import {
   getOriginalResumeDocument,
   hasOriginalResumePdf,
   isOriginalResumeCsvCurrent,
+  replaceOriginalResumeDocxPreview,
   saveOriginalResumeModel,
   saveOriginalResumeDocument,
   saveOriginalResumeDocumentWhenReady,
@@ -581,6 +587,52 @@ export default function Playground({
           );
           setOriginalPdfLoading(false);
         }
+        const hasLayoutEdits =
+          record?.document &&
+          record.sourceDocument &&
+          JSON.stringify(record.document) !== JSON.stringify(record.sourceDocument);
+        if (
+          !record ||
+          !projectId ||
+          !/\.docx$/i.test(record.filename) ||
+          (record.document?.pages.length ?? 0) <= 1 ||
+          hasLayoutEdits
+        ) {
+          return;
+        }
+
+        const refreshSavedDocxPreview = async () => {
+          try {
+            const sourceFile = new File([record.file], record.filename, {
+              type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            });
+            const parsed = await parseResumeUpload(sourceFile, { extractEditableText: false });
+            if (!active || parsed.document.pages.length !== 1) return;
+            const previewFile = createResumePreviewFile(sourceFile, parsed);
+            const replaced = await replaceOriginalResumeDocxPreview(
+              projectId,
+              {
+                filename: record.filename,
+                sourceCsv: record.sourceCsv,
+                document: record.document,
+                sourceDocument: record.sourceDocument,
+              },
+              previewFile,
+              parsed.document,
+            );
+            if (
+              replaced &&
+              active &&
+              (record.sourceCsv === undefined ||
+                isOriginalResumeCsvCurrent(record.sourceCsv, dataRef.current.resume.csv))
+            ) {
+              displayOriginalPdf(previewFile, parsed.document, parsed.document);
+            }
+          } catch {
+            // Keep showing the saved preview if the parser is unavailable.
+          }
+        };
+        void refreshSavedDocxPreview();
       })
       .catch((error) => {
         if (active) {
@@ -2386,7 +2438,7 @@ export default function Playground({
       css: resumePreviewCss,
       layout: resumeLayout,
       fitToWidth: true,
-      fitToPage: true,
+      fitToPage: Boolean(originalPdfFile),
       pageWidth: simplePreviewRenderWidth,
       pageHeight: simplePreviewPageHeight,
     }),
@@ -2396,6 +2448,7 @@ export default function Playground({
       resumePreviewCss,
       simplePreviewRenderWidth,
       simplePreviewPageHeight,
+      originalPdfFile,
     ],
   );
 
