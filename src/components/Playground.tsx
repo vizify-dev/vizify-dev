@@ -2386,7 +2386,7 @@ export default function Playground({
       css: resumePreviewCss,
       layout: resumeLayout,
       fitToWidth: true,
-      fitToPage: Boolean(originalPdfFile),
+      fitToPage: true,
       pageWidth: simplePreviewRenderWidth,
       pageHeight: simplePreviewPageHeight,
     }),
@@ -2396,7 +2396,6 @@ export default function Playground({
       resumePreviewCss,
       simplePreviewRenderWidth,
       simplePreviewPageHeight,
-      originalPdfFile,
     ],
   );
 
