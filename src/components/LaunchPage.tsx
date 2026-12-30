@@ -29,7 +29,11 @@ import { VizifyTopBar, type VizifyView } from "@/components/VizifyTopBar";
 import { SHORTLISTED_BLUEPRINTS } from "@/lib/resume/blueprints";
 import { parseResume } from "@/lib/resume/form";
 import { importResumeFile } from "@/lib/resume/import-file";
-import { saveOriginalResumeDocument } from "@/lib/resume/original-pdf-storage";
+import {
+  saveOriginalResumeDocument,
+  saveOriginalResumeDocumentWhenReady,
+} from "@/lib/resume/original-pdf-storage";
+import { wakeResumeParser } from "@/lib/resume/resume-parser-client";
 import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
 import { createGuestProject, GUEST_PROJECT_LIMIT, listGuestProjects } from "@/lib/storage";
 
@@ -46,6 +50,7 @@ interface VizifyHomeProps {
   onStartStudio: (step?: number) => void;
   onPasteJobToStudio: (jobText: string) => void;
   onUploadResume: () => void;
+  uploadDisabled: boolean;
 }
 
 function scrollToSection(id: string) {
@@ -61,7 +66,10 @@ export default function LaunchPage() {
   );
   const [resumeStartOpen, setResumeStartOpen] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [uploadStage, setUploadStage] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  useEffect(() => wakeResumeParser(), []);
   const openStart = () => setResumeStartOpen(true);
   const openTailorWithJob = (jobText: string) => {
     try {
@@ -74,6 +82,7 @@ export default function LaunchPage() {
     }
   };
   const openFilePicker = () => {
+    if (uploading) return;
     setUploadError("");
     fileInput.current?.click();
   };
@@ -84,8 +93,10 @@ export default function LaunchPage() {
     if (!file) return;
 
     setUploadError("");
+    setUploading(true);
+    setUploadStage("Preparing upload…");
     try {
-      const imported = await importResumeFile(file);
+      const imported = await importResumeFile(file, { onProgress: setUploadStage });
       const csv = imported.csv;
       const resume = parseResume(csv);
       const project = createGuestProject({
@@ -115,14 +126,33 @@ export default function LaunchPage() {
           previewFile,
           document,
           sourceFile.name,
+          csv,
+        );
+      } else if (imported.originalPdf) {
+        await saveOriginalResumeDocument(
+          project.id,
+          imported.originalPdf,
+          imported.originalPdf,
+          null,
+          imported.originalPdf.name,
+          csv,
         );
       }
+      saveOriginalResumeDocumentWhenReady(
+        project.id,
+        file.name,
+        csv,
+        imported.originalDocumentReady,
+      );
 
       router.push(`/editor?guest=1&guestProject=${encodeURIComponent(project.id)}`);
     } catch (error) {
       setUploadError(
         error instanceof Error ? error.message : "The resume file could not be imported.",
       );
+    } finally {
+      setUploading(false);
+      setUploadStage("");
     }
   }
   const navigate = (view: VizifyView) => {
@@ -167,6 +197,7 @@ export default function LaunchPage() {
         accept="application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,.pdf,.docx,.txt,.md"
         aria-label="Choose a resume file"
         className="sr-only"
+        disabled={uploading}
         onChange={(event) => void importResume(event)}
       />
       {uploadError && (
@@ -188,7 +219,17 @@ export default function LaunchPage() {
         onStartStudio={openStart}
         onPasteJobToStudio={openTailorWithJob}
         onUploadResume={openFilePicker}
+        uploadDisabled={uploading}
       />
+      {uploading && (
+        <p
+          role="status"
+          className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-white px-4 py-3 text-sm text-[#334155] shadow-lg"
+        >
+          {uploadStage || "Starting the resume reader, this can take a minute."} This can take a
+          minute.
+        </p>
+      )}
       <ResumeStartDialog open={resumeStartOpen} onClose={() => setResumeStartOpen(false)} />
     </>
   );
@@ -477,6 +518,7 @@ export function VizifyHome({
   onStartStudio,
   onPasteJobToStudio,
   onUploadResume,
+  uploadDisabled,
 }: VizifyHomeProps) {
   void _startChoice;
   const [heroLineIdx, setHeroLineIdx] = useState(0);
@@ -952,6 +994,7 @@ export function VizifyHome({
                         >
                           <motion.button
                             type="button"
+                            disabled={uploadDisabled}
                             whileHover={{ scale: 1.008 }}
                             whileTap={{ scale: 0.992 }}
                             onClick={onUploadResume}

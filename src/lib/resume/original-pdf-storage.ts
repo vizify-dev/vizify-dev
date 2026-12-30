@@ -1,4 +1,5 @@
 import type { ResumeDocument } from "@/lib/resume/resume-document";
+import type { ImportedOriginalResumeDocument } from "@/lib/resume/resume-parser-client";
 
 const DATABASE_NAME = "vizify-original-resumes";
 const DATABASE_VERSION = 1;
@@ -13,7 +14,15 @@ type OriginalPdfRecord = {
   document?: ResumeDocument;
   sourceDocument?: ResumeDocument;
   textEdits?: Record<string, string>;
+  sourceCsv?: string;
 };
+
+export function isOriginalResumeCsvCurrent(
+  sourceCsv: string | undefined,
+  currentCsv: string,
+): boolean {
+  return sourceCsv !== undefined && sourceCsv === currentCsv;
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") {
@@ -50,6 +59,7 @@ export async function saveOriginalResumeDocument(
   previewFile: Blob,
   document: ResumeDocument | null,
   filename = "resume.pdf",
+  sourceCsv?: string,
 ): Promise<void> {
   const database = await openDatabase();
   try {
@@ -63,6 +73,7 @@ export async function saveOriginalResumeDocument(
         ...(document ? { document } : {}),
         ...(document ? { sourceDocument: document } : {}),
         textEdits: {},
+        ...(sourceCsv === undefined ? {} : { sourceCsv }),
       } satisfies OriginalPdfRecord);
       transaction.oncomplete = () => resolve();
       transaction.onerror = () =>
@@ -71,9 +82,36 @@ export async function saveOriginalResumeDocument(
         reject(transaction.error ?? new Error("Saving the original PDF was canceled."));
     });
     localStorage.setItem(`${MARKER_PREFIX}${projectId}`, "1");
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("vizify:original-resume-ready", { detail: { projectId, sourceCsv } }),
+      );
+    }
   } finally {
     database.close();
   }
+}
+
+export function saveOriginalResumeDocumentWhenReady(
+  projectId: string,
+  filename: string,
+  sourceCsv: string,
+  ready: Promise<ImportedOriginalResumeDocument | null> | undefined,
+): void {
+  if (!ready) return;
+  void ready
+    .then((original) => {
+      if (!original) return;
+      return saveOriginalResumeDocument(
+        projectId,
+        original.sourceFile,
+        original.previewFile,
+        original.document,
+        filename,
+        sourceCsv,
+      );
+    })
+    .catch(() => {});
 }
 
 export async function getOriginalResumePdfTextEdits(
@@ -179,6 +217,7 @@ export async function getOriginalResumeDocument(projectId: string): Promise<{
   previewFile: Blob;
   document: ResumeDocument | null;
   sourceDocument: ResumeDocument | null;
+  sourceCsv?: string;
 } | null> {
   const database = await openDatabase();
   try {
@@ -188,6 +227,7 @@ export async function getOriginalResumeDocument(projectId: string): Promise<{
       previewFile: Blob;
       document: ResumeDocument | null;
       sourceDocument: ResumeDocument | null;
+      sourceCsv?: string;
     } | null>((resolve, reject) => {
       const transaction = database.transaction(STORE_NAME, "readonly");
       const request = transaction.objectStore(STORE_NAME).get(projectId);
@@ -201,6 +241,7 @@ export async function getOriginalResumeDocument(projectId: string): Promise<{
                 previewFile: record.previewFile ?? record.file,
                 document: record.document ?? null,
                 sourceDocument: record.sourceDocument ?? record.document ?? null,
+                sourceCsv: record.sourceCsv,
               }
             : null,
         );

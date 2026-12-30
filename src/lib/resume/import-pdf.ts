@@ -19,6 +19,42 @@ type PdfTextLine = {
   width?: number;
 };
 
+export function groupPdfTextItemsByPosition(items: PdfTextLine[]): PdfTextLine[] {
+  const orderedItems = [...items].sort((left, right) => right.y - left.y || left.x - right.x);
+  const result: PdfTextLine[] = [];
+  let currentY: number | null = null;
+  let currentLine: PdfTextLine[] = [];
+  const flushLine = () => {
+    let segment: PdfTextLine[] = [];
+    const flushSegment = () => {
+      const text = segment
+        .map(({ text: itemText }) => itemText)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (text) result.push({ text, x: segment[0]!.x, y: currentY ?? 0 });
+      segment = [];
+    };
+    for (const item of currentLine) {
+      const previous = segment[segment.length - 1];
+      if (previous && item.x - (previous.x + (previous.width ?? 0)) > 28) flushSegment();
+      segment.push(item);
+    }
+    if (segment.length) flushSegment();
+    currentLine = [];
+  };
+
+  for (const item of orderedItems) {
+    if (currentY === null || Math.abs(item.y - currentY) > 2) {
+      flushLine();
+      currentY = item.y;
+    }
+    currentLine.push(item);
+  }
+  flushLine();
+  return result;
+}
+
 type ResumeSection =
   "summary" | "experience" | "education" | "skills" | "projects" | "certifications" | "other";
 
@@ -151,6 +187,19 @@ function isTitleLike(line: string): boolean {
   });
 }
 
+function isNameLike(line: string): boolean {
+  const words = cleanLine(line).split(/\s+/);
+  return (
+    words.length >= 2 &&
+    words.length <= 5 &&
+    words.every(
+      (word) =>
+        /^[\p{L}][\p{L}'’.-]*$/u.test(word) &&
+        (/^\p{Lu}/u.test(word) || word === word.toUpperCase()),
+    )
+  );
+}
+
 function splitEntries(lines: string[], splitPlainHeadings = false): ResumeEntry[] {
   const entries: ResumeEntry[] = [];
   let current: ResumeEntry | null = null;
@@ -225,7 +274,7 @@ export function pdfTextToResumeCsv(text: string, linkedUrls: readonly string[] =
     .filter(Boolean);
   if (!lines.length) {
     throw new ResumePdfImportError(
-      "No selectable text was found in this PDF. Scanned PDFs need OCR and cannot be imported yet.",
+      "This PDF has no selectable text. Upload a text-based PDF or DOCX instead.",
     );
   }
 
@@ -245,22 +294,31 @@ export function pdfTextToResumeCsv(text: string, linkedUrls: readonly string[] =
       .replace(/[·•;]/g, " ")
       .replace(/\s+/g, " ")
       .trim();
-    if (value && !contactLineIndices.has(index) && !findSection(value)) {
-      headerCandidates.push({ index, text: value });
+    const contactName = isContactLine(cleaned)
+      ? cleaned
+          .split(/[|\u00b7\u2022;]/)
+          .map(cleanLine)
+          .find((part) => isNameLike(part))
+      : undefined;
+    const candidate = contactName || value;
+    if (candidate && (!contactLineIndices.has(index) || contactName) && !findSection(candidate)) {
+      headerCandidates.push({ index, text: candidate });
     }
   }
 
-  const nameCandidate = headerCandidates[0];
-  if (!nameCandidate) {
-    throw new ResumePdfImportError(
-      "Could not identify a name in this PDF. Try a text-based resume with the name near the top.",
-    );
-  }
-  headerIndices.add(nameCandidate.index);
+  const fallbackName = lines.slice(0, 8).flatMap((line, index) =>
+    line
+      .split(/[|\u00b7\u2022;]/)
+      .map(cleanLine)
+      .filter((part) => isNameLike(part) && !findSection(part))
+      .map((candidateText) => ({ index, text: candidateText })),
+  )[0];
+  const nameCandidate = headerCandidates[0] ?? fallbackName ?? { index: -1, text: "Your Name" };
+  if (nameCandidate.index >= 0) headerIndices.add(nameCandidate.index);
 
   const titleParts: string[] = [];
   let previousHeaderIndex = nameCandidate.index;
-  for (const candidate of headerCandidates.slice(1)) {
+  for (const candidate of headerCandidates.filter((item) => item.index !== nameCandidate.index)) {
     if (
       candidate.index !== previousHeaderIndex + 1 ||
       /,/.test(candidate.text) ||
@@ -273,7 +331,7 @@ export function pdfTextToResumeCsv(text: string, linkedUrls: readonly string[] =
   }
   const title = titleParts.join(" ");
 
-  const contactValues = extractContactValues(lines.slice(0, headerEnd), headerIndices);
+  const contactValues = extractContactValues(lines.slice(0, Math.max(headerEnd, 8)), headerIndices);
   const sections: Array<{ kind: ResumeSection; heading: string; lines: string[] }> = [];
   const preamble: string[] = [];
   let currentSection: (typeof sections)[number] | null = null;
@@ -364,7 +422,7 @@ export function pdfTextToResumeCsv(text: string, linkedUrls: readonly string[] =
 
   if (rows.length === 1 || firstHeaderIndex === Number.POSITIVE_INFINITY) {
     throw new ResumePdfImportError(
-      "Could not find resume sections in this PDF. Use a PDF with selectable text and standard section headings.",
+      "This PDF text could not be organized into resume sections. Try a text-based resume with headings such as Experience, Education, or Skills.",
     );
   }
 
@@ -390,12 +448,13 @@ export async function importPdfResumeWithLayout(
       throw new ResumePdfImportError("Choose a PDF with 20 pages or fewer.");
     }
 
-    const lines: PdfTextLine[] = [];
+    const pageLines: PdfTextLine[] = [];
     const linkedUrls = new Set<string>();
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
       const annotations = await page.getAnnotations();
+      const pageItems: PdfTextLine[] = [];
       for (const annotation of annotations) {
         const annotationBottom = Array.isArray(annotation.rect) ? Math.max(...annotation.rect) : 0;
         const inHeader = pageNumber === 1 && annotationBottom >= page.view[3]! * 0.72;
@@ -409,54 +468,18 @@ export async function importPdfResumeWithLayout(
       }
       for (const item of content.items) {
         if (!("str" in item) || !item.str.trim()) continue;
-        lines.push({
+        pageItems.push({
           text: item.str,
           x: item.transform[4] ?? 0,
           y: item.transform[5] ?? 0,
           width: item.width ?? 0,
         });
       }
-      lines.push({ text: "", x: 0, y: Number.NEGATIVE_INFINITY });
+      // PDF.js often returns text in drawing order, which differs from the
+      // visual reading order in designed resumes.
+      pageLines.push(...groupPdfTextItemsByPosition(pageItems));
+      pageLines.push({ text: "", x: 0, y: Number.NEGATIVE_INFINITY });
     }
-
-    const pageLines: PdfTextLine[] = [];
-    let currentY: number | null = null;
-    let currentLine: PdfTextLine[] = [];
-    const flushLine = () => {
-      const ordered = currentLine.sort((left, right) => left.x - right.x);
-      let segment: PdfTextLine[] = [];
-      const flushSegment = () => {
-        const value = segment
-          .map(({ text }) => text)
-          .join(" ")
-          .replace(/\s+/g, " ")
-          .trim();
-        if (value) pageLines.push({ text: value, x: segment[0]!.x, y: currentY ?? 0 });
-        segment = [];
-      };
-      for (const item of ordered) {
-        const previous = segment[segment.length - 1];
-        if (previous && item.x - (previous.x + (previous.width ?? 0)) > 28) flushSegment();
-        segment.push(item);
-      }
-      if (segment.length) flushSegment();
-      currentLine = [];
-    };
-
-    for (const item of lines) {
-      if (!Number.isFinite(item.y)) {
-        flushLine();
-        pageLines.push({ text: "", x: 0, y: Number.NEGATIVE_INFINITY });
-        currentY = null;
-      } else if (currentY === null || Math.abs(item.y - currentY) > 2) {
-        flushLine();
-        currentY = item.y;
-        currentLine.push(item);
-      } else {
-        currentLine.push(item);
-      }
-    }
-    flushLine();
 
     const headings = pageLines.filter((line) => findSection(cleanLine(line.text)));
     const firstHeading = pageLines.findIndex((line) => findSection(cleanLine(line.text)));

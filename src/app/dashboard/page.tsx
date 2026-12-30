@@ -17,7 +17,7 @@ export const instant = false;
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   await connection();
-  const { newProject } = await searchParams;
+  const { newProject, openGuestProject } = await searchParams;
   const user = await currentUser();
   if (!user) redirect("/sign-in?next=%2Fdashboard&reason=sign_in_required");
 
@@ -37,6 +37,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       defaultResumeCss={resumeTheme?.css ?? ""}
       defaultResumeThemeId={resumeTheme?.id ?? null}
       openNewProjectOnLoad={newProject === "1"}
+      openGuestProjectId={typeof openGuestProject === "string" ? openGuestProject : null}
       initialUser={user.user}
       initialProjects={initialProjects}
       initialLoadError={initialLoadError}

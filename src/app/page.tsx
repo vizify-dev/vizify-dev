@@ -41,7 +41,30 @@ const siteStructuredData = {
 
 export const HOMEPAGE_CANONICAL = "https://www.vizify.dev/";
 
-export const metadata: Metadata = {};
+export const metadata: Metadata = {
+  title: "Vizify: Resume Builder, ATS Checker & Job Tracker",
+  openGraph: {
+    title: "Vizify: Resume Builder, ATS Checker & Job Tracker",
+    description:
+      "Build an ATS-friendly resume, tailor it to any job and track applications. 17 templates, PDF export, free to start, no signup needed.",
+    images: [
+      {
+        url: "/homepage-social-preview.jpg",
+        width: 1882,
+        height: 871,
+        type: "image/jpeg",
+        alt: "Vizify resume builder homepage with resume tailoring and job application tracking",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Vizify: Resume Builder, ATS Checker & Job Tracker",
+    description:
+      "Build an ATS-friendly resume, tailor it to any job and track applications. 17 templates, PDF export, free to start, no signup needed.",
+    images: ["/homepage-social-preview.jpg"],
+  },
+};
 
 export default function Home() {
   return (

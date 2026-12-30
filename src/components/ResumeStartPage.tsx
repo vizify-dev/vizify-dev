@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -25,7 +25,11 @@ import { createGuestProject, GUEST_PROJECT_LIMIT, listGuestProjects } from "@/li
 import { toCsv } from "@/lib/csv-serialize";
 import { parseResume } from "@/lib/resume/form";
 import { importResumeFile } from "@/lib/resume/import-file";
-import { saveOriginalResumeDocument } from "@/lib/resume/original-pdf-storage";
+import {
+  saveOriginalResumeDocument,
+  saveOriginalResumeDocumentWhenReady,
+} from "@/lib/resume/original-pdf-storage";
+import { wakeResumeParser } from "@/lib/resume/resume-parser-client";
 import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
 
 const TARGET_FIELDS = [
@@ -100,8 +104,11 @@ export default function ResumeStartPage() {
   const [pastedText, setPastedText] = useState("");
   const [pasteError, setPasteError] = useState("");
   const [uploadError, setUploadError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [uploadStage, setUploadStage] = useState("");
   const [startError, setStartError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  useEffect(() => wakeResumeParser(), []);
   const selectedField = TARGET_FIELDS.find((field) => field.id === selectedFieldId)!;
 
   async function importResume(event: ChangeEvent<HTMLInputElement>) {
@@ -110,8 +117,10 @@ export default function ResumeStartPage() {
     if (!file) return;
 
     setUploadError("");
+    setUploading(true);
+    setUploadStage("Preparing upload…");
     try {
-      const imported = await importResumeFile(file);
+      const imported = await importResumeFile(file, { onProgress: setUploadStage });
       const csv = imported.csv;
       const resume = parseResume(csv);
       const project = createGuestProject({
@@ -141,18 +150,38 @@ export default function ResumeStartPage() {
           previewFile,
           document,
           sourceFile.name,
+          csv,
+        );
+      } else if (imported.originalPdf) {
+        await saveOriginalResumeDocument(
+          project.id,
+          imported.originalPdf,
+          imported.originalPdf,
+          null,
+          imported.originalPdf.name,
+          csv,
         );
       }
+      saveOriginalResumeDocumentWhenReady(
+        project.id,
+        file.name,
+        csv,
+        imported.originalDocumentReady,
+      );
 
       router.push(`/editor?guest=1&guestProject=${encodeURIComponent(project.id)}`);
     } catch (error) {
       setUploadError(
         error instanceof Error ? error.message : "The resume file could not be imported.",
       );
+    } finally {
+      setUploading(false);
+      setUploadStage("");
     }
   }
 
   function openFilePicker() {
+    if (uploading) return;
     setUploadError("");
     fileInput.current?.click();
   }
@@ -282,6 +311,7 @@ export default function ResumeStartPage() {
               accept="application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,.pdf,.docx,.txt"
               aria-label="Choose a resume file"
               className="sr-only"
+              disabled={uploading}
               onChange={(event) => void importResume(event)}
             />
             <p className="text-[11.5px] font-bold uppercase tracking-[0.16em] text-[#2563EB]">
@@ -300,8 +330,9 @@ export default function ResumeStartPage() {
             <div className="mt-7 flex flex-wrap gap-3">
               <button
                 type="button"
+                disabled={uploading}
                 onClick={openFilePicker}
-                className="viz-btn-sheen inline-flex items-center gap-2 rounded-full bg-[#0B1220] px-6 py-3 text-[14px] font-semibold text-white hover:bg-[#1E293B]"
+                className="viz-btn-sheen inline-flex items-center gap-2 rounded-full bg-[#0B1220] px-6 py-3 text-[14px] font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60"
               >
                 Upload my resume
                 <ArrowRight className="h-4 w-4" />
@@ -381,8 +412,9 @@ export default function ResumeStartPage() {
           <div className="mt-5 grid gap-3 md:grid-cols-2">
             <button
               type="button"
+              disabled={uploading}
               onClick={openFilePicker}
-              className="group min-h-[132px] rounded-2xl border border-[#245B6C] bg-white p-5 text-left transition hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-20px_rgba(11,18,32,0.4)]"
+              className="group min-h-[132px] rounded-2xl border border-[#245B6C] bg-white p-5 text-left transition hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-20px_rgba(11,18,32,0.4)] disabled:opacity-60"
             >
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#245B6C] text-white">
                 <Upload className="h-4 w-4" />
@@ -411,6 +443,11 @@ export default function ResumeStartPage() {
               </span>
             </button>
           </div>
+          {uploading && (
+            <p role="status" className="mt-3 text-sm text-[#526077]">
+              {uploadStage || "Starting the resume reader"}. This can take a minute.
+            </p>
+          )}
           {startError && (
             <p role="alert" className="mt-3 text-sm text-red-700">
               {startError}

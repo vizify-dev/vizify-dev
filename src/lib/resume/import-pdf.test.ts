@@ -1,6 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "../csv-parser";
-import { pdfTextToResumeCsv, ResumePdfImportError } from "./import-pdf";
+import {
+  groupPdfTextItemsByPosition,
+  pdfTextToResumeCsv,
+  ResumePdfImportError,
+} from "./import-pdf";
+
+describe("groupPdfTextItemsByPosition", () => {
+  it("restores visual reading order when PDF text is returned in drawing order", () => {
+    const lines = groupPdfTextItemsByPosition([
+      { text: "EXPERIENCE", x: 20, y: 500, width: 80 },
+      { text: "Builds useful tools.", x: 20, y: 450, width: 140 },
+      { text: "SUMMARY", x: 20, y: 700, width: 60 },
+      { text: "PROFESSIONAL", x: 20, y: 650, width: 90 },
+      { text: "Engineer", x: 20, y: 470, width: 60 },
+    ]);
+
+    expect(lines.map((line) => line.text)).toEqual([
+      "SUMMARY",
+      "PROFESSIONAL",
+      "EXPERIENCE",
+      "Engineer",
+      "Builds useful tools.",
+    ]);
+    expect(() => pdfTextToResumeCsv(lines.map((line) => line.text).join("\n"))).not.toThrow();
+  });
+});
 
 describe("pdfTextToResumeCsv", () => {
   it("maps common resume sections to editable resume rows", () => {
@@ -135,7 +160,7 @@ describe("pdfTextToResumeCsv", () => {
 
   it("reports scanned PDFs that contain no selectable text", () => {
     expect(() => pdfTextToResumeCsv(" \n ")).toThrow(ResumePdfImportError);
-    expect(() => pdfTextToResumeCsv("image-only resume")).toThrow("Could not find resume sections");
+    expect(() => pdfTextToResumeCsv("image-only resume")).toThrow("could not be organized");
   });
 
   it("preserves a summary that appears before the first section heading", () => {
@@ -154,5 +179,55 @@ describe("pdfTextToResumeCsv", () => {
     expect(parseCsv(csv).find((row) => row[0] === "About Me")?.[4]).toContain(
       "building reliable reporting systems",
     );
+  });
+
+  it("finds a name on a line with separated contact details", () => {
+    const rows = parseCsv(
+      pdfTextToResumeCsv(
+        [
+          "Maya Iyer | maya@example.com | +1 415 555 0123",
+          "Product Designer",
+          "SUMMARY",
+          "Designs accessible products.",
+          "EXPERIENCE",
+          "Product Designer | Northstar | 2022 - Present",
+        ].join("\n"),
+      ),
+    );
+
+    expect(rows.find((row) => row[0] === "Name")?.[1]).toBe("Maya Iyer");
+    expect(rows.find((row) => row[0] === "Contact")?.[4]).toContain("maya@example.com");
+  });
+
+  it("searches past a leading section heading for the name", () => {
+    const rows = parseCsv(
+      pdfTextToResumeCsv(
+        [
+          "SUMMARY",
+          "Aisha Khan",
+          "Builds clear and useful reporting tools.",
+          "EXPERIENCE",
+          "Analyst | Northstar | 2022 - Present",
+        ].join("\n"),
+      ),
+    );
+
+    expect(rows.find((row) => row[0] === "Name")?.[1]).toBe("Aisha Khan");
+    expect(rows.find((row) => row[0] === "SUMMARY")?.[4]).toContain("reporting tools");
+  });
+
+  it("uses an editable placeholder when no likely name appears near the top", () => {
+    const rows = parseCsv(
+      pdfTextToResumeCsv(
+        [
+          "SUMMARY",
+          "Builds scalable services for growing teams.",
+          "EXPERIENCE",
+          "Engineer | Northstar | 2022 - Present",
+        ].join("\n"),
+      ),
+    );
+
+    expect(rows.find((row) => row[0] === "Name")?.[1]).toBe("Your Name");
   });
 });

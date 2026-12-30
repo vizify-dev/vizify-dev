@@ -15,24 +15,32 @@ export async function importResumeFile(
 ): Promise<{
   csv: string;
   themeId: "resume-plain" | "resume-ledger";
+  originalPdf?: File;
   originalDocument?: ImportedOriginalResumeDocument;
+  originalDocumentReady?: Promise<ImportedOriginalResumeDocument | null>;
 }> {
   if (isResumeDocumentFile(file)) {
     const { importPdfResumeWithLayout } = await import("@/lib/resume/import-pdf");
-    if (
-      options.includeOriginalDocument === false &&
-      (file.type === "application/pdf" || /\.pdf$/i.test(file.name))
-    ) {
+    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+    if (isPdf) {
       options.onProgress?.("Reading PDF text…");
-      return importPdfResumeWithLayout(file);
+      const imported = await importPdfResumeWithLayout(file);
+      if (options.includeOriginalDocument === false) return imported;
+
+      const originalDocumentReady = parseResumeUpload(file, { extractEditableText: false })
+        .then((parsed) => ({
+          sourceFile: file,
+          previewFile: createResumePreviewFile(file, parsed),
+          document: parsed.document,
+        }))
+        .catch(() => null);
+
+      return { ...imported, originalPdf: file, originalDocumentReady };
     }
 
-    const isDocx =
-      file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-      /\.docx$/i.test(file.name);
-    options.onProgress?.(isDocx ? "Converting DOCX…" : "Preparing PDF…");
+    options.onProgress?.("Converting DOCX…");
     const parsed = await parseResumeUpload(file, {
-      extractEditableText: options.includeOriginalDocument !== false,
+      extractEditableText: false,
     });
     const previewFile = createResumePreviewFile(file, parsed);
     options.onProgress?.("Reading resume text…");

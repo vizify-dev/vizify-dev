@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import type { ResumeDocument } from "@/lib/resume/resume-document";
+import { splitResumeTextElementsIntoLines } from "@/lib/resume/pdf-text-lines";
 import {
   getAvailableTextEditorHeight,
   getAvailableTextEditorWidth,
@@ -23,8 +24,6 @@ type OriginalPdfPreviewProps = {
   onDocumentChange: (document: ResumeDocument) => void;
 };
 
-const FONT_FAMILIES = ["Arial", "Calibri", "Carlito", "Georgia", "Helvetica", "Times New Roman"];
-
 function fontStack(fontFamily: string): string {
   const safeFamily = fontFamily
     .replace(/^[A-Z]{6}\+/, "")
@@ -32,10 +31,6 @@ function fontStack(fontFamily: string): string {
     .replace(/[^a-zA-Z0-9 -]/g, "")
     .trim();
   return safeFamily ? `"${safeFamily}", Arial, sans-serif` : "Arial, sans-serif";
-}
-
-function validColor(color: string): string {
-  return /^#[\da-f]{6}$/i.test(color) ? color : "#000000";
 }
 
 function textElementHasChanges(element: TextElement, original: TextElement | undefined): boolean {
@@ -88,6 +83,11 @@ export default function OriginalPdfPreview({
   const pdf = currentLoadState?.pdf ?? null;
   const loading = currentLoadState === null;
   const error = currentLoadState?.error ?? "";
+  const editableDocument = useMemo(() => splitResumeTextElementsIntoLines(document), [document]);
+  const editableSourceDocument = useMemo(
+    () => splitResumeTextElementsIntoLines(sourceDocument),
+    [sourceDocument],
+  );
   const editingMatch = editingElementId ? findTextElement(editingElementId) : null;
   const showEditingOverflow =
     editingOverflow && editingMatch !== null && editingText !== editingMatch.element.text;
@@ -265,11 +265,11 @@ export default function OriginalPdfPreview({
     layoutElement: TextElement;
     element: TextElement;
   } | null {
-    if (!document) return null;
-    for (const [pageIndex, page] of document.pages.entries()) {
+    if (!editableDocument) return null;
+    for (const [pageIndex, page] of editableDocument.pages.entries()) {
       const element = page.elements.find((candidate) => candidate.id === id);
       if (element?.type === "text") {
-        const sourcePage = sourceDocument?.pages.find(
+        const sourcePage = editableSourceDocument?.pages.find(
           (candidate) => candidate.pageNumber === page.pageNumber,
         );
         const sourceElement = sourcePage?.elements.find(
@@ -289,9 +289,9 @@ export default function OriginalPdfPreview({
   }
 
   function updateTextElement(elementId: string, update: (element: TextElement) => TextElement) {
-    if (!document) return;
+    if (!editableDocument) return;
     let changed = false;
-    const pages = document.pages.map((page) => ({
+    const pages = editableDocument.pages.map((page) => ({
       ...page,
       elements: page.elements.map((element) => {
         if (element.id !== elementId || element.type !== "text") return element;
@@ -299,7 +299,7 @@ export default function OriginalPdfPreview({
         return update(element);
       }),
     }));
-    if (changed) onDocumentChange({ ...document, pages });
+    if (changed) onDocumentChange({ ...editableDocument, pages });
   }
 
   function commitText(
@@ -364,34 +364,32 @@ export default function OriginalPdfPreview({
     setEditingOverflow(false);
   }
 
-  function updateSelectedStyle(
-    patch: Partial<
-      Pick<TextElement, "fontFamily" | "fontSize" | "fontWeight" | "color" | "alignment">
-    > & { italic?: boolean },
+  function beginTextEditing(
+    element: TextElement,
+    textBoxWidth: number,
+    availableWidth: number,
+    scaleX: number,
+    scaleY: number,
   ) {
-    if (!selectedElementId) return;
-    updateTextElement(selectedElementId, (element) => ({
-      ...element,
-      ...patch,
-      runs: element.runs.map((run) => ({
-        ...run,
-        fontFamily: patch.fontFamily ?? run.fontFamily,
-        fontSize: patch.fontSize ?? run.fontSize,
-        fontWeight: patch.fontWeight ?? run.fontWeight,
-        color: patch.color ?? run.color,
-        italic: patch.italic ?? run.italic,
-      })),
-    }));
+    setSelectedElementId(element.id);
+    setEditingText(element.text);
+    const measuredWidth = measureTextWidth(element, scaleY);
+    setEditingWidth(
+      Math.max(textBoxWidth * scaleX, Math.min(availableWidth * scaleX, measuredWidth)),
+    );
+    setEditingElementId(element.id);
+    setEditingHeight(null);
+    setEditingOverflow(false);
   }
 
   return (
     <div
       ref={containerRef}
       aria-label="Original resume preview"
-      data-document-version={document?.version}
+      data-document-version={editableDocument?.version}
       className="flex min-h-full w-full flex-col items-center gap-5 overflow-auto px-4 py-4 sm:gap-6 sm:px-6 sm:py-6"
     >
-      {!loading && !error && document && showEditingOverflow && (
+      {!loading && !error && editableDocument && showEditingOverflow && (
         <p
           aria-live="polite"
           className="m-0 rounded-lg border border-[#c8d9e0] bg-white px-3 py-2 text-xs text-[#425b66] shadow-sm"
@@ -407,349 +405,223 @@ export default function OriginalPdfPreview({
           {error}
         </p>
       ) : (
-        Array.from({ length: pdf?.numPages ?? 0 }, (_, index) => {
-          const pageNumber = index + 1;
-          const pageModel = document?.pages.find((page) => page.pageNumber === pageNumber);
-          const originalPage = sourceDocument?.pages.find((page) => page.pageNumber === pageNumber);
-          const size = pageSizes[pageNumber];
-          const scaleX = size && pageModel ? size.width / pageModel.width : 1;
-          const scaleY = size && pageModel ? size.height / pageModel.height : 1;
-          const selected = pageModel?.elements.find(
-            (element) => element.id === selectedElementId && element.type === "text",
-          );
-          const selectedText = selected?.type === "text" ? selected : null;
-          const selectedBounds = selectedText?.bounds;
-
-          return (
-            <div
-              key={pageNumber}
-              ref={(element) => {
-                const current = pageElementsRef.current.get(pageNumber) ?? {
-                  canvas: null,
-                  page: null,
-                };
-                current.page = element;
-                pageElementsRef.current.set(pageNumber, current);
-              }}
-              data-page-number={pageNumber}
-              onClick={(event) => {
-                if (event.target === event.currentTarget) setSelectedElementId(null);
-              }}
-              className="relative shrink-0 bg-white shadow-[0_12px_30px_-18px_rgba(16,32,43,0.5)]"
-            >
-              <canvas
-                ref={(canvas) => {
+        <>
+          {Array.from({ length: pdf?.numPages ?? 0 }, (_, index) => {
+            const pageNumber = index + 1;
+            const pageModel = editableDocument?.pages.find(
+              (page) => page.pageNumber === pageNumber,
+            );
+            const originalPage = editableSourceDocument?.pages.find(
+              (page) => page.pageNumber === pageNumber,
+            );
+            const size = pageSizes[pageNumber];
+            const scaleX = size && pageModel ? size.width / pageModel.width : 1;
+            const scaleY = size && pageModel ? size.height / pageModel.height : 1;
+            return (
+              <div
+                key={pageNumber}
+                ref={(element) => {
                   const current = pageElementsRef.current.get(pageNumber) ?? {
                     canvas: null,
                     page: null,
                   };
-                  current.canvas = canvas;
+                  current.page = element;
                   pageElementsRef.current.set(pageNumber, current);
                 }}
-                aria-label={`Original resume page ${pageNumber}`}
-                className="pointer-events-none block"
-              />
-              {pageModel?.elements.map((element) => {
-                if (element.type !== "text") return null;
-                const bounds = element.bounds;
-                const layoutPage = originalPage ?? pageModel;
-                const layoutElement = layoutPage.elements.find(
-                  (candidate): candidate is TextElement =>
-                    candidate.type === "text" && candidate.id === element.id,
-                );
-                const layoutBounds = layoutElement?.bounds ?? bounds;
-                const isSelected = element.id === selectedElementId;
-                const isEditing = element.id === editingElementId;
-                const hasChanges = textElementHasChanges(
-                  element,
-                  originalPage?.elements.find(
-                    (original): original is TextElement =>
-                      original.type === "text" && original.id === element.id,
-                  ),
-                );
-                const firstRun = element.runs[0];
-                const fontSize = element.fontSize * scaleY;
-                const lineHeight =
-                  element.fontSize > 0 ? Math.max(1, element.lineSpacing / element.fontSize) : 1.2;
-                const otherTextElements = layoutPage.elements.filter(
-                  (candidate): candidate is TextElement =>
-                    candidate.type === "text" && candidate.id !== element.id,
-                );
-                const otherBounds = otherTextElements.map((candidate) => candidate.bounds);
-                const availableWidth = getAvailableTextEditorWidth(
-                  layoutBounds,
-                  otherBounds,
-                  layoutPage.width,
-                );
-                const textBoxWidth = Math.min(
-                  Math.max(layoutBounds.width, bounds.width),
-                  availableWidth,
-                );
-                const editorWidth = editingWidth ?? textBoxWidth * scaleX;
-                const editorMaxHeight =
-                  scaleX > 0
-                    ? getAvailableTextEditorHeight(
-                        layoutBounds,
-                        otherBounds,
-                        layoutPage.height,
-                        editorWidth / scaleX,
-                      ) * scaleY
-                    : Number.POSITIVE_INFINITY;
-                const textBoxHeight = Math.min(
-                  Math.max(layoutBounds.height, bounds.height),
-                  editorMaxHeight / scaleY,
-                );
-                const commonStyle: React.CSSProperties = {
-                  position: "absolute",
-                  left: `${layoutBounds.x * scaleX}px`,
-                  top: `${layoutBounds.y * scaleY - (isEditing ? 1 : 0)}px`,
-                  width: `${Math.max(1, isEditing ? editorWidth : textBoxWidth * scaleX)}px`,
-                  minHeight: `${Math.max(1, textBoxHeight * scaleY)}px`,
-                  color: hasChanges ? element.color : "transparent",
-                  fontFamily: fontStack(element.fontFamily),
-                  fontSize: `${fontSize}px`,
-                  fontWeight: element.fontWeight,
-                  fontStyle: firstRun?.italic ? "italic" : "normal",
-                  lineHeight,
-                  textAlign: element.alignment,
-                  whiteSpace: "pre-wrap",
-                  overflowWrap: "anywhere",
-                  padding: 0,
-                  margin: 0,
-                  zIndex: isSelected ? 15 : 5,
-                };
+                data-page-number={pageNumber}
+                onClick={(event) => {
+                  if (event.target === event.currentTarget) setSelectedElementId(null);
+                }}
+                className="relative shrink-0 bg-white shadow-[0_12px_30px_-18px_rgba(16,32,43,0.5)]"
+              >
+                <canvas
+                  ref={(canvas) => {
+                    const current = pageElementsRef.current.get(pageNumber) ?? {
+                      canvas: null,
+                      page: null,
+                    };
+                    current.canvas = canvas;
+                    pageElementsRef.current.set(pageNumber, current);
+                  }}
+                  aria-label={`Original resume page ${pageNumber}`}
+                  className="pointer-events-none block"
+                />
+                {pageModel?.elements.map((element) => {
+                  if (element.type !== "text") return null;
+                  const bounds = element.bounds;
+                  const layoutPage = originalPage ?? pageModel;
+                  const layoutElement = layoutPage.elements.find(
+                    (candidate): candidate is TextElement =>
+                      candidate.type === "text" && candidate.id === element.id,
+                  );
+                  const layoutBounds = layoutElement?.bounds ?? bounds;
+                  const isSelected = element.id === selectedElementId;
+                  const isEditing = element.id === editingElementId;
+                  const hasChanges = textElementHasChanges(
+                    element,
+                    originalPage?.elements.find(
+                      (original): original is TextElement =>
+                        original.type === "text" && original.id === element.id,
+                    ),
+                  );
+                  const firstRun = element.runs[0];
+                  const fontSize = element.fontSize * scaleY;
+                  const lineHeight =
+                    element.fontSize > 0
+                      ? Math.max(1, element.lineSpacing / element.fontSize)
+                      : 1.2;
+                  const otherTextElements = layoutPage.elements.filter(
+                    (candidate): candidate is TextElement =>
+                      candidate.type === "text" && candidate.id !== element.id,
+                  );
+                  const otherBounds = otherTextElements.map((candidate) => candidate.bounds);
+                  const availableWidth = getAvailableTextEditorWidth(
+                    layoutBounds,
+                    otherBounds,
+                    layoutPage.width,
+                  );
+                  const textBoxWidth = Math.min(
+                    Math.max(layoutBounds.width, bounds.width),
+                    availableWidth,
+                  );
+                  const editorWidth = editingWidth ?? textBoxWidth * scaleX;
+                  const editorMaxHeight =
+                    scaleX > 0
+                      ? getAvailableTextEditorHeight(
+                          layoutBounds,
+                          otherBounds,
+                          layoutPage.height,
+                          editorWidth / scaleX,
+                        ) * scaleY
+                      : Number.POSITIVE_INFINITY;
+                  const textBoxHeight = Math.min(
+                    Math.max(layoutBounds.height, bounds.height),
+                    editorMaxHeight / scaleY,
+                  );
+                  const commonStyle: React.CSSProperties = {
+                    position: "absolute",
+                    left: `${layoutBounds.x * scaleX}px`,
+                    top: `${layoutBounds.y * scaleY - (isEditing ? 1 : 0)}px`,
+                    width: `${Math.max(1, isEditing ? editorWidth : textBoxWidth * scaleX)}px`,
+                    minHeight: `${Math.max(1, textBoxHeight * scaleY)}px`,
+                    color: hasChanges ? element.color : "transparent",
+                    fontFamily: fontStack(element.fontFamily),
+                    fontSize: `${fontSize}px`,
+                    fontWeight: element.fontWeight,
+                    fontStyle: firstRun?.italic ? "italic" : "normal",
+                    lineHeight,
+                    textAlign: element.alignment,
+                    whiteSpace: "pre-wrap",
+                    overflowWrap: "anywhere",
+                    padding: 0,
+                    margin: 0,
+                    zIndex: isSelected ? 15 : 5,
+                  };
 
-                if (isEditing) {
+                  if (isEditing) {
+                    return (
+                      <textarea
+                        key={element.id}
+                        ref={editorRef}
+                        aria-label="Edit resume text"
+                        rows={1}
+                        value={editingText}
+                        onChange={(event) => {
+                          setEditingText(event.currentTarget.value);
+                          event.currentTarget.style.height = "auto";
+                          const requestedHeight = event.currentTarget.scrollHeight;
+                          const height = Math.min(requestedHeight, editorMaxHeight);
+                          event.currentTarget.style.height = `${height}px`;
+                          event.currentTarget.style.overflowY =
+                            requestedHeight > editorMaxHeight + 1 ? "auto" : "hidden";
+                          setEditingHeight(height);
+                          setEditingOverflow(requestedHeight > editorMaxHeight + 1);
+                        }}
+                        onBlur={(event) => {
+                          const editor = event.currentTarget;
+                          if (editor.value === element.text) {
+                            setEditingElementId(null);
+                            setEditingWidth(null);
+                            setEditingHeight(null);
+                            setEditingOverflow(false);
+                            return;
+                          }
+                          if (editor.scrollHeight > editorMaxHeight + 1) {
+                            setEditingOverflow(true);
+                            window.setTimeout(() => editor.focus(), 0);
+                            return;
+                          }
+                          commitText(
+                            element.id,
+                            editor.value,
+                            editingHeight ?? undefined,
+                            editingWidth ?? undefined,
+                          );
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") {
+                            event.preventDefault();
+                            setEditingElementId(null);
+                            setEditingWidth(null);
+                            setEditingHeight(null);
+                            setEditingOverflow(false);
+                          }
+                        }}
+                        style={{
+                          ...commonStyle,
+                          color: element.color,
+                          height: editingHeight ? `${editingHeight}px` : undefined,
+                          resize: "none",
+                          overflow: editingOverflow ? "auto" : "hidden",
+                          background: "#ffffff",
+                          border: 0,
+                          outline: "2px solid #1683ff",
+                          outlineOffset: 0,
+                          boxShadow: "0 0 0 1px rgba(255,255,255,.9)",
+                        }}
+                        className="z-20"
+                      />
+                    );
+                  }
+
                   return (
-                    <textarea
+                    <div
                       key={element.id}
-                      ref={editorRef}
-                      aria-label="Edit resume text"
-                      rows={1}
-                      value={editingText}
-                      onChange={(event) => {
-                        setEditingText(event.currentTarget.value);
-                        event.currentTarget.style.height = "auto";
-                        const requestedHeight = event.currentTarget.scrollHeight;
-                        const height = Math.min(requestedHeight, editorMaxHeight);
-                        event.currentTarget.style.height = `${height}px`;
-                        event.currentTarget.style.overflowY =
-                          requestedHeight > editorMaxHeight + 1 ? "auto" : "hidden";
-                        setEditingHeight(height);
-                        setEditingOverflow(requestedHeight > editorMaxHeight + 1);
-                      }}
-                      onBlur={(event) => {
-                        const editor = event.currentTarget;
-                        if (editor.value === element.text) {
-                          setEditingElementId(null);
-                          setEditingWidth(null);
-                          setEditingHeight(null);
-                          setEditingOverflow(false);
-                          return;
-                        }
-                        if (editor.scrollHeight > editorMaxHeight + 1) {
-                          setEditingOverflow(true);
-                          window.setTimeout(() => editor.focus(), 0);
-                          return;
-                        }
-                        commitText(
-                          element.id,
-                          editor.value,
-                          editingHeight ?? undefined,
-                          editingWidth ?? undefined,
-                        );
-                      }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Select text: ${element.text.slice(0, 80)}`}
+                      onClick={() =>
+                        beginTextEditing(element, textBoxWidth, availableWidth, scaleX, scaleY)
+                      }
                       onKeyDown={(event) => {
-                        if (event.key === "Escape") {
+                        if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
-                          setEditingElementId(null);
-                          setEditingWidth(null);
-                          setEditingHeight(null);
-                          setEditingOverflow(false);
+                          beginTextEditing(element, textBoxWidth, availableWidth, scaleX, scaleY);
+                        }
+                        if (event.key === "F2") {
+                          event.preventDefault();
+                          beginTextEditing(element, textBoxWidth, availableWidth, scaleX, scaleY);
                         }
                       }}
                       style={{
                         ...commonStyle,
-                        color: element.color,
-                        height: editingHeight ? `${editingHeight}px` : undefined,
-                        resize: "none",
-                        overflow: editingOverflow ? "auto" : "hidden",
-                        background: "#ffffff",
-                        border: 0,
-                        outline: "2px solid #1683ff",
+                        height: hasChanges ? `${textBoxHeight * scaleY}px` : undefined,
+                        outline: isSelected ? "2px solid #1683ff" : "none",
                         outlineOffset: 0,
-                        boxShadow: "0 0 0 1px rgba(255,255,255,.9)",
+                        cursor: "text",
+                        userSelect: "text",
+                        background: hasChanges ? "#ffffff" : "transparent",
+                        overflow: hasChanges ? "auto" : "hidden",
                       }}
-                      className="z-20"
-                    />
-                  );
-                }
-
-                return (
-                  <div
-                    key={element.id}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Select text: ${element.text.slice(0, 80)}`}
-                    onClick={() => setSelectedElementId(element.id)}
-                    onDoubleClick={() => {
-                      setSelectedElementId(element.id);
-                      setEditingText(element.text);
-                      if (layoutPage) {
-                        const availableEditorWidth = availableWidth * scaleX;
-                        const measuredWidth = measureTextWidth(element, scaleY);
-                        setEditingWidth(
-                          Math.max(
-                            textBoxWidth * scaleX,
-                            Math.min(availableEditorWidth, measuredWidth),
-                          ),
-                        );
-                      } else {
-                        setEditingWidth(textBoxWidth * scaleX);
-                      }
-                      setEditingElementId(element.id);
-                      setEditingHeight(null);
-                      setEditingOverflow(false);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        setSelectedElementId(element.id);
-                      }
-                      if (event.key === "F2") {
-                        setSelectedElementId(element.id);
-                        setEditingText(element.text);
-                        if (layoutPage) {
-                          const availableEditorWidth = availableWidth * scaleX;
-                          const measuredWidth = measureTextWidth(element, scaleY);
-                          setEditingWidth(
-                            Math.max(
-                              textBoxWidth * scaleX,
-                              Math.min(availableEditorWidth, measuredWidth),
-                            ),
-                          );
-                        } else {
-                          setEditingWidth(textBoxWidth * scaleX);
-                        }
-                        setEditingElementId(element.id);
-                        setEditingHeight(null);
-                        setEditingOverflow(false);
-                      }
-                    }}
-                    style={{
-                      ...commonStyle,
-                      height: hasChanges ? `${textBoxHeight * scaleY}px` : undefined,
-                      outline: isSelected ? "2px solid #1683ff" : "none",
-                      outlineOffset: 0,
-                      cursor: "text",
-                      userSelect: "text",
-                      background: hasChanges ? "#ffffff" : "transparent",
-                      overflow: hasChanges ? "auto" : "hidden",
-                    }}
-                  >
-                    {hasChanges ? element.text : ""}
-                  </div>
-                );
-              })}
-              {selectedText && selectedBounds && !editingElementId && (
-                <div
-                  role="toolbar"
-                  aria-label="Selected text formatting"
-                  className="absolute z-30 flex max-w-[calc(100%-12px)] flex-wrap items-center gap-1 rounded-lg border border-[#d6dce2] bg-white p-1.5 text-xs shadow-lg"
-                  style={{
-                    left: `${Math.max(0, Math.min(selectedBounds.x * scaleX, (size?.width ?? 0) - 300))}px`,
-                    top: `${Math.max(0, selectedBounds.y * scaleY - 42)}px`,
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingText(selectedText.text);
-                      setEditingElementId(selectedText.id);
-                      setEditingHeight(null);
-                    }}
-                    className="rounded px-2 py-1 font-medium text-[#172b4d] hover:bg-[#f0f3f6]"
-                  >
-                    Edit text
-                  </button>
-                  <select
-                    aria-label="Font family"
-                    value={selectedText.fontFamily}
-                    onChange={(event) => updateSelectedStyle({ fontFamily: event.target.value })}
-                    className="max-w-28 rounded border border-[#e2e2e2] bg-white px-1 py-1"
-                  >
-                    {Array.from(new Set([selectedText.fontFamily, ...FONT_FAMILIES])).map(
-                      (family) => (
-                        <option key={family} value={family}>
-                          {family}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                  <label className="flex items-center gap-1">
-                    <span className="sr-only">Font size</span>
-                    <input
-                      aria-label="Font size"
-                      type="number"
-                      min="4"
-                      max="96"
-                      step="1"
-                      value={selectedText.fontSize}
-                      onChange={(event) => {
-                        const sizeValue = Number(event.target.value);
-                        if (Number.isFinite(sizeValue) && sizeValue >= 4 && sizeValue <= 96) {
-                          updateSelectedStyle({ fontSize: sizeValue });
-                        }
-                      }}
-                      className="w-12 rounded border border-[#e2e2e2] px-1 py-1"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    aria-label="Bold"
-                    aria-pressed={selectedText.fontWeight >= 600}
-                    onClick={() =>
-                      updateSelectedStyle({
-                        fontWeight: selectedText.fontWeight >= 600 ? 400 : 700,
-                      })
-                    }
-                    className="rounded px-2 py-1 font-bold hover:bg-[#f0f3f6] aria-pressed:bg-[#e6f1ff]"
-                  >
-                    B
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Italic"
-                    aria-pressed={Boolean(selectedText.runs[0]?.italic)}
-                    onClick={() => updateSelectedStyle({ italic: !selectedText.runs[0]?.italic })}
-                    className="rounded px-2 py-1 italic hover:bg-[#f0f3f6] aria-pressed:bg-[#e6f1ff]"
-                  >
-                    I
-                  </button>
-                  <input
-                    aria-label="Text color"
-                    type="color"
-                    value={validColor(selectedText.color)}
-                    onChange={(event) => updateSelectedStyle({ color: event.target.value })}
-                    className="size-7 cursor-pointer rounded border border-[#e2e2e2] bg-white p-0.5"
-                  />
-                  {(["left", "center", "right"] as const).map((alignment) => (
-                    <button
-                      key={alignment}
-                      type="button"
-                      aria-label={`Align ${alignment}`}
-                      aria-pressed={selectedText.alignment === alignment}
-                      onClick={() => updateSelectedStyle({ alignment })}
-                      className="rounded px-1.5 py-1 capitalize hover:bg-[#f0f3f6] aria-pressed:bg-[#e6f1ff]"
                     >
-                      {alignment === "center" ? "C" : alignment === "right" ? "R" : "L"}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })
+                      {hasChanges ? element.text : ""}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </>
       )}
     </div>
   );
