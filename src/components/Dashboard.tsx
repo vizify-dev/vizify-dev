@@ -66,6 +66,40 @@ type ProjectFilter = "all" | "master" | "tailored";
 type CreationMode = "master" | "tailored";
 type StartingStructure = ProfessionPresetId | "blank";
 const BLANK_RESUME_CSV = "section,title,subtitle,date,details\n";
+const guestProjectSaveCache = new Map<
+  string,
+  { promise: Promise<CloudProject>; expiresAt: number | null }
+>();
+
+function saveGuestProjectToCloudOnce(userId: string, guestProject: GuestProject) {
+  const key = `${userId}:${guestProject.id}:${guestProject.updatedAt}`;
+  const cached = guestProjectSaveCache.get(key);
+  if (cached && (cached.expiresAt === null || cached.expiresAt > Date.now())) {
+    return cached.promise;
+  }
+
+  const promise = saveProject(
+    undefined,
+    "resume",
+    guestProject.csv,
+    guestProject.css,
+    guestProject.themeId,
+    undefined,
+    guestProject.photo || undefined,
+    false,
+    guestProject.name,
+  );
+  guestProjectSaveCache.set(key, { promise, expiresAt: null });
+  void promise.then(
+    () => {
+      guestProjectSaveCache.set(key, { promise, expiresAt: Date.now() + 30_000 });
+    },
+    () => {
+      guestProjectSaveCache.set(key, { promise, expiresAt: Date.now() + 2_000 });
+    },
+  );
+  return promise;
+}
 
 const viewNames: Record<View, string> = {
   table: "Table",
@@ -184,6 +218,11 @@ export default function Dashboard({
   const [migrationNotice, setMigrationNotice] = useState("");
   const [guestProjects, setGuestProjects] = useState<GuestProject[]>([]);
   const newProjectRequestHandled = useRef(false);
+  const recentlyMigratedProjectIds = useRef(new Set<string>());
+  const projectLoadRequest = useRef<{
+    key: string;
+    promise: ReturnType<typeof listProjectsWithQuota>;
+  } | null>(null);
   const newProjectFileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -217,10 +256,24 @@ export default function Dashboard({
     if (userLoading || !user) return;
     let active = true;
 
-    listProjectsWithQuota()
+    const requestKey = `${user.id}:${refreshKey}`;
+    if (projectLoadRequest.current?.key !== requestKey) {
+      projectLoadRequest.current = { key: requestKey, promise: listProjectsWithQuota() };
+    }
+    const request = projectLoadRequest.current.promise;
+
+    request
       .then(({ projects: result, projectLimit }) => {
         if (active) {
-          setProjects(result);
+          setProjects((current) => {
+            const resultIds = new Set(result.map((project) => project.id));
+            const locallyCreated = current.filter(
+              (project) =>
+                !resultIds.has(project.id) && recentlyMigratedProjectIds.current.has(project.id),
+            );
+            for (const id of resultIds) recentlyMigratedProjectIds.current.delete(id);
+            return [...result, ...locallyCreated];
+          });
           setLoadError("");
 
           void Promise.all(
@@ -247,6 +300,7 @@ export default function Dashboard({
           const draftViews = STORAGE_VIEWS.filter(
             (view) =>
               !(view === "resume" && localGuestProjects.length > 0) &&
+              Boolean(saved.work[view]) &&
               (saved.work[view]?.csv !== null || saved.work[view]?.css !== null),
           );
 
@@ -303,18 +357,9 @@ export default function Dashboard({
                   break;
                 }
                 try {
-                  const project = await saveProject(
-                    undefined,
-                    "resume",
-                    guestProject.csv,
-                    guestProject.css,
-                    guestProject.themeId,
-                    undefined,
-                    guestProject.photo || undefined,
-                    false,
-                    guestProject.name,
-                  );
+                  const project = await saveGuestProjectToCloudOnce(user.id, guestProject);
                   created.push(project);
+                  recentlyMigratedProjectIds.current.add(project.id);
                   migratedProjectIds.set(guestProject.id, project.id);
                   remainingSlots -= 1;
                   try {
