@@ -81,12 +81,12 @@ describe("resume content sections", () => {
 
     await user.click(screen.getByRole("button", { name: "Start date: Jan 2020" }));
     await user.click(screen.getByRole("button", { name: "Choose year, 2020" }));
-    await user.click(screen.getByRole("button", { name: "2023", exact: true }));
+    await user.click(screen.getByRole("button", { name: "2023" }));
     await user.click(screen.getByRole("button", { name: "Aug 2023" }));
 
     await user.click(screen.getByRole("button", { name: "End date: Dec 2024" }));
     await user.click(screen.getByRole("button", { name: "Choose year, 2024" }));
-    await user.click(screen.getByRole("button", { name: "2027", exact: true }));
+    await user.click(screen.getByRole("button", { name: "2027" }));
     await user.click(screen.getByRole("button", { name: "May 2027" }));
     await user.click(screen.getByRole("button", { name: "Apply dates" }));
 

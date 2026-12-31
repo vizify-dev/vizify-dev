@@ -139,14 +139,16 @@ export default function EducationSection({
                 />
               )}
             </div>
-            <button
-              type="button"
-              aria-label="Remove education"
-              className="justify-self-end rounded-md px-3 py-2 text-xs font-semibold text-[#757575] transition-colors hover:bg-[#F6F5EF] hover:text-red-700"
-              onClick={() => removeEducation(index)}
-            >
-              Remove education
-            </button>
+            {education.length > 1 && (
+              <button
+                type="button"
+                aria-label="Remove education"
+                className="justify-self-end rounded-md px-3 py-2 text-xs font-semibold text-[#757575] transition-colors hover:bg-[#F6F5EF] hover:text-red-700"
+                onClick={() => removeEducation(index)}
+              >
+                Remove education
+              </button>
+            )}
           </article>
         ))}
       </div>
