@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ResumeCertification, ResumeEducation, ResumeProject } from "@/lib/resume/form";
@@ -70,7 +70,7 @@ describe("resume content sections", () => {
     expect(screen.queryByRole("button", { name: "Remove education" })).not.toBeInTheDocument();
   });
 
-  it("selects education start and end months while keeping existing year ranges editable", async () => {
+  it("selects education start and end months with the custom year picker", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(<EducationSection education={[education]} onChange={onChange} />);
@@ -79,13 +79,15 @@ describe("resume content sections", () => {
       screen.getByRole("button", { name: "Choose dates for B.S. Computer Science" }),
     );
 
-    const startDate = screen.getByLabelText("Start date for B.S. Computer Science");
-    const endDate = screen.getByLabelText("End date for B.S. Computer Science");
-    expect(startDate).toHaveValue("2020-01");
-    expect(endDate).toHaveValue("2024-12");
+    await user.click(screen.getByRole("button", { name: "Start date: Jan 2020" }));
+    await user.click(screen.getByRole("button", { name: "Choose year, 2020" }));
+    await user.click(screen.getByRole("button", { name: "2023" }));
+    await user.click(screen.getByRole("button", { name: "Aug 2023" }));
 
-    fireEvent.change(startDate, { target: { value: "2023-08" } });
-    fireEvent.change(endDate, { target: { value: "2027-05" } });
+    await user.click(screen.getByRole("button", { name: "End date: Dec 2024" }));
+    await user.click(screen.getByRole("button", { name: "Choose year, 2024" }));
+    await user.click(screen.getByRole("button", { name: "2027" }));
+    await user.click(screen.getByRole("button", { name: "May 2027" }));
     await user.click(screen.getByRole("button", { name: "Apply dates" }));
 
     expect(onChange).toHaveBeenLastCalledWith([

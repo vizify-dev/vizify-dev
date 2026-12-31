@@ -5,6 +5,7 @@ import { buildCertificatesDocument } from "@/lib/certificates/render";
 import { buildBoardDocument } from "@/lib/jiraboard/render";
 import { buildResumeDocument } from "@/lib/resume";
 import { parseResume } from "@/lib/resume/form";
+import { assertNoResumeSampleData } from "@/lib/resume/sample-data";
 import { buildDocument as buildTableDocument } from "@/lib/table/preview";
 import { withTools } from "@/lib/table/tools";
 
@@ -55,6 +56,7 @@ export function buildProjectExportDocument(
     case "certificates":
       return buildCertificatesDocument(csv, css, project.themeId ?? undefined);
     case "resume":
+      assertNoResumeSampleData(csv, "exporting");
       return buildResumeDocument(csv, css || defaultResumeCss, project.photo ?? "");
   }
 }

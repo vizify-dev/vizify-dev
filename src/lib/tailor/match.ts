@@ -1,4 +1,5 @@
 import { parseResume } from "@/lib/resume/form";
+import { assertNoResumeSampleData } from "@/lib/resume/sample-data";
 import { parseCsv } from "@/lib/csv-parser";
 import type { JobRequirement } from "@/lib/tailor/job-analysis";
 
@@ -55,6 +56,7 @@ export function matchRequirements(
   requiredSkills: RequirementInput[],
   csv: string,
 ): MatchedRequirement[] {
+  assertNoResumeSampleData(csv, "matching this job");
   const uniqueRequirements = new Map<string, ReturnType<typeof normalizeRequirement>>();
   for (const input of requiredSkills) {
     const requirement = normalizeRequirement(input);

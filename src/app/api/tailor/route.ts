@@ -4,6 +4,7 @@ import { createClaudeLlmFromEnv, LlmError } from "@/lib/ai/tailor/llm";
 import { createTailorProposal } from "@/lib/tailor/proposal";
 import { readProjectForUser } from "@/lib/project-server";
 import { finishCreditSession, getCreditBalance, reserveCreditSession } from "@/lib/tailor/credits";
+import { getResumeSampleSections } from "@/lib/resume/sample-data";
 
 export const maxDuration = 60;
 
@@ -46,11 +47,28 @@ export async function POST(request: Request) {
   if (!parsed.success)
     return Response.json({ error: "The resume or job details are incomplete." }, { status: 400 });
   const input = parsed.data;
+  let savedProjectCsv = "";
   if (input.projectId) {
     const project = await readProjectForUser(user.id, input.projectId).catch(() => null);
     if (!project || project.view !== "resume") {
       return Response.json({ error: "The resume project could not be found." }, { status: 404 });
     }
+    savedProjectCsv = project.csv ?? "";
+  }
+  const sampleSections = [
+    ...new Set([
+      ...getResumeSampleSections(input.csv),
+      ...(savedProjectCsv ? getResumeSampleSections(savedProjectCsv) : []),
+    ]),
+  ];
+  if (sampleSections.length) {
+    return Response.json(
+      {
+        error: "Replace or clear sample data before tailoring this resume.",
+        sampleSections,
+      },
+      { status: 422 },
+    );
   }
   if (input.missingSkills.some((item) => item.used && item.proof.trim().length < 5)) {
     return Response.json(

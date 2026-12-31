@@ -23,6 +23,7 @@ import {
 import { buildResumeDocument } from "@/lib/resume";
 import { buildResumePdfFilename, printHtml } from "@/lib/export";
 import { parseResume, type ResumeData } from "@/lib/resume/form";
+import { getResumeSampleSections } from "@/lib/resume/sample-data";
 import { parseCsv } from "@/lib/csv-parser";
 import { toCsv } from "@/lib/csv-serialize";
 import {
@@ -46,6 +47,7 @@ import type { TailorProposal, TailorRewrite } from "@/lib/tailor/proposal";
 import { importResumeFile } from "@/lib/resume/import-file";
 import { wakeResumeParser } from "@/lib/resume/resume-parser-client";
 import AskTruDrawer, { type ChatProposal } from "./AskTruDrawer";
+import SampleDataNotice from "./SampleDataNotice";
 import TailorMatchScoreStrip from "./TailorMatchScoreStrip";
 import MissingSkillsWizard, {
   type MissingSkillItem,
@@ -633,15 +635,17 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
     [buildTailorDocument, confirmedPreviewCsv],
   );
   const matchCsv = step === "final" ? finalCsv : confirmedPreviewCsv;
+  const sampleSections = useMemo(() => getResumeSampleSections(activeBaseCsv), [activeBaseCsv]);
+  const sampleDataBlocksTailoring = sampleSections.length > 0;
   const requirements = useMemo(
     () =>
-      matchCsv.trim()
+      !sampleDataBlocksTailoring && matchCsv.trim()
         ? matchRequirements(
             requirementDetails.length ? requirementDetails : requiredSkills,
             matchCsv,
           )
         : [],
-    [matchCsv, requiredSkills, requirementDetails],
+    [matchCsv, requiredSkills, requirementDetails, sampleDataBlocksTailoring],
   );
   const matched = requirements.filter((item) => item.status === "matched");
   const learningOnly = requirements.filter((item) => item.status === "learning");
@@ -655,13 +659,15 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
   const matchScore = calculateMatchScore(requirements);
   const baseMatchScore = useMemo(
     () =>
-      calculateMatchScore(
-        matchRequirements(
-          requirementDetails.length ? requirementDetails : requiredSkills,
-          activeBaseCsv,
-        ),
-      ),
-    [activeBaseCsv, requiredSkills, requirementDetails],
+      sampleDataBlocksTailoring
+        ? 0
+        : calculateMatchScore(
+            matchRequirements(
+              requirementDetails.length ? requirementDetails : requiredSkills,
+              activeBaseCsv,
+            ),
+          ),
+    [activeBaseCsv, requiredSkills, requirementDetails, sampleDataBlocksTailoring],
   );
   const mustHaveSkills = useMemo(
     () =>
@@ -698,9 +704,14 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
         wizardSkills.findIndex(({ skill }) => skill === skillWizardSession.currentSkill),
       );
   const wizardCsv = skillWizardSession.csv || reviewPreviewCsv || activeBaseCsv;
-  const wizardNewScore = calculateMatchScore(
-    matchRequirements(requirementDetails.length ? requirementDetails : requiredSkills, wizardCsv),
-  );
+  const wizardNewScore = sampleDataBlocksTailoring
+    ? 0
+    : calculateMatchScore(
+        matchRequirements(
+          requirementDetails.length ? requirementDetails : requiredSkills,
+          wizardCsv,
+        ),
+      );
   const wizardAddedCount = wizardSkills.filter(
     ({ skill }) => skillWizardSession.progress[skill]?.status === "added",
   ).length;
@@ -804,6 +815,7 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
     role,
   ]);
   const upToMatchScore = useMemo(() => {
+    if (sampleDataBlocksTailoring) return 0;
     if (!proposal) return matchScore;
     const csv = applyVerifiedTailorChanges({
       baseCsv: activeBaseCsv,
@@ -832,6 +844,7 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
     requiredSkills,
     requirementDetails,
     reviewItems,
+    sampleDataBlocksTailoring,
   ]);
   const unverifiedLeftOut =
     reviewItems.filter((item) => !rewriteVerified(item) && item.decision !== "accepted").length +
@@ -921,6 +934,7 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
   }
 
   async function analyzeJob() {
+    if (sampleDataBlocksTailoring) return;
     if (noFreeTailors && !byokApiKey) {
       setShowTailorUpgrade(true);
       return;
@@ -1028,6 +1042,7 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
   }
 
   async function generateProposal(input?: ProposalInput) {
+    if (sampleDataBlocksTailoring) return;
     if (noFreeTailors && !byokApiKey) {
       setShowTailorUpgrade(true);
       return;
@@ -1270,6 +1285,7 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
   }
 
   async function continueToFinal() {
+    if (sampleDataBlocksTailoring) return;
     if (unresolvedCount && !confirmUnverified) {
       setConfirmUnverified(true);
       return;
@@ -1278,6 +1294,7 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
       (item) => item.decision === "accepted" && rewriteVerified(item),
     );
     const applyBody = {
+      ...(baseResume?.id ? { projectId: baseResume.id } : {}),
       baseCsv: activeBaseCsv,
       jobText,
       rewrites: acceptedRewrites.map((item) => ({
@@ -2188,6 +2205,19 @@ html body .resume ul.r-skills--categorized > li:not(:last-child)::after {
           </p>
         ) : null}
       </div>
+    );
+  }
+
+  if (sampleDataBlocksTailoring) {
+    return (
+      <section className={shellClass}>
+        <div className="mx-auto mt-8 w-full max-w-[912px] px-4 sm:px-8 lg:px-10">
+          <SampleDataNotice
+            sections={sampleSections}
+            editHref={projectId ? `/editor/${encodeURIComponent(projectId)}` : "/editor"}
+          />
+        </div>
+      </section>
     );
   }
 

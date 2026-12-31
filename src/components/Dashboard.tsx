@@ -46,6 +46,8 @@ import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
 import ResumePdfSuccessPrompt, {
   useFirstResumePdfPrompt,
 } from "@/components/ResumePdfSuccessPrompt";
+import SampleDataNotice from "@/components/simple-resume/SampleDataNotice";
+import { getResumeSampleSections } from "@/lib/resume/sample-data";
 
 type Props = {
   defaultResumeCss: string;
@@ -199,6 +201,10 @@ export default function Dashboard({
   const [loading, setLoading] = useState(initialProjects === undefined);
   const [loadError, setLoadError] = useState(initialLoadError);
   const [actionError, setActionError] = useState("");
+  const [sampleExportBlock, setSampleExportBlock] = useState<{
+    projectId: string;
+    sections: string[];
+  } | null>(null);
   const [search, setSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("updated");
   const [projectFilter, setProjectFilter] = useState<ProjectFilter>("all");
@@ -281,16 +287,29 @@ export default function Dashboard({
               .filter((project) => project.view === "resume")
               .map(async (project) => {
                 try {
-                  return await getProject(project.id);
-                } catch {
-                  return project;
+                  return { id: project.id, project: await getProject(project.id), missing: false };
+                } catch (error) {
+                  return {
+                    id: project.id,
+                    project,
+                    missing: error instanceof ApiError && error.status === 404,
+                  };
                 }
               }),
           ).then((detailedProjects) => {
             if (!active) return;
-            const detailsById = new Map(detailedProjects.map((project) => [project.id, project]));
+            const detailsById = new Map(
+              detailedProjects
+                .filter(({ missing }) => !missing)
+                .map(({ project }) => [project.id, project]),
+            );
+            const missingIds = new Set(
+              detailedProjects.filter(({ missing }) => missing).map(({ id }) => id),
+            );
             setProjects((current) =>
-              current.map((project) => detailsById.get(project.id) ?? project),
+              current
+                .filter((project) => !missingIds.has(project.id))
+                .map((project) => detailsById.get(project.id) ?? project),
             );
           });
 
@@ -521,13 +540,26 @@ export default function Dashboard({
     : "/editor";
 
   function withPanel(content: React.ReactNode) {
-    if (mode !== "panel") return content;
+    const sampleNotice = sampleExportBlock ? (
+      <SampleDataNotice
+        sections={sampleExportBlock.sections}
+        editHref={`/editor/${encodeURIComponent(sampleExportBlock.projectId)}`}
+      />
+    ) : null;
+    if (mode !== "panel")
+      return (
+        <>
+          {sampleNotice}
+          {content}
+        </>
+      );
     return (
       <Dialog open onClose={() => onClose?.()} className="relative z-50">
         <div className="fixed inset-0 bg-black/45 backdrop-blur-[2px]" aria-hidden="true" />
         <div className="fixed inset-0 flex justify-start">
           <DialogPanel className="h-full w-full max-w-[400px] overflow-y-auto bg-[#f6f6f6] shadow-2xl">
             <DialogTitle className="sr-only">Project manager</DialogTitle>
+            {sampleNotice}
             {content}
           </DialogPanel>
         </div>
@@ -719,6 +751,17 @@ export default function Dashboard({
     setEditProjectName("");
   }
 
+  function handleProjectActionError(project: CloudProject, error: unknown, fallback: string) {
+    if (error instanceof ApiError && error.status === 404) {
+      setProjects((current) => current.filter((item) => item.id !== project.id));
+      if (editingProjectId === project.id) cancelRename();
+      setDeleteTarget((current) => (current?.id === project.id ? null : current));
+      setActionError("That project is no longer available. It was removed from your list.");
+      return;
+    }
+    setActionError(error instanceof Error ? error.message : fallback);
+  }
+
   async function rename(project: CloudProject) {
     const name = editProjectName.trim();
     if (!name) {
@@ -747,7 +790,7 @@ export default function Dashboard({
       );
       cancelRename();
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Could not rename project.");
+      handleProjectActionError(project, error, "Could not rename project.");
     } finally {
       setBusy(false);
     }
@@ -760,7 +803,7 @@ export default function Dashboard({
       const copy = await duplicateProject(project.id);
       setProjects((current) => [copy, ...current]);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Could not duplicate project.");
+      handleProjectActionError(project, error, "Could not duplicate project.");
     } finally {
       setBusy(false);
     }
@@ -771,10 +814,15 @@ export default function Dashboard({
     setActionError("");
     try {
       const detailedProject = await getProject(project.id);
+      const sampleSections = getResumeSampleSections(detailedProject.csv ?? "");
+      if (sampleSections.length) {
+        setSampleExportBlock({ projectId: project.id, sections: sampleSections });
+        return;
+      }
       const html = buildProjectExportDocument(detailedProject, defaultResumeCss);
       download(html, "text/html;charset=utf-8", getProjectExportFilename(detailedProject));
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Could not export project.");
+      handleProjectActionError(project, error, "Could not export project.");
     } finally {
       setBusy(false);
     }
@@ -785,6 +833,11 @@ export default function Dashboard({
     setActionError("");
     try {
       const detailedProject = await getProject(project.id);
+      const sampleSections = getResumeSampleSections(detailedProject.csv ?? "");
+      if (sampleSections.length) {
+        setSampleExportBlock({ projectId: project.id, sections: sampleSections });
+        return;
+      }
       const resumePdfFilename =
         detailedProject.view === "resume"
           ? (() => {
@@ -801,7 +854,7 @@ export default function Dashboard({
           detailedProject.view === "resume" ? resumePdfPrompt.afterPrintClosed : undefined,
       });
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Could not open the print dialog.");
+      handleProjectActionError(project, error, "Could not open the print dialog.");
     } finally {
       setBusy(false);
     }
@@ -822,7 +875,7 @@ export default function Dashboard({
       setProjects((current) => current.filter((item) => item.id !== project.id));
       setDeleteTarget(null);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Could not delete project.");
+      handleProjectActionError(project, error, "Could not delete project.");
     } finally {
       setBusy(false);
     }

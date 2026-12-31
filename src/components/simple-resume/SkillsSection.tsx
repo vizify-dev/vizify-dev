@@ -8,9 +8,13 @@ import { fieldClass } from "./fieldStyles";
 export default function SkillsSection({
   skills,
   onChange,
+  sample = false,
+  onClearSample,
 }: {
   skills: string[];
   onChange: (skills: string[]) => void;
+  sample?: boolean;
+  onClearSample?: () => void;
 }) {
   const [draft, setDraft] = useState("");
   const preview = skills.slice(0, 3).join(", ");
@@ -27,7 +31,7 @@ export default function SkillsSection({
   }
 
   return (
-    <SectionCard title="Skills" summary={summary}>
+    <SectionCard title="Skills" summary={summary} sample={sample} onClearSample={onClearSample}>
       <form className="flex gap-2" onSubmit={addSkill}>
         <input
           className={`h-[43px] min-w-0 flex-1 ${fieldClass}`}

@@ -33,7 +33,7 @@ function renderForm() {
 describe("Simple resume keyboard shortcuts", () => {
   it("notifies the parent when a profession template is selected", async () => {
     const user = userEvent.setup();
-    const { onProfessionChange } = renderForm();
+    const { onChange, onProfessionChange } = renderForm();
 
     await user.selectOptions(
       screen.getByRole("combobox", { name: "Switch profession template" }),
@@ -41,6 +41,7 @@ describe("Simple resume keyboard shortcuts", () => {
     );
 
     expect(onProfessionChange).toHaveBeenCalledWith("analyst");
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("opens Find and Replace with Ctrl+H and replaces text across resume fields", async () => {

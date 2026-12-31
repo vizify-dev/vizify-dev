@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { buildResumeDocument } from "@/lib/resume";
+import { getResumeSampleSections } from "@/lib/resume/sample-data";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,6 +42,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 
   const project = Array.isArray(data) ? data[0] : null;
   if (!project) return new Response("Not found", { status: 404 });
+  if (getResumeSampleSections(project.csv).length) {
+    return new Response("This resume still contains sample data.", { status: 422 });
+  }
 
   let html: string | null = null;
   try {

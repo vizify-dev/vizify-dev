@@ -11,6 +11,14 @@ import {
 const REQUIRED_COLUMNS = ["section", "title", "subtitle", "date", "details"] as const;
 type Column = (typeof REQUIRED_COLUMNS)[number];
 type ProfileField = "email" | "phone" | "location" | "website" | "linkedin" | "summary";
+const SAMPLE_FIELDS_COLUMN = "__vizify_sample_fields__";
+type SampleEntryField = boolean | string[];
+type SampleFields = Record<string, SampleEntryField>;
+export type ResumeOtherSampleRow = {
+  sourceIndex: number;
+  section: string;
+  sampleFields: Record<string, true>;
+};
 const LINKEDIN_URL_PATTERN = /^(?:https?:\/\/)?(?:www\.)?linkedin\.com(?:[/:?#]|$)/i;
 const WEBSITE_URL_PATTERN = /^(https?:\/\/|www\.|[\w-]+(?:\.[\w-]+)+(?:[/:?#]|$))/i;
 
@@ -58,6 +66,7 @@ export type ResumeJob = {
   company: string;
   dates: string;
   achievements: string[];
+  sampleFields?: SampleFields;
 };
 export type ResumeProject = {
   id: string;
@@ -67,6 +76,7 @@ export type ResumeProject = {
   subtitle: string;
   description: string;
   meta: string;
+  sampleFields?: SampleFields;
 };
 export type ResumeEducation = {
   id: string;
@@ -76,6 +86,7 @@ export type ResumeEducation = {
   institution: string;
   dates: string;
   details: string;
+  sampleFields?: SampleFields;
 };
 export type ResumeCertification = {
   id: string;
@@ -85,6 +96,7 @@ export type ResumeCertification = {
   issuer: string;
   date: string;
   details: string;
+  sampleFields?: SampleFields;
 };
 export type ResumeProfile = {
   name: string;
@@ -95,6 +107,7 @@ export type ResumeProfile = {
   website: string;
   linkedin: string;
   summary: string;
+  sampleFields?: Partial<Record<"name" | "title" | ProfileField, true>>;
 };
 export type ResumeData = {
   profile: ResumeProfile;
@@ -111,7 +124,26 @@ export type ResumeData = {
   projectRows: number[];
   educationRows: number[];
   certificationRows: number[];
+  sampleSkills?: boolean;
+  otherSampleRows: ResumeOtherSampleRow[];
 };
+
+function readSampleFields(value: string | undefined): SampleFields {
+  if (!value) return {};
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        ([, field]) =>
+          field === true ||
+          (Array.isArray(field) && field.every((item) => typeof item === "string")),
+      ),
+    ) as SampleFields;
+  } catch {
+    return {};
+  }
+}
 
 export function replaceResumeText(
   data: ResumeData,
@@ -239,6 +271,7 @@ export function parseResume(
   const columns = Object.fromEntries(
     REQUIRED_COLUMNS.map((column) => [column, header.indexOf(column)]),
   ) as Record<Column, number>;
+  const sampleFieldsColumn = header.indexOf(SAMPLE_FIELDS_COLUMN);
 
   const profile: ResumeProfile = {
     name: "",
@@ -261,6 +294,10 @@ export function parseResume(
   const projectRows: number[] = [];
   const educationRows: number[] = [];
   const certificationRows: number[] = [];
+  const otherSampleRows: ResumeOtherSampleRow[] = [];
+  let sampleSkills = false;
+  const sampleFieldsForRow = (row: string[]) =>
+    readSampleFields(sampleFieldsColumn === -1 ? undefined : row[sampleFieldsColumn]);
 
   sourceRows.slice(1).forEach((row, offset) => {
     const sourceIndex = offset + 1;
@@ -269,10 +306,15 @@ export function parseResume(
       return preserveWhitespace && column !== "section" ? cell : cell.trim();
     };
     const section = normalize(value("section"));
+    const sampleFields = sampleFieldsForRow(row);
     if (section === "name" && profileRows.name === undefined) {
       profile.name = value("title");
       profile.title = value("subtitle");
       profileRows.name = sourceIndex;
+      const profileFields: Partial<Record<"name" | "title", true>> = {};
+      if (sampleFields.name === true) profileFields.name = true;
+      if (sampleFields.title === true) profileFields.title = true;
+      if (Object.keys(profileFields).length) profile.sampleFields = profileFields;
     } else if (
       section === "contact" ||
       section === "email" ||
@@ -303,6 +345,9 @@ export function parseResume(
       if (field && profileRows[field] === undefined) {
         profile[field] = contact;
         profileRows[field] = sourceIndex;
+        if (sampleFields[field] === true) {
+          profile.sampleFields = { ...profile.sampleFields, [field]: true };
+        }
       }
     } else if (
       /about|summary|profile|objective/i.test(section) &&
@@ -310,6 +355,9 @@ export function parseResume(
     ) {
       profile.summary = value("details");
       profileRows.summary = sourceIndex;
+      if (sampleFields.summary === true) {
+        profile.sampleFields = { ...profile.sampleFields, summary: true };
+      }
     } else if (/experience|employment|work/i.test(section)) {
       jobRows.push(sourceIndex);
       jobs.push({
@@ -320,9 +368,15 @@ export function parseResume(
         company: value("subtitle"),
         dates: value("date"),
         achievements: splitItems(value("details"), preserveWhitespace),
+        ...(Object.keys(sampleFields).length ? { sampleFields } : {}),
       });
     } else if (/skill/i.test(section)) {
-      skills.push(...splitItems(value("details"), preserveWhitespace));
+      sampleSkills ||= sampleFields.skills === true;
+      skills.push(
+        ...splitItems(value("details"), preserveWhitespace).filter(
+          (skill) => !skill.trim().endsWith(":"),
+        ),
+      );
       skillRows.push(sourceIndex);
     } else if (/project/i.test(section)) {
       projectRows.push(sourceIndex);
@@ -331,6 +385,7 @@ export function parseResume(
         sourceIndex,
         section: value("section"),
         ...readProjectFields(value("title"), value("subtitle"), value("date"), value("details")),
+        ...(Object.keys(sampleFields).length ? { sampleFields } : {}),
       });
     } else if (/award|certif|honou?r/i.test(section)) {
       certificationRows.push(sourceIndex);
@@ -342,6 +397,7 @@ export function parseResume(
         issuer: value("subtitle"),
         date: value("date"),
         details: value("details"),
+        ...(Object.keys(sampleFields).length ? { sampleFields } : {}),
       });
     } else if (/education|academic/i.test(section)) {
       educationRows.push(sourceIndex);
@@ -353,6 +409,17 @@ export function parseResume(
         institution: value("subtitle"),
         dates: value("date"),
         details: value("details"),
+        ...(Object.keys(sampleFields).length ? { sampleFields } : {}),
+      });
+    } else if (Object.keys(sampleFields).length) {
+      otherSampleRows.push({
+        sourceIndex,
+        section: value("section"),
+        sampleFields: Object.fromEntries(
+          Object.entries(sampleFields).filter(
+            (entry): entry is [string, true] => entry[1] === true,
+          ),
+        ),
       });
     }
   });
@@ -372,6 +439,8 @@ export function parseResume(
     projectRows,
     educationRows,
     certificationRows,
+    otherSampleRows,
+    ...(sampleSkills ? { sampleSkills: true } : {}),
   };
 }
 
@@ -381,6 +450,56 @@ function quoteCsv(value: string) {
 
 export function toCsv(data: ResumeData): string {
   const rows = data.sourceRows.map((row) => [...row]);
+  const initialHeader = rows[0] ?? [];
+  let sampleFieldsColumn = initialHeader.indexOf(SAMPLE_FIELDS_COLUMN);
+  const hasSampleFields = Boolean(
+    data.sampleSkills ||
+    Object.keys(data.profile.sampleFields ?? {}).length ||
+    [...data.jobs, ...data.projects, ...data.education, ...data.certifications].some(
+      (entry) => Object.keys(entry.sampleFields ?? {}).length,
+    ) ||
+    data.otherSampleRows.some((entry) => Object.keys(entry.sampleFields).length),
+  );
+  if (hasSampleFields && sampleFieldsColumn === -1) {
+    sampleFieldsColumn = initialHeader.length;
+    rows[0]!.push(SAMPLE_FIELDS_COLUMN);
+    for (const row of rows.slice(1)) row.push("");
+  }
+  const writeSampleFields = (sourceIndex: number | undefined, fields: SampleFields) => {
+    if (sampleFieldsColumn === -1 || sourceIndex === undefined || !rows[sourceIndex]) return;
+    rows[sourceIndex]![sampleFieldsColumn] =
+      Object.keys(fields).length > 0 ? JSON.stringify(fields) : "";
+  };
+  if (sampleFieldsColumn !== -1) {
+    for (const row of rows.slice(1)) row[sampleFieldsColumn] = "";
+    const profileRows = data.profileRows;
+    writeSampleFields(profileRows.name, {
+      ...(data.profile.sampleFields?.name ? { name: true } : {}),
+      ...(data.profile.sampleFields?.title ? { title: true } : {}),
+    });
+    for (const field of ["email", "phone", "location", "website", "linkedin", "summary"] as const) {
+      writeSampleFields(
+        profileRows[field],
+        data.profile.sampleFields?.[field] ? { [field]: true } : {},
+      );
+    }
+    data.jobs.forEach((entry) =>
+      writeSampleFields(entry.sourceIndex ?? undefined, entry.sampleFields ?? {}),
+    );
+    data.projects.forEach((entry) =>
+      writeSampleFields(entry.sourceIndex ?? undefined, entry.sampleFields ?? {}),
+    );
+    data.education.forEach((entry) =>
+      writeSampleFields(entry.sourceIndex ?? undefined, entry.sampleFields ?? {}),
+    );
+    data.certifications.forEach((entry) =>
+      writeSampleFields(entry.sourceIndex ?? undefined, entry.sampleFields ?? {}),
+    );
+    if (data.sampleSkills) writeSampleFields(data.skillRows[0], { skills: true });
+    data.otherSampleRows.forEach((entry) =>
+      writeSampleFields(entry.sourceIndex, entry.sampleFields),
+    );
+  }
   const removed = new Set([
     ...data.jobRows,
     ...data.skillRows,
@@ -513,12 +632,256 @@ export function toCsv(data: ResumeData): string {
     }
   }
 
-  return (
-    rows
-      .filter((_, index) => index === 0 || !removed.has(index))
-      .map((row) => row.map(quoteCsv).join(","))
-      .join("\n") + "\n"
-  );
+  const retainedRows = rows.filter((_, index) => index === 0 || !removed.has(index));
+  if (!hasSampleFields && sampleFieldsColumn !== -1) {
+    retainedRows.forEach((row) => row.splice(sampleFieldsColumn, 1));
+  }
+  return retainedRows.map((row) => row.map(quoteCsv).join(",")).join("\n") + "\n";
+}
+
+export function markResumeSample(data: ResumeData): ResumeData {
+  const profileSampleFields = Object.fromEntries(
+    Object.entries(data.profile)
+      .filter(([key, value]) => key !== "sampleFields" && typeof value === "string" && value)
+      .map(([key]) => [key, true]),
+  ) as ResumeProfile["sampleFields"];
+  return {
+    ...data,
+    profile: { ...data.profile, sampleFields: profileSampleFields },
+    jobs: data.jobs.map((job) => ({
+      ...job,
+      sampleFields: {
+        ...(job.role ? { role: true } : {}),
+        ...(job.company ? { company: true } : {}),
+        ...(job.dates ? { dates: true } : {}),
+        ...(job.achievements.length ? { achievements: [...job.achievements] } : {}),
+      },
+    })),
+    sampleSkills: data.skills.length > 0,
+    projects: data.projects.map((project) => ({
+      ...project,
+      sampleFields: {
+        ...(project.name ? { name: true } : {}),
+        ...(project.subtitle ? { subtitle: true } : {}),
+        ...(project.description ? { description: true } : {}),
+        ...(project.meta ? { meta: true } : {}),
+      },
+    })),
+    education: data.education.map((item) => ({
+      ...item,
+      sampleFields: {
+        ...(item.degree ? { degree: true } : {}),
+        ...(item.institution ? { institution: true } : {}),
+        ...(item.dates ? { dates: true } : {}),
+        ...(item.details ? { details: true } : {}),
+      },
+    })),
+    certifications: data.certifications.map((item) => ({
+      ...item,
+      sampleFields: {
+        ...(item.title ? { title: true } : {}),
+        ...(item.issuer ? { issuer: true } : {}),
+        ...(item.date ? { date: true } : {}),
+        ...(item.details ? { details: true } : {}),
+      },
+    })),
+    otherSampleRows: data.sourceRows.slice(1).flatMap((row, offset) => {
+      const section = row[data.columns.section] ?? "";
+      if (
+        /^(name|contact|email|website|portfolio|github|linkedin)$/i.test(section) ||
+        /about|summary|profile|objective|experience|employment|work|skill|project|award|certif|honou?r|education|academic/i.test(
+          section,
+        )
+      ) {
+        return [];
+      }
+      const sampleFields = Object.fromEntries(
+        row.flatMap((value, column) =>
+          value && column !== data.sourceRows[0].indexOf(SAMPLE_FIELDS_COLUMN)
+            ? [[String(column), true]]
+            : [],
+        ),
+      ) as Record<string, true>;
+      return Object.keys(sampleFields).length
+        ? [{ sourceIndex: offset + 1, section, sampleFields }]
+        : [];
+    }),
+  };
+}
+
+export function markResumeSampleCsv(csv: string): string {
+  return toCsv(markResumeSample(parseResume(csv)));
+}
+
+export function hasResumeSampleMarker(csv: string): boolean {
+  return parseCsv(csv).some((row) => row.some((cell) => cell.trim() === SAMPLE_FIELDS_COLUMN));
+}
+
+export function clearChangedResumeSampleFields(previous: ResumeData, next: ResumeData): ResumeData {
+  const profileSampleFields = { ...next.profile.sampleFields };
+  for (const field of Object.keys(previous.profile.sampleFields ?? {}) as Array<
+    keyof NonNullable<ResumeProfile["sampleFields"]>
+  >) {
+    if (previous.profile[field] !== next.profile[field]) delete profileSampleFields[field];
+  }
+  const clearEntries = <T extends { id: string; sampleFields?: SampleFields }>(
+    before: T[],
+    after: T[],
+    arrayFields: string[] = [],
+  ) =>
+    after.map((entry) => {
+      const old = before.find((item) => item.id === entry.id);
+      if (!old?.sampleFields) return entry;
+      const sampleFields = { ...entry.sampleFields };
+      for (const field of Object.keys(old.sampleFields)) {
+        if (!(field in sampleFields)) continue;
+        if (arrayFields.includes(field)) {
+          const sampleValues = Array.isArray(old.sampleFields[field])
+            ? old.sampleFields[field]
+            : [];
+          const currentValue = (entry as Record<string, unknown>)[field];
+          const currentValues = Array.isArray(currentValue) ? currentValue : [];
+          const remaining = sampleValues.filter((value) => currentValues.includes(value));
+          if (remaining.length) sampleFields[field] = remaining;
+          else delete sampleFields[field];
+        } else if (
+          (old as Record<string, unknown>)[field] !== (entry as Record<string, unknown>)[field]
+        ) {
+          delete sampleFields[field];
+        }
+      }
+      return { ...entry, sampleFields };
+    });
+  const otherSampleRows = next.otherSampleRows.flatMap((entry) => {
+    const oldEntry = previous.otherSampleRows.find(
+      (candidate) => candidate.sourceIndex === entry.sourceIndex,
+    );
+    if (!oldEntry) return [entry];
+    const sampleFields = { ...entry.sampleFields };
+    const oldRow = previous.sourceRows[entry.sourceIndex];
+    const newRow = next.sourceRows[entry.sourceIndex];
+    for (const field of Object.keys(oldEntry.sampleFields)) {
+      if (!(field in sampleFields)) continue;
+      const column = Number(field);
+      if (!oldRow || !newRow || oldRow[column] !== newRow[column]) delete sampleFields[field];
+    }
+    return Object.keys(sampleFields).length ? [{ ...entry, sampleFields }] : [];
+  });
+  return {
+    ...next,
+    profile: { ...next.profile, sampleFields: profileSampleFields },
+    sampleSkills: previous.sampleSkills
+      ? previous.skills.length === next.skills.length &&
+        previous.skills.every((skill, index) => skill === next.skills[index])
+        ? true
+        : undefined
+      : next.sampleSkills,
+    jobs: clearEntries(previous.jobs, next.jobs, ["achievements"]),
+    projects: clearEntries(previous.projects, next.projects),
+    education: clearEntries(previous.education, next.education),
+    certifications: clearEntries(previous.certifications, next.certifications),
+    otherSampleRows,
+  };
+}
+
+export function resumeSampleSections(data: ResumeData): string[] {
+  return [
+    ...(Object.keys(data.profile.sampleFields ?? {}).length ? ["about"] : []),
+    ...(data.jobs.some((entry) => Object.keys(entry.sampleFields ?? {}).length)
+      ? ["experience"]
+      : []),
+    ...(data.sampleSkills ? ["skills"] : []),
+    ...(data.projects.some((entry) => Object.keys(entry.sampleFields ?? {}).length)
+      ? ["projects"]
+      : []),
+    ...(data.education.some((entry) => Object.keys(entry.sampleFields ?? {}).length)
+      ? ["education"]
+      : []),
+    ...(data.certifications.some((entry) => Object.keys(entry.sampleFields ?? {}).length)
+      ? ["certifications"]
+      : []),
+    ...new Set(
+      data.otherSampleRows
+        .filter((entry) => Object.keys(entry.sampleFields).length)
+        .map((entry) => entry.section),
+    ),
+  ];
+}
+
+export function clearResumeSampleSection(data: ResumeData, section: string): ResumeData {
+  const matchingOtherRows = data.otherSampleRows.filter((entry) => entry.section === section);
+  if (matchingOtherRows.length) {
+    const sourceRows = data.sourceRows.map((row) => [...row]);
+    for (const entry of matchingOtherRows) {
+      for (const field of Object.keys(entry.sampleFields)) {
+        const column = Number(field);
+        sourceRows[entry.sourceIndex][column] = "";
+      }
+    }
+    return {
+      ...data,
+      sourceRows,
+      otherSampleRows: data.otherSampleRows.filter((entry) => entry.section !== section),
+    };
+  }
+  if (section === "about") {
+    const profile = { ...data.profile };
+    for (const field of Object.keys(profile.sampleFields ?? {}) as Array<
+      keyof NonNullable<ResumeProfile["sampleFields"]>
+    >) {
+      profile[field] = "";
+    }
+    return { ...data, profile: { ...profile, sampleFields: {} } };
+  }
+  if (section === "skills") {
+    return data.sampleSkills ? { ...data, skills: [], sampleSkills: false } : data;
+  }
+  const clearEntries = <T extends { sampleFields?: SampleFields }>(
+    entries: T[],
+    fields: string[],
+  ): T[] =>
+    entries.map((entry) => {
+      const sampleFields = { ...entry.sampleFields };
+      const next: Record<string, unknown> = { ...entry };
+      for (const field of fields) {
+        const marked = sampleFields[field];
+        if (Array.isArray(marked)) {
+          const current = next[field];
+          if (Array.isArray(current)) {
+            next[field] = current.filter((value) => !marked.includes(value));
+          }
+        } else if (marked) {
+          next[field] = Array.isArray(next[field]) ? [] : "";
+        }
+        delete sampleFields[field];
+      }
+      return { ...entry, ...next, sampleFields };
+    });
+  if (section === "experience") {
+    return {
+      ...data,
+      jobs: clearEntries(data.jobs, ["role", "company", "dates", "achievements"]),
+    };
+  }
+  if (section === "projects") {
+    return {
+      ...data,
+      projects: clearEntries(data.projects, ["name", "subtitle", "description", "meta"]),
+    };
+  }
+  if (section === "education") {
+    return {
+      ...data,
+      education: clearEntries(data.education, ["degree", "institution", "dates", "details"]),
+    };
+  }
+  if (section === "certifications") {
+    return {
+      ...data,
+      certifications: clearEntries(data.certifications, ["title", "issuer", "date", "details"]),
+    };
+  }
+  return data;
 }
 
 export const DEFAULT_RESUME_STYLE: NormalizedResumeStyleSettings = {

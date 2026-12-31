@@ -8,6 +8,7 @@ import {
 import { parseResume, type NormalizedResumeStyleSettings } from "./form";
 import { getProfessionResumeStyle, PROFESSION_PRESETS } from "./presets";
 import { DEFAULT_RESUME_CSV } from "./resume";
+import { migrateLegacyResumeSampleCsv } from "./sample-data";
 
 export type GuestResumeProjectLoad = {
   project: GuestProject;
@@ -16,8 +17,15 @@ export type GuestResumeProjectLoad = {
 };
 
 export function loadGuestResumeProject(id: string): GuestResumeProjectLoad | null {
-  const project = getGuestProject(id);
-  if (!project) return null;
+  const savedProject = getGuestProject(id);
+  if (!savedProject) return null;
+  const project = {
+    ...savedProject,
+    csv: migrateLegacyResumeSampleCsv(savedProject.csv),
+  };
+  if (project.csv !== savedProject.csv) {
+    saveGuestProject({ ...project, updatedAt: new Date().toISOString() });
+  }
 
   const style = restoreResumeStyle(id);
   let parsed: ReturnType<typeof parseResume>;

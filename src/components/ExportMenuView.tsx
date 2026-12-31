@@ -17,6 +17,7 @@ type ExportMenuViewProps = {
   buttonLabel?: string;
   buttonVariant?: ButtonVariant;
   buttonClassName?: string;
+  disabled?: boolean;
 };
 
 export default function ExportMenuView({
@@ -29,6 +30,7 @@ export default function ExportMenuView({
   buttonLabel = "Export",
   buttonVariant = "primary",
   buttonClassName = "",
+  disabled = false,
 }: ExportMenuViewProps) {
   return (
     <Menu>
@@ -45,20 +47,25 @@ export default function ExportMenuView({
         className="z-50 w-[288px] rounded-[12px] border border-line bg-surface p-[6px] shadow-xl [--anchor-gap:6px] focus:outline-none transition duration-100 ease-out data-closed:scale-95 data-closed:opacity-0"
       >
         <MenuItem>
-          <button type="button" className={ITEM} onClick={onDownloadHtml}>
+          <button type="button" disabled={disabled} className={ITEM} onClick={onDownloadHtml}>
             <span className="text-[14px] font-semibold">HTML file</span>
             <span className="text-[12px] text-ink3">Markup with separate asset files · .html</span>
           </button>
         </MenuItem>
         <MenuItem>
-          <button type="button" className={ITEM} onClick={onDownloadCss}>
+          <button type="button" disabled={disabled} className={ITEM} onClick={onDownloadCss}>
             <span className="text-[14px] font-semibold">CSS file</span>
             <span className="text-[12px] text-ink3">Stylesheet referenced by the HTML</span>
           </button>
         </MenuItem>
         {onDownloadJavascript && (
           <MenuItem>
-            <button type="button" className={ITEM} onClick={onDownloadJavascript}>
+            <button
+              type="button"
+              disabled={disabled}
+              className={ITEM}
+              onClick={onDownloadJavascript}
+            >
               <span className="text-[14px] font-semibold">JavaScript file</span>
               <span className="text-[12px] text-ink3">
                 Interactive behavior referenced by the HTML
@@ -67,13 +74,13 @@ export default function ExportMenuView({
           </MenuItem>
         )}
         <MenuItem>
-          <button type="button" className={ITEM} onClick={onDownloadCsv}>
+          <button type="button" disabled={disabled} className={ITEM} onClick={onDownloadCsv}>
             <span className="text-[14px] font-semibold">CSV file</span>
             <span className="text-[12px] text-ink3">Your data as plain text · .csv</span>
           </button>
         </MenuItem>
         <MenuItem>
-          <button type="button" className={ITEM} onClick={onDownloadPdf}>
+          <button type="button" disabled={disabled} className={ITEM} onClick={onDownloadPdf}>
             <span className="text-[14px] font-semibold">PDF</span>
             <span className="text-[12px] text-ink3">Opens print dialog · Save as PDF</span>
           </button>
@@ -82,6 +89,7 @@ export default function ExportMenuView({
         <MenuItem>
           <button
             type="button"
+            disabled={disabled}
             className={`${ITEM} flex-row items-center gap-[8px]`}
             onClick={onCopyHtml}
           >

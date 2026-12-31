@@ -4,6 +4,7 @@ import { ChatInputError, validateMessages, type ChatResult } from "./chat";
 import type { ChatMessage } from "./llm";
 import { validateTailored } from "./tailor";
 import { parseCsv } from "@/lib/csv-parser";
+import { getResumeSampleSections } from "@/lib/resume/sample-data";
 import {
   completeChatMessage,
   finishCreditSession,
@@ -63,6 +64,16 @@ export function makeChatHandler(deps: ChatDeps) {
     }
     if (!csv || csv.length > 100_000)
       return err(400, "BAD_REQUEST", "Provide a resume (projectId or csv, max 100 KB)");
+    const sampleSections = getResumeSampleSections(csv);
+    if (sampleSections.length) {
+      return Response.json(
+        {
+          error: "Replace or clear sample data before using AI chat.",
+          sampleSections,
+        },
+        { status: 422 },
+      );
+    }
 
     let job: { title?: string; text: string } | undefined;
     const jobUrl = str(body.jobUrl),
@@ -198,6 +209,16 @@ export function makeApplyHandler(deps: ApplyDeps) {
       return err(400, "BAD_REQUEST", "Provide projectId and csv");
     const p = await deps.loadProject(user.id, projectId);
     if (!p) return err(404, "NOT_FOUND", "Project not found");
+    const sampleSections = getResumeSampleSections(p.csv);
+    if (sampleSections.length) {
+      return Response.json(
+        {
+          error: "Replace or clear sample data before applying AI changes.",
+          sampleSections,
+        },
+        { status: 422 },
+      );
+    }
     const problem = validateTailored(parseCsv(p.csv), parseCsv(csv));
     if (problem) return err(400, "INVALID_RESUME", `Revision rejected: ${problem}`);
     try {
