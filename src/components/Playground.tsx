@@ -1389,10 +1389,11 @@ export default function Playground({
       const remoteCss = project.css ?? dataRef.current[viewKey].css;
       const remotePhoto = project.photo ?? "";
       const fallbackMatchesRemote =
+        Boolean(pendingFallback) &&
         pendingFallback?.csv === remoteCsv &&
-        pendingFallback.css === remoteCss &&
-        pendingFallback.themeId === project.themeId &&
-        pendingFallback.photo === remotePhoto;
+        pendingFallback?.css === remoteCss &&
+        pendingFallback?.themeId === project.themeId &&
+        pendingFallback?.photo === remotePhoto;
       const shouldRestoreFallback = Boolean(pendingFallback && !fallbackMatchesRemote);
       const canRetryFallback = Boolean(
         shouldRestoreFallback &&
@@ -2535,7 +2536,7 @@ export default function Playground({
     (preset) => preset.title.toLocaleLowerCase() === guestResumeRole?.toLocaleLowerCase(),
   );
   const guestProjectTitle = guestResumeRole
-    ? `${guestResumePreset?.label ?? guestResumeRole.toLocaleLowerCase().replace(/\b[a-z]/g, (letter) => letter.toLocaleUpperCase())} Resume`
+    ? `${guestResumePreset?.label ?? guestResumeRole.toLocaleLowerCase().replace(/\b[a-z]/g, (letter: string) => letter.toLocaleUpperCase())} Resume`
     : "Software Engineer Resume";
   const previewPaperSize = theme?.ats ? "A4" : resumeStyle.paperSize;
   const previewOrientation = theme?.ats ? "portrait" : resumeStyle.orientation;
