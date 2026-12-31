@@ -24,9 +24,11 @@ function getSummary(projects: ResumeProject[]) {
 export default function ProjectsSection({
   projects,
   onChange,
+  onClearSample,
 }: {
   projects: ResumeProject[];
   onChange: (projects: ResumeProject[]) => void;
+  onClearSample?: () => void;
 }) {
   function updateProject(index: number, patch: Partial<ResumeProject>) {
     onChange(
@@ -35,13 +37,23 @@ export default function ProjectsSection({
   }
 
   return (
-    <SectionCard title="Projects" summary={getSummary(projects)}>
+    <SectionCard
+      title="Projects"
+      summary={getSummary(projects)}
+      sample={projects.some((item) => Object.keys(item.sampleFields ?? {}).length > 0)}
+      onClearSample={onClearSample}
+    >
       <div className="space-y-[10px]">
         {projects.map((project, index) => (
           <article
             key={project.id}
             className="grid gap-x-3 gap-y-2 border-b border-[#eeeeee] pb-4 sm:grid-cols-2"
           >
+            {Object.keys(project.sampleFields ?? {}).length > 0 && (
+              <p className="text-xs font-semibold text-amber-900 sm:col-span-2">
+                Sample data entry
+              </p>
+            )}
             <input
               aria-label="Project name"
               className={fieldClass}

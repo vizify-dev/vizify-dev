@@ -19,9 +19,11 @@ function getSummary(certifications: ResumeCertification[]) {
 export default function CertificationsSection({
   certifications,
   onChange,
+  onClearSample,
 }: {
   certifications: ResumeCertification[];
   onChange: (certifications: ResumeCertification[]) => void;
+  onClearSample?: () => void;
 }) {
   function updateCertification(index: number, patch: Partial<ResumeCertification>) {
     onChange(
@@ -30,10 +32,21 @@ export default function CertificationsSection({
   }
 
   return (
-    <SectionCard title="Certifications" summary={getSummary(certifications)}>
+    <SectionCard
+      title="Certifications"
+      summary={getSummary(certifications)}
+      sample={certifications.some((item) => Object.keys(item.sampleFields ?? {}).length > 0)}
+      onClearSample={onClearSample}
+    >
       <div className="space-y-[10px]">
         {certifications.map((item, index) => (
-          <article key={item.id} className="flex items-end gap-3 border-b border-[#eeeeee] pb-4">
+          <article
+            key={item.id}
+            className="grid grid-cols-[minmax(0,1fr)_5.5rem_2.25rem] items-end gap-2 border-b border-[#eeeeee] pb-4"
+          >
+            {Object.keys(item.sampleFields ?? {}).length > 0 && (
+              <p className="text-xs font-semibold text-amber-900">Sample data entry</p>
+            )}
             <input
               aria-label="Certification name"
               className={fieldClass}
@@ -43,7 +56,7 @@ export default function CertificationsSection({
             />
             <input
               aria-label="Year"
-              className={`${fieldClass} w-24 shrink-0`}
+              className={fieldClass}
               value={item.date}
               placeholder="Year"
               onChange={(event) => updateCertification(index, { date: event.target.value })}
@@ -71,7 +84,7 @@ export default function CertificationsSection({
       </div>
       <button
         type="button"
-        className="mt-[12px] rounded-[7px] border border-line px-[11px] py-[7px] text-sm font-semibold text-ink hover:bg-sunken"
+        className="mt-[12px] inline-flex items-center gap-2 whitespace-nowrap rounded-[7px] border border-line px-[11px] py-[7px] text-sm font-semibold text-ink hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1]"
         onClick={() =>
           onChange([
             ...certifications,
@@ -89,7 +102,7 @@ export default function CertificationsSection({
       >
         <svg
           aria-hidden="true"
-          className="size-4"
+          className="size-4 shrink-0"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"

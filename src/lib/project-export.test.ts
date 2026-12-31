@@ -41,14 +41,20 @@ Name,Priya Nair,Data Analyst,,`,
       buildProjectExportDocument(
         {
           view: "resume",
-          csv: "resume csv",
+          csv: `section,title,subtitle,date,details
+Name,Unique Candidate 3947,Product Designer 3947,,`,
           css: "saved css",
           photo: "photo",
         },
         "default css",
       ),
     ).toBe("resume html");
-    expect(builders.resume).toHaveBeenCalledWith("resume csv", "saved css", "photo");
+    expect(builders.resume).toHaveBeenCalledWith(
+      `section,title,subtitle,date,details
+Name,Unique Candidate 3947,Product Designer 3947,,`,
+      "saved css",
+      "photo",
+    );
   });
 
   it("builds exports for every supported non-resume view", () => {

@@ -4,6 +4,8 @@ import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { useEffect, useRef, useState } from "react";
 import {
   replaceResumeText,
+  clearChangedResumeSampleFields,
+  clearResumeSampleSection,
   type NormalizedResumeStyleSettings,
   type ResumeData,
 } from "@/lib/resume/form";
@@ -161,9 +163,17 @@ export default function SimpleResumeForm({
         : `Replaced ${result.count} ${result.count === 1 ? "match" : "matches"}.`,
     );
     if (result.count > 0) {
-      onChange(result.data);
+      updateResume(result.data);
       searchCursorRef.current = null;
     }
+  }
+
+  function updateResume(next: ResumeData) {
+    onChange(clearChangedResumeSampleFields(data, next));
+  }
+
+  function clearSample(section: string) {
+    onChange(clearResumeSampleSection(data, section));
   }
 
   return (
@@ -316,36 +326,87 @@ export default function SimpleResumeForm({
             </span>
           </p>
         </section>
-        <div data-resume-section="about">
-          <AboutSection data={data} onChange={onChange} />
+        <div id="resume-sample-about" data-resume-section="about">
+          <AboutSection data={data} onChange={updateResume} />
         </div>
-        <div data-resume-section="experience">
-          <ExperienceSection jobs={data.jobs} onChange={(jobs) => onChange({ ...data, jobs })} />
+        <div id="resume-sample-experience" data-resume-section="experience">
+          <ExperienceSection
+            jobs={data.jobs}
+            onChange={(jobs) => updateResume({ ...data, jobs })}
+            onClearSample={() => clearSample("experience")}
+          />
         </div>
-        <div data-resume-section="skills">
+        <div id="resume-sample-skills" data-resume-section="skills">
           <SkillsSection
             skills={data.skills}
-            onChange={(skills) => onChange({ ...data, skills })}
+            onChange={(skills) => updateResume({ ...data, skills })}
+            sample={Boolean(data.sampleSkills)}
+            onClearSample={() => clearSample("skills")}
           />
         </div>
-        <div data-resume-section="projects">
+        <div id="resume-sample-projects" data-resume-section="projects">
           <ProjectsSection
             projects={data.projects}
-            onChange={(projects) => onChange({ ...data, projects })}
+            onChange={(projects) => updateResume({ ...data, projects })}
+            onClearSample={() => clearSample("projects")}
           />
         </div>
-        <div data-resume-section="education">
+        <div id="resume-sample-education" data-resume-section="education">
           <EducationSection
             education={data.education}
-            onChange={(education) => onChange({ ...data, education })}
+            onChange={(education) => updateResume({ ...data, education })}
+            onClearSample={() => clearSample("education")}
           />
         </div>
-        <div data-resume-section="certifications">
+        <div id="resume-sample-certifications" data-resume-section="certifications">
           <CertificationsSection
             certifications={data.certifications}
-            onChange={(certifications) => onChange({ ...data, certifications })}
+            onChange={(certifications) => updateResume({ ...data, certifications })}
+            onClearSample={() => clearSample("certifications")}
           />
         </div>
+        {Array.from(new Set(data.otherSampleRows.map((entry) => entry.section))).map((section) => (
+          <section
+            key={section}
+            id={`resume-sample-${section
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-|-$/g, "")}`}
+            className="rounded-xl border border-amber-300 bg-amber-50 p-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="rounded-full bg-amber-200 px-2 py-1 text-[11px] font-semibold text-amber-950">
+                  Sample data
+                </span>
+                <h3 className="mt-2 text-sm font-semibold text-amber-950">{section || "Other"}</h3>
+                <ul className="mt-2 space-y-2 text-xs text-amber-950">
+                  {data.otherSampleRows
+                    .filter((entry) => entry.section === section)
+                    .map((entry) => (
+                      <li key={entry.sourceIndex}>
+                        {Object.keys(entry.sampleFields)
+                          .map(
+                            (column) =>
+                              data.sourceRows[0]?.[Number(column)] &&
+                              data.sourceRows[entry.sourceIndex]?.[Number(column)],
+                          )
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </li>
+                    ))}
+                </ul>
+              </div>
+              <button
+                type="button"
+                className="shrink-0 rounded-lg border border-amber-500 px-3 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+                onClick={() => clearSample(section)}
+              >
+                Clear sample
+              </button>
+            </div>
+          </section>
+        ))}
         <div className="flex items-center justify-between gap-3 px-1 pb-1">
           <p className="text-[12px] text-[#757575]">
             Your changes appear in the preview instantly.

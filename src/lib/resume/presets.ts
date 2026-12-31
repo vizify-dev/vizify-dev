@@ -2,6 +2,7 @@ import { parseCsv } from "../csv-parser";
 import { toCsv as serializeRows } from "../csv-serialize";
 import {
   DEFAULT_RESUME_STYLE,
+  markResumeSampleCsv,
   normalizeResumeStyle,
   parseResume,
   toCsv,
@@ -596,5 +597,5 @@ function createCsv(preset: ProfessionPresetDefinition): string {
 
 export const PROFESSION_PRESETS: ProfessionPreset[] = definitions.map((preset) => ({
   ...preset,
-  csv: createCsv(preset),
+  csv: markResumeSampleCsv(createCsv(preset)),
 }));

@@ -1,6 +1,7 @@
 import { LEGACY_SAMPLE_UIUX, SAMPLE_EXECUTIVE } from "./resume-samples";
 import { PROFESSION_PRESETS } from "./presets";
 import { ATS_THEME_DEFS } from "./ats-templates";
+import { hasResumeSampleMarker } from "./form";
 
 export type ResumeTemplateCategory =
   "engineering" | "students" | "data-ai" | "product-design" | "business-finance";
@@ -89,6 +90,7 @@ export function resolveResumeThemeCss(
 
 /** True while the editor still holds one of our demo datasets (so swapping in another one is safe). */
 export const isResumeSample = (csv: string) =>
+  hasResumeSampleMarker(csv) ||
   csv === LEGACY_SAMPLE_UIUX ||
   csv === LEGACY_DEFAULT_BASE_CSV ||
   csv === LEGACY_DEFAULT_RESUME_CSV ||

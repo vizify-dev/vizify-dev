@@ -16,9 +16,11 @@ function summarize(jobs: ResumeJob[]) {
 export default function ExperienceSection({
   jobs,
   onChange,
+  onClearSample,
 }: {
   jobs: ResumeJob[];
   onChange: (jobs: ResumeJob[]) => void;
+  onClearSample?: () => void;
 }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [achievementDrafts, setAchievementDrafts] = useState<Record<string, string>>({});
@@ -106,9 +108,17 @@ export default function ExperienceSection({
     : [];
 
   return (
-    <SectionCard title="Experience" summary={summarize(jobs)}>
+    <SectionCard
+      title="Experience"
+      summary={summarize(jobs)}
+      sample={jobs.some((item) => Object.keys(item.sampleFields ?? {}).length > 0)}
+      onClearSample={onClearSample}
+    >
       {job && (
         <>
+          {Object.keys(job.sampleFields ?? {}).length > 0 && (
+            <p className="text-xs font-semibold text-amber-900">Sample data entry</p>
+          )}
           <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
             <label className={labelClass}>
               Job title

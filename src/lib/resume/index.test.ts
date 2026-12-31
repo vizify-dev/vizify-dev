@@ -81,13 +81,14 @@ describe("resume themes", () => {
   it("starts with the Software Engineer profession template", () => {
     const rows = parseCsv(DEFAULT_RESUME_CSV);
 
-    expect(rows.find(([section]) => section === "Name")).toEqual([
+    expect(rows.find(([section]) => section === "Name")?.slice(0, 5)).toEqual([
       "Name",
       "Alex Morgan",
       "SOFTWARE ENGINEER",
       "",
       "",
     ]);
+    expect(rows[0]).toContain("__vizify_sample_fields__");
     expect(
       rows.some(
         ([section, role, company]) =>

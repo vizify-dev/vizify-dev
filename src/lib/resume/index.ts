@@ -3,6 +3,7 @@ import RESUME_TEMPLATES_HTML from "./templates.html";
 import { readWideResumeRows, type ResumeRow } from "./wide-format";
 import { safePhotoSrc } from "./photo";
 import { withResumeHeader } from "./normalize";
+import { hasResumeSampleMarker } from "./form";
 const COLS = ["section", "title", "subtitle", "date", "details"] as const;
 type Col = (typeof COLS)[number];
 type Row = ResumeRow & { sourceIndex?: number };
@@ -1450,11 +1451,14 @@ export function buildResumeDocument(
   fallbackPhoto = "",
 ): string {
   const safeCss = css.replace(/<\/style/gi, "<\\/style");
+  const sampleNotice = hasResumeSampleMarker(csv)
+    ? '<div role="status" style="margin:12px auto;max-width:680px;padding:8px 12px;border:1px solid #d97706;border-radius:8px;background:#fffbeb;color:#78350f;font:600 12px Arial,sans-serif;text-align:center">Sample data — replace or clear this content before exporting or applying.</div>'
+    : "";
   return render("document", {
     RESUME_CSS: `${safeCss}\n${CATEGORIZED_SKILLS_CSS}`,
     FONT_STYLESHEET: layout === "ats" ? "" : `<link rel="stylesheet" href="${RESUME_FONTS_URL}">`,
     LAYOUT: layout ?? "",
-    RESUME: resumeToHtml(csv, photo, layout, fallbackPhoto),
+    RESUME: `${sampleNotice}${resumeToHtml(csv, photo, layout, fallbackPhoto)}`,
     PREVIEW_SCRIPT: "",
   });
 }

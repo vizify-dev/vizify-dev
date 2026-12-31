@@ -39,6 +39,7 @@ import SimpleResumeForm from "@/components/SimpleResumeForm";
 import SectionsPanel from "@/components/simple-resume/SectionsPanel";
 import { AiResumeHelper, AtsObserverPanel } from "@/components/simple-resume/ResumeToolsPanels";
 import GuidedTailorPanel from "@/components/simple-resume/GuidedTailorPanel";
+import SampleDataNotice from "@/components/simple-resume/SampleDataNotice";
 import ResumePdfSuccessPrompt, {
   useFirstResumePdfPrompt,
 } from "@/components/ResumePdfSuccessPrompt";
@@ -47,6 +48,7 @@ import AdvancedPanel from "@/components/simple-resume/AdvancedPanel";
 import { useUser } from "@/app/hooks/useUser";
 import { DEFAULT_CSV } from "@/lib/table/defaults";
 import { fileToPhoto } from "@/lib/resume/photo";
+import { splitResumeTextElementsIntoLines } from "@/lib/resume/pdf-text-lines";
 import { buildDocument } from "@/lib/table/preview";
 import { buildResumeDocument, buildResumePreviewDocument, resumeToHtml } from "@/lib/resume";
 import { parseCsv } from "@/lib/csv-parser";
@@ -70,6 +72,12 @@ import { importResumeFile } from "@/lib/resume/import-file";
 import type { ResumeDocument } from "@/lib/resume/resume-document";
 import { blueprintToCsv, getBlueprintById, getBlueprintThemeId } from "@/lib/resume/blueprints";
 import { loadGuestResumeProject } from "@/lib/resume/guest-project-recovery";
+import {
+  getResumeSampleSections,
+  migrateLegacyResumeSampleCsv,
+  parseResumeWithSampleStatus,
+  resumeCsvForTemplateSwitch,
+} from "@/lib/resume/sample-data";
 import { guestProjectLimitSignInHref } from "@/lib/guest-project-limit";
 import {
   getOriginalResumeDocument,
@@ -82,6 +90,7 @@ import {
 } from "@/lib/resume/original-pdf-storage";
 import {
   parseResume,
+  clearChangedResumeSampleFields,
   ResumeCsvError,
   toCsv,
   applyResumeStyle,
@@ -101,7 +110,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   DEFAULT_RESUME_CSV,
   DEFAULT_RESUME_THEME_ID,
-  isResumeSample,
   resolveResumeThemeCss,
   type ThemeOption,
 } from "@/lib/resume/resume";
@@ -153,6 +161,93 @@ import { cardsThemeOptions, migrateLegacyCardsThemeCss } from "@/lib/cards/theme
 import { buildCertificatesDocument } from "@/lib/certificates/render";
 import { CERTIFICATES_CSV } from "@/lib/certificates/sample";
 import { certificatesThemeOptions } from "@/lib/certificates/themes";
+
+function updateUploadedResumeText(
+  document: ResumeDocument,
+  previousCsv: string,
+  nextCsv: string,
+): ResumeDocument | null {
+  const previousRows = parseCsv(previousCsv);
+  const nextRows = parseCsv(nextCsv);
+  const previousHeader = previousRows[0]?.map((column) => column.trim().toLowerCase());
+  const nextHeader = nextRows[0]?.map((column) => column.trim().toLowerCase());
+  if (!previousHeader?.length || !nextHeader || previousHeader.join("|") !== nextHeader.join("|")) {
+    return null;
+  }
+
+  const lineDocument = splitResumeTextElementsIntoLines(document);
+  if (!lineDocument) return null;
+  const replacements = new Map<string, string>();
+  const normalize = (value: string) => value.trim().replace(/\s+/g, " ");
+  const sectionColumn = previousHeader.indexOf("section");
+  const detailsColumn = previousHeader.indexOf("details");
+
+  for (let rowIndex = 1; rowIndex < Math.min(previousRows.length, nextRows.length); rowIndex += 1) {
+    const previousRow = previousRows[rowIndex] ?? [];
+    const nextRow = nextRows[rowIndex] ?? [];
+    if (previousRow.length !== nextRow.length) continue;
+
+    for (let columnIndex = 0; columnIndex < previousHeader.length; columnIndex += 1) {
+      const previousValue = previousRow[columnIndex] ?? "";
+      const nextValue = nextRow[columnIndex] ?? "";
+      if (previousValue === nextValue) continue;
+      if (
+        columnIndex === detailsColumn &&
+        sectionColumn >= 0 &&
+        /skill/i.test(previousRow[sectionColumn] ?? "")
+      ) {
+        const withoutGroupLabels = (value: string) =>
+          value
+            .split("|")
+            .filter((skill) => !skill.trim().endsWith(":"))
+            .map(normalize)
+            .join("|");
+        if (withoutGroupLabels(previousValue) === withoutGroupLabels(nextValue)) continue;
+      }
+      const previousText = normalize(previousValue);
+      if (!previousText) continue;
+
+      const matches = lineDocument.pages.flatMap((page) =>
+        page.elements.filter(
+          (element) =>
+            element.type === "text" &&
+            normalize(element.text) === previousText &&
+            !replacements.has(element.id),
+        ),
+      );
+      if (matches.length !== 1 || matches[0]?.type !== "text") continue;
+      replacements.set(matches[0].id, nextValue);
+    }
+  }
+
+  if (!replacements.size) return lineDocument;
+  return {
+    ...lineDocument,
+    pages: lineDocument.pages.map((page) => ({
+      ...page,
+      elements: page.elements.map((element) => {
+        const replacement = element.type === "text" ? replacements.get(element.id) : undefined;
+        if (element.type !== "text" || replacement === undefined) return element;
+        const run = element.runs[0];
+        return {
+          ...element,
+          text: replacement,
+          runs: [
+            {
+              text: replacement,
+              bounds: element.bounds,
+              fontFamily: run?.fontFamily ?? element.fontFamily,
+              fontSize: run?.fontSize ?? element.fontSize,
+              fontWeight: run?.fontWeight ?? element.fontWeight,
+              italic: run?.italic ?? false,
+              color: run?.color ?? element.color,
+            },
+          ],
+        };
+      }),
+    })),
+  };
+}
 
 const CSV_ACCEPT = ".csv,text/csv,text/plain";
 const RESUME_DOCUMENT_ACCEPT =
@@ -358,7 +453,10 @@ function createInitialWork(
   const work: Work = {
     table: { csv: DEFAULT_CSV, css: themes[0]?.css ?? "" },
     resume: {
-      csv: project?.view === "resume" ? (project.csv ?? EMPTY_RESUME_CSV) : DEFAULT_RESUME_CSV,
+      csv:
+        project?.view === "resume"
+          ? migrateLegacyResumeSampleCsv(project.csv ?? EMPTY_RESUME_CSV)
+          : DEFAULT_RESUME_CSV,
       css: defaultResumeTheme?.css ?? "",
     },
     idcard: {
@@ -373,7 +471,10 @@ function createInitialWork(
   if (project) {
     const previous = work[project.view];
     work[project.view] = {
-      csv: project.csv ?? previous.csv,
+      csv:
+        project.view === "resume"
+          ? migrateLegacyResumeSampleCsv(project.csv ?? previous.csv)
+          : (project.csv ?? previous.csv),
       css:
         project.view === "resume"
           ? resolveResumeThemeCss(resumeThemes, project.themeId, project.css ?? previous.css)
@@ -851,7 +952,7 @@ export default function Playground({
     if (view !== "resume") return null;
     try {
       const formCsv = inlineEditDraft.length ? updateResumeCsvFields(csv, inlineEditDraft) : csv;
-      return { data: parseResume(formCsv, { preserveWhitespace: true }), error: "" };
+      return { data: parseResumeWithSampleStatus(formCsv), error: "" };
     } catch (error) {
       return {
         data: null,
@@ -860,6 +961,11 @@ export default function Playground({
       };
     }
   }, [csv, inlineEditDraft, view]);
+  const sampleSections = useMemo(
+    () => (view === "resume" && parsedResume?.data ? getResumeSampleSections(resumeCsv) : []),
+    [parsedResume, resumeCsv, view],
+  );
+  const sampleDataBlocksExport = view === "resume" && sampleSections.length > 0;
   const csvPhoto = useMemo(
     () =>
       parseCsv(resumeCsv)
@@ -983,7 +1089,7 @@ export default function Playground({
             current.table.css,
         },
         resume: {
-          csv: saved.work.resume?.csv ?? current.resume.csv,
+          csv: migrateLegacyResumeSampleCsv(saved.work.resume?.csv ?? current.resume.csv),
           css:
             resolveResumeThemeCss(
               resumeThemes,
@@ -1277,7 +1383,9 @@ export default function Playground({
       const viewKey = project.view;
       const savedFallback = getCloudSaveFallback(project.id);
       const pendingFallback = savedFallback?.view === viewKey ? savedFallback : null;
-      const remoteCsv = project.csv ?? dataRef.current[viewKey].csv;
+      const remoteCsvRaw = project.csv ?? dataRef.current[viewKey].csv;
+      const remoteCsv =
+        viewKey === "resume" ? migrateLegacyResumeSampleCsv(remoteCsvRaw) : remoteCsvRaw;
       const remoteCss = project.css ?? dataRef.current[viewKey].css;
       const remotePhoto = project.photo ?? "";
       const fallbackMatchesRemote =
@@ -1300,7 +1408,14 @@ export default function Playground({
         const next = {
           ...d,
           [viewKey]: {
-            csv: shouldRestoreFallback ? pendingFallback!.csv : remoteCsv,
+            csv:
+              viewKey === "resume"
+                ? migrateLegacyResumeSampleCsv(
+                    shouldRestoreFallback ? pendingFallback!.csv : remoteCsv,
+                  )
+                : shouldRestoreFallback
+                  ? pendingFallback!.csv
+                  : remoteCsv,
             css:
               viewKey === "resume"
                 ? resolveResumeThemeCss(
@@ -1794,9 +1909,6 @@ export default function Playground({
 
   function update(field: "csv" | "css", value: string) {
     if (!loaded || (requestedProjectId && !cloudReady)) return;
-    if (view === "resume" && originalPdfFile && !importingPdfRef.current) {
-      setShowOriginalPdf(false);
-    }
     if (field === "csv" && view === "resume" && !applyingResumeHistoryRef.current) {
       resumeHistoryRef.current = { past: [], future: [] };
     }
@@ -1804,15 +1916,44 @@ export default function Playground({
     dirty.current[view] = true;
     revisions.current[view] = (revisions.current[view] ?? 0) + 1;
     setStatus("idle");
+    let updatedValue = value;
+    if (field === "csv" && view === "resume") {
+      try {
+        const previousResume = parseResumeWithSampleStatus(dataRef.current.resume.csv);
+        const editedResume = parseResumeWithSampleStatus(value);
+        if (
+          getResumeSampleSections(dataRef.current.resume.csv).length ||
+          getResumeSampleSections(value).length
+        ) {
+          updatedValue = toCsv(clearChangedResumeSampleFields(previousResume, editedResume));
+        }
+      } catch (error) {
+        if (!(error instanceof ResumeCsvError)) throw error;
+      }
+    }
     const next = {
       ...dataRef.current,
-      [view]: { ...dataRef.current[view], [field]: value },
+      [view]: { ...dataRef.current[view], [field]: updatedValue },
     };
     dataRef.current = next;
     setData(next);
   }
 
   const setCsv = (value: string) => update("csv", value);
+  const setCsvFromQuickForm = (value: string) => {
+    if (view === "resume" && originalPdfFile) {
+      if (originalResumeDocument) {
+        const updatedDocument = updateUploadedResumeText(
+          originalResumeDocument,
+          dataRef.current.resume.csv,
+          value,
+        );
+        if (updatedDocument) onOriginalResumeDocumentChange(updatedDocument);
+      }
+      setShowOriginalPdf(true);
+    }
+    setCsv(value);
+  };
   const setCss = (value: string) => update("css", value);
   const onCsvChange = setCsv;
   const onCssChange = (value: string) => {
@@ -1842,7 +1983,6 @@ export default function Playground({
     if (!preset) return false;
 
     setCandidateIndex(0);
-    onCsvChange(preset.csv);
     updateResumeStyle(getProfessionResumeStyle(preset, resumeStyle));
     return true;
   }
@@ -1873,7 +2013,8 @@ export default function Playground({
     }
 
     const selectedTheme = resumeThemes.find((theme) => theme.id === getBlueprintThemeId(blueprint));
-    const nextCsv = blueprintToCsv(blueprint);
+    const currentCsv = dataRef.current.resume.csv;
+    const nextCsv = resumeCsvForTemplateSwitch(currentCsv, blueprintToCsv(blueprint));
     const nextCss = selectedTheme?.css ?? dataRef.current.resume.css;
     const next = {
       ...dataRef.current,
@@ -2106,7 +2247,6 @@ export default function Playground({
     const selected = resumeThemes.find((item) => item.id === themeId);
     if (!selected) return;
     setCss(selected.css);
-    if (selected.sample && isResumeSample(csv)) setCsv(selected.sample);
     if (clearCustomCss && resumeStyle.customCss) {
       updateResumeStyle({ ...resumeStyle, customCss: "" });
     }
@@ -3314,6 +3454,20 @@ export default function Playground({
               disabled={isParsingResume}
               onChange={onUpload}
             />
+            {sampleDataBlocksExport && (
+              <div className="w-full basis-full">
+                <SampleDataNotice
+                  sections={sampleSections}
+                  editHref={
+                    requestedProjectId
+                      ? `/editor/${encodeURIComponent(requestedProjectId)}`
+                      : requestedGuestProjectId
+                        ? `/editor?guestProject=${encodeURIComponent(requestedGuestProjectId)}`
+                        : "/editor"
+                  }
+                />
+              </div>
+            )}
             <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-1 overflow-visible sm:justify-end sm:gap-2 lg:w-auto">
               {guestResumeMode && status === "saved" ? (
                 <Link
@@ -3404,18 +3558,22 @@ export default function Playground({
               )}
               <button
                 type="button"
+                disabled={sampleDataBlocksExport}
                 onClick={() =>
+                  !sampleDataBlocksExport &&
                   download(staticDoc(), "text/html;charset=utf-8", `vizify-${view}.html`)
                 }
-                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-[8px] border border-white/15 px-3 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/10 hover:text-white"
+                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-[8px] border border-white/15 px-3 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span aria-hidden="true">▧</span>
                 HTML
               </button>
               <Button
                 variant="outline"
+                disabled={sampleDataBlocksExport}
                 className="!h-11 !min-w-[150px] !shrink-0 !justify-center !gap-2 !rounded-[10px] !border-[#e2e2e2] !bg-white !px-5 !text-[14px] !font-semibold !text-[#111111] transition-colors hover:!bg-[#ededed]"
                 onClick={() =>
+                  !sampleDataBlocksExport &&
                   printHtml(staticDoc(), {
                     fitResumeToPage: view === "resume",
                     fitTableWidth: view === "table",
@@ -3435,6 +3593,14 @@ export default function Playground({
                     html={doc}
                     csv={csv}
                     staticHtml={staticDoc()}
+                    sampleSections={view === "resume" ? sampleSections : []}
+                    editHref={
+                      requestedProjectId
+                        ? `/editor/${encodeURIComponent(requestedProjectId)}`
+                        : requestedGuestProjectId
+                          ? `/editor?guestProject=${encodeURIComponent(requestedGuestProjectId)}`
+                          : "/editor"
+                    }
                     pdfFilename={resumePdfFilename}
                     onResumePdfPrintClosed={resumePdfPrompt.afterPrintClosed}
                     buttonLabel="More"
@@ -3808,7 +3974,7 @@ export default function Playground({
                 parsedResume?.data ? (
                   <SimpleResumeForm
                     data={parsedResume.data}
-                    onChange={(next) => setCsv(toCsv(next))}
+                    onChange={(next) => setCsvFromQuickForm(toCsv(next))}
                     onProfessionChange={applyProfession}
                     onManageSections={() => setBuilderSection("sections")}
                     style={resumeStyle}
@@ -3959,10 +4125,6 @@ export default function Playground({
 
                           if (view === "resume") chooseResumeTheme(id, true);
                           else setCss(nextTheme.css);
-
-                          if (view === "resume" && nextTheme.sample && isResumeSample(csv)) {
-                            setCsv(nextTheme.sample);
-                          }
                         }}
                         options={[
                           ...themeList.map((t) => ({

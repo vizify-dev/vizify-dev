@@ -1,5 +1,6 @@
 import { fetchJobPage, JobFetchError } from "./job-fetch";
 import { tailorResume, TailorError, type TailorResult } from "./tailor";
+import { getResumeSampleSections } from "@/lib/resume/sample-data";
 
 export type SavedVersion = { id: string; name: string };
 export type Project = { name: string; csv: string; css: string; theme_id: string | null };
@@ -63,6 +64,16 @@ export function makeTailorHandler(deps: TailorDeps) {
     }
     if (!csv || csv.length > 100_000)
       return err(400, "BAD_REQUEST", "Provide a resume CSV (max 100 KB)");
+    const sampleSections = getResumeSampleSections(csv);
+    if (sampleSections.length) {
+      return Response.json(
+        {
+          error: "Replace or clear sample data before tailoring this resume.",
+          sampleSections,
+        },
+        { status: 422 },
+      );
+    }
     const jobUrl = str(body.jobUrl),
       jobText = str(body.jobText);
     if (!jobUrl && !jobText) return err(400, "BAD_REQUEST", "Provide jobUrl or jobText");

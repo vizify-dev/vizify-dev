@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { ResumeData } from "@/lib/resume/form";
 import SectionCard from "./SectionCard";
 import { fieldClass, labelClass, textAreaClass } from "./fieldStyles";
+import { clearResumeSampleSection } from "@/lib/resume/form";
 
 function useFieldDraft(value: string) {
   const [draft, setDraft] = useState({ source: value, value });
@@ -13,13 +14,21 @@ function useFieldDraft(value: string) {
   ] as const;
 }
 
-function EmailField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function EmailField({
+  value,
+  onChange,
+  sample = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  sample?: boolean;
+}) {
   const [draft, setDraft] = useFieldDraft(value);
   const [error, setError] = useState("");
 
   return (
     <label className={labelClass}>
-      Email
+      Email {sample && <SampleMark />}
       <input
         className={fieldClass}
         type="email"
@@ -50,18 +59,20 @@ function LinkField({
   value,
   placeholder,
   onChange,
+  sample = false,
 }: {
   label: string;
   value: string;
   placeholder: string;
   onChange: (value: string) => void;
+  sample?: boolean;
 }) {
   const [draft, setDraft] = useFieldDraft(value);
   const [error, setError] = useState("");
 
   return (
     <label className={labelClass}>
-      {label}
+      {label} {sample && <SampleMark />}
       <input
         className={fieldClass}
         value={draft}
@@ -84,6 +95,14 @@ function LinkField({
   );
 }
 
+function SampleMark() {
+  return (
+    <span className="ml-1 inline-flex rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold text-amber-900">
+      Sample
+    </span>
+  );
+}
+
 export default function AboutSection({
   data,
   onChange,
@@ -96,9 +115,10 @@ export default function AboutSection({
     .map((value) => value.trim())
     .filter(Boolean)
     .join(" · ");
-  const complete = [profile.name, profile.title, profile.email, profile.location].every((value) =>
-    value.trim(),
-  );
+  const complete =
+    [profile.name, profile.title, profile.email, profile.location].every((value) => value.trim()) &&
+    !Object.keys(profile.sampleFields ?? {}).length;
+  const sample = Boolean(Object.keys(profile.sampleFields ?? {}).length);
   const updateProfile = (field: keyof ResumeData["profile"], value: string) => {
     onChange({ ...data, profile: { ...profile, [field]: value } });
   };
@@ -107,12 +127,14 @@ export default function AboutSection({
     <SectionCard
       title="About you"
       summary={summary}
-      status={complete ? "Complete" : "In progress"}
+      status={sample ? "In progress" : complete ? "Complete" : "In progress"}
+      sample={sample}
+      onClearSample={() => onChange(clearResumeSampleSection(data, "about"))}
       defaultOpen
     >
       <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
         <label className={labelClass}>
-          Full name
+          Full name {profile.sampleFields?.name && <SampleMark />}
           <input
             className={fieldClass}
             value={profile.name}
@@ -121,7 +143,7 @@ export default function AboutSection({
           />
         </label>
         <label className={labelClass}>
-          Role headline
+          Role headline {profile.sampleFields?.title && <SampleMark />}
           <input
             className={fieldClass}
             value={profile.title}
@@ -130,7 +152,7 @@ export default function AboutSection({
           />
         </label>
         <label className={labelClass}>
-          Location
+          Location {profile.sampleFields?.location && <SampleMark />}
           <input
             className={fieldClass}
             value={profile.location}
@@ -138,21 +160,27 @@ export default function AboutSection({
             onChange={(event) => updateProfile("location", event.target.value)}
           />
         </label>
-        <EmailField value={profile.email} onChange={(value) => updateProfile("email", value)} />
+        <EmailField
+          value={profile.email}
+          sample={Boolean(profile.sampleFields?.email)}
+          onChange={(value) => updateProfile("email", value)}
+        />
         <LinkField
           label="GitHub or portfolio"
           value={profile.website}
           placeholder="github.com/you"
+          sample={Boolean(profile.sampleFields?.website)}
           onChange={(value) => updateProfile("website", value)}
         />
         <LinkField
           label="LinkedIn"
           value={profile.linkedin}
           placeholder="linkedin.com/in/you"
+          sample={Boolean(profile.sampleFields?.linkedin)}
           onChange={(value) => updateProfile("linkedin", value)}
         />
         <label className={`${labelClass} sm:col-span-2`}>
-          Profile introduction
+          Profile introduction {profile.sampleFields?.summary && <SampleMark />}
           <textarea
             className={`${textAreaClass} min-h-[90px] resize-y`}
             value={profile.summary}
