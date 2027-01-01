@@ -42,11 +42,17 @@ const siteStructuredData = {
 export const HOMEPAGE_CANONICAL = "https://www.vizify.dev/";
 
 export const metadata: Metadata = {
-  title: "Vizify: Resume Builder, ATS Checker & Job Tracker",
+  title: { absolute: "Free Resume Builder | Vizify" },
+  description:
+    "Build a resume in Vizify with guided editing, profession-specific starting points, customizable styles, live preview, and PDF or HTML export in one browser-first workspace.",
+  alternates: { canonical: HOMEPAGE_CANONICAL },
   openGraph: {
-    title: "Vizify: Resume Builder, ATS Checker & Job Tracker",
+    type: "website",
+    siteName: "Vizify",
+    title: "Free Resume Builder | Vizify",
     description:
-      "Build an ATS-friendly resume, tailor it to any job and track applications. 17 templates, PDF export, free to start, no signup needed.",
+      "Build a resume in Vizify with guided editing, profession-specific starting points, customizable styles, live preview, and PDF or HTML export in one browser-first workspace.",
+    url: HOMEPAGE_CANONICAL,
     images: [
       {
         url: "/homepage-social-preview.jpg",
@@ -59,9 +65,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Vizify: Resume Builder, ATS Checker & Job Tracker",
+    title: "Free Resume Builder | Vizify",
     description:
-      "Build an ATS-friendly resume, tailor it to any job and track applications. 17 templates, PDF export, free to start, no signup needed.",
+      "Build a resume in Vizify with guided editing, profession-specific starting points, customizable styles, live preview, and PDF or HTML export in one browser-first workspace.",
     images: ["/homepage-social-preview.jpg"],
   },
 };
@@ -69,8 +75,6 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <>
-      <link rel="canonical" href={HOMEPAGE_CANONICAL} />
-      <meta property="og:url" content={HOMEPAGE_CANONICAL} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion, useScroll, useSpring } from "motion/react";
 import {
@@ -2599,6 +2600,35 @@ export function VizifyHome({
                   Workspace
                 </h4>
                 <ul className="mt-3.5 space-y-2 text-[14px]">
+                  <li>
+                    <Link href="/ai-resume-tailor" className="hover:text-white transition-colors">
+                      AI Resume Tailor
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/job-application-tracker"
+                      className="hover:text-white transition-colors"
+                    >
+                      Job Application Tracker
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/templates/software-engineer"
+                      className="hover:text-white transition-colors"
+                    >
+                      Software Engineer resume template
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/templates/data-analyst"
+                      className="hover:text-white transition-colors"
+                    >
+                      Data Analyst resume template
+                    </Link>
+                  </li>
                   {[
                     { label: "Vizify Studio", view: "studio" as VizifyView },
                     { label: `${templateCount} Templates`, view: "templates" as VizifyView },

@@ -10,8 +10,10 @@ import { getEditorThemes } from "@/lib/editor-themes";
 import { DEFAULT_RESUME_THEME_ID, resolveResumeThemeCss } from "@/lib/resume/resume";
 
 export const metadata: Metadata = {
-  title: "Tailor Your Resume to a Job",
-  description: "Compare your resume with a job posting and review evidence-based changes.",
+  title: "Resume Tailoring Workspace",
+  description:
+    "Signed-in workspace to compare a resume with a job description and review suggested changes before saving a tailored version.",
+  alternates: { canonical: "/tailor" },
   robots: { index: false, follow: true },
 };
 
