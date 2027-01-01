@@ -306,6 +306,18 @@ export default async function RoleTemplatePage({ params }: PageProps) {
             className="mt-7 inline-flex min-h-12 items-center justify-center rounded-lg bg-black px-6 text-sm font-semibold text-white hover:bg-zinc-800"
           />
         </section>
+
+        <nav
+          aria-label="Related career tools"
+          className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium"
+        >
+          <Link href="/ai-resume-tailor" className="underline underline-offset-4">
+            Learn about AI resume tailoring
+          </Link>
+          <Link href="/job-application-tracker" className="underline underline-offset-4">
+            Track job applications
+          </Link>
+        </nav>
       </article>
     </main>
   );

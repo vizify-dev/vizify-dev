@@ -14,6 +14,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       url: `${BASE_URL}/terms`,
     },
+    {
+      url: `${BASE_URL}/ai-resume-tailor`,
+    },
+    {
+      url: `${BASE_URL}/job-application-tracker`,
+    },
   ];
 
   const rolePages: MetadataRoute.Sitemap = [
