@@ -48,16 +48,15 @@ describe("exact Vizify landing page", () => {
   it("renders the reference sections and keeps the existing Vizify brand", () => {
     render(<LaunchPage />);
 
-    const nav = within(screen.getByRole("navigation", { name: "Primary navigation" }));
-    expect(nav.getByRole("button", { name: "Builder" })).toBeVisible();
-    expect(nav.getByRole("button", { name: "How it works" })).toBeVisible();
-    expect(nav.getByRole("button", { name: "Job Board" })).toBeVisible();
-    expect(nav.queryByRole("button", { name: "Jobs" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Build my resume" })).toBeVisible();
-    expect(screen.getAllByRole("heading", { name: /Build your resume/i }).length).toBeGreaterThan(
-      0,
-    );
+    const nav = within(screen.getByRole("navigation", { name: "Feature navigation" }));
+    expect(nav.getByRole("link", { name: "Resume Builder" })).toBeVisible();
+    expect(nav.getByRole("link", { name: "ATS Check" })).toBeVisible();
+    expect(nav.getByRole("link", { name: "AI Tailoring" })).toBeVisible();
+    expect(nav.getByRole("link", { name: "Job Tracker Board" })).toBeVisible();
+    expect(nav.getByRole("link", { name: "Templates" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Sign in" })).toBeVisible();
+    expect(screen.getByRole("link", { name: /Get started/ })).toHaveAttribute("href", "/start");
+    expect(screen.getByRole("heading", { name: /Free ATS resume builder/i })).toBeVisible();
     expect(document.querySelector("#start")).toBeInTheDocument();
     expect(document.querySelector("#how")).toBeInTheDocument();
     expect(document.querySelector("#truth-lock")).toBeInTheDocument();
@@ -82,11 +81,12 @@ describe("exact Vizify landing page", () => {
     render(<LaunchPage />);
 
     const root = document.querySelector(".overflow-x-clip");
-    const heading = screen.getAllByRole("heading", { name: /Build your resume/i })[0];
+    const heading = screen.getByRole("heading", { name: /Free ATS resume builder/i });
     const rotatingLine = heading.querySelector(".overflow-visible");
     const themeGrid = document.querySelector("#themes .grid");
 
     expect(root).toBeInTheDocument();
+    expect(heading).toHaveClass("mt-6");
     expect(heading).toHaveClass("text-[clamp(2rem,9vw,2.65rem)]");
     expect(heading).toHaveClass("sm:text-[clamp(2.5rem,4.5vw,3.75rem)]");
     expect(rotatingLine).toBeInTheDocument();
@@ -119,17 +119,10 @@ describe("exact Vizify landing page", () => {
     expect(mocks.push).toHaveBeenLastCalledWith("/start");
   }, 15000);
 
-  it("routes the landing header CTA to the resume start page", async () => {
-    const user = userEvent.setup();
-    Object.defineProperty(window, "matchMedia", {
-      configurable: true,
-      value: vi.fn(() => ({ matches: true }) as MediaQueryList),
-    });
-    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  it("links the landing header CTA to the resume start page", () => {
     render(<LaunchPage />);
 
-    await user.click(screen.getByRole("button", { name: "Build my resume" }));
-    expect(mocks.push).toHaveBeenCalledWith("/start");
+    expect(screen.getByRole("link", { name: /Get started/ })).toHaveAttribute("href", "/start");
   });
 
   it("opens the editor design drawer from the Browse templates CTA", async () => {
