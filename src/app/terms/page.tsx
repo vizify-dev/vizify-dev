@@ -2,32 +2,32 @@ import type { Metadata } from "next";
 import LegalPage from "@/components/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Terms of Service",
+  title: { absolute: "Terms of Service | Vizify" },
   description:
-    "Read Vizify terms for editing, previewing, exporting and sharing resumes and documents, including account, content and acceptable-use rules.",
+    "Read the terms for using Vizify's resume builder, ATS readiness tools, optional AI tailoring, exports, local drafts, accounts, and cloud projects.",
   alternates: { canonical: "https://www.vizify.dev/terms" },
   openGraph: {
     type: "website",
     siteName: "Vizify",
-    title: "Vizify Terms of Service",
+    title: "Terms of Service | Vizify",
     description:
-      "Read Vizify terms for editing, previewing, exporting and sharing resumes and documents, including account, content and acceptable-use rules.",
+      "Read the terms for using Vizify's resume builder, ATS readiness tools, optional AI tailoring, exports, local drafts, accounts, and cloud projects.",
     url: "https://www.vizify.dev/terms",
     images: [
       {
-        url: "/og-image.jpg",
-        width: 1200,
-        height: 630,
-        alt: "Vizify resume builder",
+        url: "/images/vizify-logo-mark.png",
+        width: 517,
+        height: 517,
+        alt: "Vizify logo",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Vizify Terms of Service",
+    title: "Terms of Service | Vizify",
     description:
-      "Read Vizify terms for editing, previewing, exporting and sharing resumes and documents, including account, content and acceptable-use rules.",
-    images: ["/og-image.jpg"],
+      "Read the terms for using Vizify's resume builder, ATS readiness tools, optional AI tailoring, exports, local drafts, accounts, and cloud projects.",
+    images: ["/images/vizify-logo-mark.png"],
   },
 };
 
@@ -35,11 +35,12 @@ export default function Page() {
   return (
     <LegalPage
       title="Terms of Service"
-      updated="December 1, 2026"
+      updated="Draft for review — January 2, 2027"
       intro={
         <p>
-          By accessing or using Vizify you agree to these terms. If you do not agree, do not use the
-          service.
+          <strong>Draft for owner and legal review.</strong> This working draft describes the
+          current application features and should be reviewed and approved before publication as
+          binding terms.
         </p>
       }
       sections={[
@@ -47,8 +48,10 @@ export default function Page() {
           title: "The service",
           body: (
             <p>
-              Vizify lets you edit CSV data and CSS and render the result as documents you can
-              preview, export and share. We may add, change or remove features at any time.
+              Vizify provides browser-based resume creation and editing, role-based templates, ATS
+              readiness checks, PDF, HTML, TXT, and CSV exports, and optional account features such
+              as cloud project sync, sharing, AI-assisted tailoring, and application tracking. AI
+              and other optional features may be unavailable when disabled for a deployment.
             </p>
           ),
         },
@@ -56,8 +59,10 @@ export default function Page() {
           title: "Accounts",
           body: (
             <p>
-              You are responsible for your account credentials and for activity under your account.
-              Provide accurate information and tell us promptly about any unauthorized use.
+              Sign-in uses the authentication options shown in the app. You are responsible for
+              access to your account and activity performed through it. Account features include
+              cloud projects and the Job Tracker Board. AI Tailor requires an account and may be
+              subject to usage limits shown in the app.
             </p>
           ),
         },
@@ -66,10 +71,10 @@ export default function Page() {
           body: (
             <>
               <p>
-                You keep ownership of the data and designs you create. You grant Vizify a limited
-                license to host, process, display and transmit your content solely to operate the
-                service for you, including making shared projects available to people you give the
-                link to.
+                You keep ownership of content you provide, subject to rights held by others. To
+                operate the service, you allow Vizify and its service providers to store, process,
+                display, and transmit that content for features you use, including cloud sync,
+                document parsing, AI requests, and sharing.
               </p>
               <p>
                 You are responsible for your content and confirm you have the rights to use it,
@@ -98,8 +103,20 @@ export default function Page() {
           title: "Sharing",
           body: (
             <p>
-              Anyone with a share link can view the shared project. Do not share content you want to
-              keep private. You can stop sharing by deleting the project.
+              Anyone with a share link may be able to view the shared project. Do not share content
+              you want to keep private. Use the controls available in your account to manage shared
+              projects; confirm link revocation behavior before relying on it.
+            </p>
+          ),
+        },
+        {
+          title: "AI and ATS checks",
+          body: (
+            <p>
+              AI output and ATS readiness checks are suggestions based on submitted content and
+              available checks. Review all output yourself. Vizify does not guarantee that a resume
+              will pass an employer’s applicant tracking system, receive an interview, or lead to a
+              job offer.
             </p>
           ),
         },

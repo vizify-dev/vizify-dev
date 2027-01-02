@@ -9,6 +9,7 @@ import type { TrackedJob } from "@/lib/tracker-types";
 
 export const metadata: Metadata = {
   title: "Job Tracker",
+  alternates: { canonical: "https://www.vizify.dev/tracker" },
   robots: { index: false, follow: false },
 };
 

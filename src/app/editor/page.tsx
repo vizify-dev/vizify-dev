@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: "Online Resume Editor",
   description:
     "Edit resume content and design with a live preview, profession-focused starting points, customizable themes, and PDF export.",
-  alternates: { canonical: "/editor" },
+  alternates: { canonical: "https://www.vizify.dev/editor" },
   openGraph: { url: "https://www.vizify.dev/editor" },
   robots: { index: false, follow: true },
 };

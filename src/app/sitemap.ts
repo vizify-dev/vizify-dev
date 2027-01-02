@@ -15,10 +15,22 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${BASE_URL}/terms`,
     },
     {
-      url: `${BASE_URL}/ai-resume-tailor`,
+      url: `${BASE_URL}/help`,
     },
     {
-      url: `${BASE_URL}/job-application-tracker`,
+      url: `${BASE_URL}/resume-builder`,
+    },
+    {
+      url: `${BASE_URL}/ats-resume-check`,
+    },
+    {
+      url: `${BASE_URL}/templates`,
+    },
+    {
+      url: `${BASE_URL}/ats-resume-tailoring`,
+    },
+    {
+      url: `${BASE_URL}/job-board`,
     },
   ];
 

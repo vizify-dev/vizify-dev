@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import TemplateResumeStart from "@/components/TemplateResumeStart";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import PublicMarketingLayout from "@/components/PublicMarketingLayout";
 import {
   SHORTLISTED_BLUEPRINTS,
   getBlueprintById,
@@ -13,7 +14,7 @@ type PageProps = {
 };
 
 const BASE_URL = "https://www.vizify.dev";
-const OG_IMAGE = `${BASE_URL}/og-image.jpg`;
+const OG_IMAGE = `${BASE_URL}/images/vizify-logo-mark.png`;
 
 const SECTION_LABELS: Record<string, string> = {
   profile: "Professional profile",
@@ -57,19 +58,18 @@ export async function generateMetadata({
     };
   }
 
-  const title = `${blueprint.title} Resume Template`;
+  const roleName = blueprint.title.replace(/\s*&\s*/g, " & ");
+  const title = `${roleName} Resume Template (ATS-Friendly) | Vizify`;
   const descriptionTitle =
     blueprint.title === "Finance & Accounting Analyst"
       ? "Finance & Accounting"
       : blueprint.title;
-  const article =
-    descriptionTitle === "ML/AI Engineer" || descriptionTitle === "Internship" ? "an" : "a";
-  const description = `Build ${article} ${descriptionTitle} resume with clear, role-focused skills, section guidance, live editing and PDF export in Vizify's browser-first resume builder.`;
-  const socialTitle = `${title} | Vizify`;
+  const description = `Create an ATS-friendly ${descriptionTitle} resume with clear role-focused sections, skills, live editing, and PDF export in Vizify's free resume builder.`;
+  const socialTitle = title;
   const canonicalUrl = getProfessionUrl(blueprint);
 
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: {
       canonical: canonicalUrl,
@@ -147,7 +147,7 @@ export default async function RoleTemplatePage({ params }: PageProps) {
   };
 
   return (
-    <main className="min-h-screen bg-[#fafafa] text-zinc-950">
+    <PublicMarketingLayout>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbStructuredData) }}
@@ -156,24 +156,8 @@ export default async function RoleTemplatePage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqStructuredData) }}
       />
-      <header className="flex h-16 items-center justify-between border-b border-zinc-200 bg-white px-6 sm:px-10">
-        <Link
-          href="/"
-          aria-label="Vizify home"
-          className="text-lg font-semibold tracking-tight"
-        >
-          Vizify
-        </Link>
-
-        <Link
-          href="/"
-          className="text-sm font-medium text-zinc-600 transition-colors hover:text-black"
-        >
-          Home
-        </Link>
-      </header>
-
-      <article className="mx-auto max-w-4xl px-6 py-16 sm:px-10 sm:py-24">
+      <article className="bg-[#F7F8FC] px-5 py-12 text-[#0B1220] sm:px-8 sm:py-16 lg:px-10">
+        <div className="mx-auto max-w-[960px]">
         <nav
           aria-label="Breadcrumb"
           className="mb-10 text-sm text-zinc-500"
@@ -186,15 +170,15 @@ export default async function RoleTemplatePage({ params }: PageProps) {
         </nav>
 
         <section>
-          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
+          <p className="mb-4 text-[11px] font-bold uppercase tracking-[0.16em] text-[#276EF1]">
             {blueprint.level} · ATS-friendly resume format
           </p>
 
-          <h1 className="max-w-3xl text-4xl font-semibold tracking-tight sm:text-6xl">
+          <h1 className="max-w-3xl text-4xl font-normal tracking-tight sm:text-6xl" style={{ fontFamily: '"Fraunces", Georgia, serif' }}>
             {blueprint.title} Resume Template
           </h1>
 
-          <p className="mt-6 max-w-2xl text-base leading-8 text-zinc-600 sm:text-lg">
+          <p className="mt-6 max-w-2xl text-base leading-8 text-[#526077] sm:text-lg">
             {blueprint.roleTrack}. Vizify is a free, browser-first resume builder with role-focused
             starter guidance, live editing, a preview, and PDF export. Use this {blueprint.title}{" "}
             resume structure to organize relevant skills, experience, education, and projects, then
@@ -209,7 +193,7 @@ export default async function RoleTemplatePage({ params }: PageProps) {
           </div>
         </section>
 
-        <section className="mt-20 border-t border-zinc-200 pt-10">
+        <section className="mt-20 border-t border-[#0B1220]/10 pt-10">
           <h2 className="text-2xl font-semibold tracking-tight">
             Why this resume format works
           </h2>
@@ -228,7 +212,7 @@ export default async function RoleTemplatePage({ params }: PageProps) {
           </ul>
         </section>
 
-        <section className="mt-16 border-t border-zinc-200 pt-10">
+        <section className="mt-16 border-t border-[#0B1220]/10 pt-10">
           <h2 className="text-2xl font-semibold tracking-tight">
             Skills to emphasize for {blueprint.title.toLowerCase()} roles
           </h2>
@@ -250,7 +234,7 @@ export default async function RoleTemplatePage({ params }: PageProps) {
           )}
         </section>
 
-        <section className="mt-16 border-t border-zinc-200 pt-10">
+        <section className="mt-16 border-t border-[#0B1220]/10 pt-10">
           <h2 className="text-2xl font-semibold tracking-tight">
             Recommended resume sections
           </h2>
@@ -318,7 +302,8 @@ export default async function RoleTemplatePage({ params }: PageProps) {
             Track job applications
           </Link>
         </nav>
+        </div>
       </article>
-    </main>
+    </PublicMarketingLayout>
   );
 }

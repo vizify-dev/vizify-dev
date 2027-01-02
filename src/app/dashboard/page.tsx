@@ -10,6 +10,7 @@ import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "My Resumes",
+  alternates: { canonical: "https://www.vizify.dev/dashboard" },
   robots: { index: false, follow: false },
 };
 

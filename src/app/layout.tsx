@@ -13,45 +13,49 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "Free Resume Builder for Students and Job Seekers | Vizify",
-    template: "%s · Vizify",
+    default: "Vizify: build, tailor and track your resume",
+    template: "%s | Vizify",
   },
   description:
-    "Vizify is a free, browser-first resume builder. Start from a role template, edit your content and design, preview changes live, and export PDF or HTML.",
+    "Build an ATS-ready resume, tailor it to a job, and track applications with Vizify. Free to start.",
   metadataBase: new URL("https://www.vizify.dev"),
   robots: {
     index: true,
     follow: true,
   },
   icons: {
-    icon: "/images/vizify-logo-mark.png",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "512x512" }],
   },
   openGraph: {
     type: "website",
     siteName: "Vizify",
-    title: "Free Resume Builder for Students and Job Seekers | Vizify",
+    title: "Vizify: build, tailor and track your resume",
     description:
-      "Vizify is a free, browser-first resume builder. Start from a role template, edit your content and design, preview changes live, and export PDF or HTML.",
+      "Build an ATS-ready resume, tailor it to a job, and track applications with Vizify. Free to start.",
     images: [
       {
-        url: "/og-image.jpg",
-        secureUrl: "https://www.vizify.dev/og-image.jpg",
-        type: "image/jpeg",
-        width: 1200,
-        height: 630,
-        alt: "Vizify online resume builder",
+        url: "/images/vizify-logo-mark.png",
+        secureUrl: "https://www.vizify.dev/images/vizify-logo-mark.png",
+        type: "image/png",
+        width: 517,
+        height: 517,
+        alt: "Vizify logo",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Free Resume Builder for Students and Job Seekers | Vizify",
+    title: "Vizify: build, tailor and track your resume",
     description:
-      "Vizify is a free, browser-first resume builder. Start from a role template, edit your content and design, preview changes live, and export PDF or HTML.",
+      "Build an ATS-ready resume, tailor it to a job, and track applications with Vizify. Free to start.",
     images: [
       {
-        url: "https://www.vizify.dev/og-image.jpg",
-        alt: "Vizify online resume builder",
+        url: "https://www.vizify.dev/images/vizify-logo-mark.png",
+        alt: "Vizify logo",
       },
     ],
   },

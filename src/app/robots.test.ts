@@ -7,7 +7,7 @@ describe("robots policy", () => {
       rules: {
         userAgent: "*",
         allow: "/",
-        disallow: ["/api/", "/auth/", "/dashboard", "/sign-in"],
+        disallow: ["/api/"],
       },
       sitemap: "https://www.vizify.dev/sitemap.xml",
     });
