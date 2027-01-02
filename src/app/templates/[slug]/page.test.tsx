@@ -1,6 +1,7 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import TemplateResumeStart from "@/components/TemplateResumeStart";
+import PublicMarketingLayout from "@/components/PublicMarketingLayout";
 import { SHORTLISTED_BLUEPRINTS } from "@/lib/resume/blueprints";
 import RoleTemplatePage, { generateMetadata, generateStaticParams } from "./page";
 
@@ -39,7 +40,7 @@ describe("role template pages", () => {
     const page = await RoleTemplatePage({ params: Promise.resolve({ slug }) });
     const ctas = findElements(page, (element) => element.type === TemplateResumeStart);
 
-    expect(page.type).toBe("main");
+    expect(page.type).toBe(PublicMarketingLayout);
     expect(ctas).toHaveLength(2);
   });
 

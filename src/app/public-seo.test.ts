@@ -14,19 +14,23 @@ import { metadata as termsMetadata } from "./terms/page";
 function expectDescriptionLength(metadata: { description?: string | null }) {
   const description = String(metadata.description);
 
-  expect(description.length).toBeGreaterThanOrEqual(140);
-  expect(description.length).toBeLessThanOrEqual(160);
+  expect(description.length).toBeGreaterThanOrEqual(110);
+  expect(description.length).toBeLessThan(155);
 }
 
 describe("public SEO metadata", () => {
   it("sets an explicit indexable root policy", () => {
     expect(rootMetadata.robots).toEqual({ index: true, follow: true });
-    expectDescriptionLength(rootMetadata);
+    expect(rootMetadata.title).toEqual({
+      default: "Vizify: build, tailor and track your resume",
+      template: "%s | Vizify",
+    });
+    expect(String(rootMetadata.description).length).toBeLessThan(155);
   });
 
   it("keeps the homepage canonical and description indexable", () => {
     expect(HOMEPAGE_CANONICAL).toBe("https://www.vizify.dev/");
-    expect(rootMetadata.openGraph?.title).toContain("Resume Builder");
+    expect(rootMetadata.openGraph?.title).toBe("Vizify: build, tailor and track your resume");
     expect(rootMetadata.twitter).toBeDefined();
   });
 

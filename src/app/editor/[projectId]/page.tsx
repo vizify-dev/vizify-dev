@@ -10,10 +10,20 @@ import { currentUser } from "@/lib/session";
 import { isViewEnabled } from "@/lib/features";
 import type { CloudProject } from "@/lib/cloud";
 
-export const metadata: Metadata = {
-  title: "Resume Project",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ projectId: string }>;
+}): Promise<Metadata> {
+  const { projectId } = await params;
+  return {
+    title: "Resume Project",
+    alternates: {
+      canonical: `https://www.vizify.dev/editor/${encodeURIComponent(projectId)}`,
+    },
+    robots: { index: false, follow: false },
+  };
+}
 
 async function ProjectEditorContent({ params }: { params: Promise<{ projectId: string }> }) {
   await connection();

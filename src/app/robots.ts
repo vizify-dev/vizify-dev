@@ -5,7 +5,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/api/", "/auth/", "/dashboard", "/sign-in"],
+      disallow: ["/api/"],
     },
     sitemap: "https://www.vizify.dev/sitemap.xml",
   };

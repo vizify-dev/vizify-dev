@@ -4,6 +4,7 @@ import SignIn from "@/components/SignIn";
 
 export const metadata: Metadata = {
   title: "Sign In",
+  alternates: { canonical: "https://www.vizify.dev/sign-in" },
   robots: { index: false, follow: true },
 };
 

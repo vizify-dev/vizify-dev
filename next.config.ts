@@ -15,6 +15,30 @@ const nextConfig: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
         ],
       },
+      {
+        source: "/auth/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+    ];
+  },
+  async redirects() {
+    return [
+      {
+        source: "/ai-resume-tailor",
+        destination: "/ats-resume-tailoring",
+        permanent: true,
+      },
+      {
+        source: "/job-application-tracker",
+        destination: "/job-board",
+        permanent: true,
+      },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "vizify.dev" }],
+        destination: "https://www.vizify.dev/:path*",
+        permanent: true,
+      },
     ];
   },
   partialPrefetching: true,

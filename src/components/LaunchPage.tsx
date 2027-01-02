@@ -1,7 +1,6 @@
 "use client";
 
 import { ChangeEvent, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion, useScroll, useSpring } from "motion/react";
 import {
@@ -23,10 +22,11 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import Logo from "@/components/Logo";
+import PublicSiteFooter from "@/components/PublicSiteFooter";
+import PublicSiteHeader from "@/components/PublicSiteHeader";
 import ResumeStartDialog from "@/components/ResumeStartDialog";
 import TruMascot from "@/components/TruMascot";
-import { VizifyTopBar, type VizifyView } from "@/components/VizifyTopBar";
+import { type VizifyView } from "@/components/VizifyTopBar";
 import { SHORTLISTED_BLUEPRINTS } from "@/lib/resume/blueprints";
 import { parseResume } from "@/lib/resume/form";
 import { importResumeFile } from "@/lib/resume/import-file";
@@ -182,16 +182,7 @@ export default function LaunchPage() {
 
   return (
     <>
-      <VizifyTopBar
-        variant="landing"
-        onNavigate={(view) => {
-          if (view === "home") scrollToSection("start");
-          else if (view === "board") router.push("/tracker");
-          else router.push("/start");
-        }}
-        onHowItWorks={() => scrollToSection("how")}
-        onStartResume={openStartPage}
-      />
+      <PublicSiteHeader />
       <input
         ref={fileInput}
         type="file"
@@ -475,10 +466,6 @@ const FAQ_ITEMS = [
   {
     q: "Can Vizify guarantee that my resume will pass an ATS?",
     a: "No. Resume checks can flag formatting and content issues, but no resume builder can guarantee how every employer's applicant tracking system will evaluate a resume.",
-  },
-  {
-    q: "Are the table, board, card, ID card, and certificate views available?",
-    a: "Those CSV-based views are implemented in Vizify but are off by default. A deployment can enable them with feature flags.",
   },
   {
     q: "Where is my resume stored?",
@@ -792,7 +779,7 @@ export function VizifyHome({
                   className="mt-6 text-[clamp(2rem,9vw,2.65rem)] font-normal leading-[1.08] tracking-[-0.032em] text-[#0B1220] text-balance sm:text-[clamp(2.5rem,4.5vw,3.75rem)]"
                   style={{ fontFamily: '"Fraunces", Georgia, serif' }}
                 >
-                  <span className="block">Build your resume.</span>
+                  <span className="block">Free ATS resume builder.</span>
                   <span className="relative mt-0.5 block min-h-[1em] overflow-visible py-1 -my-1">
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.em
@@ -2458,235 +2445,7 @@ export function VizifyHome({
           </motion.div>
         </section>
 
-        {/* =====================================================================
-            13. QUIET MIDNIGHT FOOTER
-            ===================================================================== */}
-        <footer className="border-t border-white/10 bg-[#080E1A] py-14 text-[#94A3B8]">
-          <div className="mx-auto max-w-[1140px] px-5 sm:px-8">
-            <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
-              <div>
-                <Logo onDark size="sm" />
-                <p className="mt-3 max-w-[28ch] text-[14px] leading-relaxed text-[#94A3B8]">
-                  Build an ATS-friendly resume, tailor it to real roles, and track every
-                  application.
-                </p>
-                <ul
-                  aria-label="Vizify social media"
-                  className="mt-5 flex flex-wrap justify-start gap-2"
-                >
-                  {[
-                    {
-                      label: "YouTube",
-                      href: "https://www.youtube.com/@VizifyDev",
-                      mark: "youtube",
-                    },
-                    {
-                      label: "Instagram",
-                      href: "https://www.instagram.com/vizify.design/",
-                      mark: "instagram",
-                    },
-                    {
-                      label: "Facebook",
-                      href: "https://www.facebook.com/profile.php?id=61598097478015",
-                      mark: "facebook",
-                    },
-                    {
-                      label: "WhatsApp",
-                      href: "https://whatsapp.com/channel/0029VbEEdYG6WaKoY7phup1s",
-                      mark: "whatsapp",
-                    },
-                    { label: "Telegram", href: "https://t.me/+UKgaur2aiAg4ZDY1", mark: "telegram" },
-                    {
-                      label: "GitHub",
-                      href: "https://github.com/vizify-dev/vizify-dev",
-                      mark: "github",
-                    },
-                    {
-                      label: "LinkedIn",
-                      href: "https://www.linkedin.com/company/vizify-%E2%80%93-career-platform/",
-                      mark: "linkedin",
-                    },
-                    {
-                      label: "Product Hunt",
-                      href: "https://www.producthunt.com/products/vizify-2?launch=vizify-2",
-                      mark: "producthunt",
-                    },
-                  ].map(({ label, href, mark }) => (
-                    <li key={label}>
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={label}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-sky-300/15 bg-sky-300/5 text-[#60A5FA] transition-colors hover:border-sky-300/30 hover:bg-sky-300/10 hover:text-[#93C5FD]"
-                      >
-                        <svg
-                          aria-hidden="true"
-                          viewBox="0 0 24 24"
-                          className="h-[18px] w-[18px] fill-current"
-                        >
-                          {mark === "youtube" ? (
-                            <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.2 3.6-6.2 3.6Z" />
-                          ) : mark === "instagram" ? (
-                            <>
-                              <rect
-                                x="3"
-                                y="3"
-                                width="18"
-                                height="18"
-                                rx="5"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                              />
-                              <circle
-                                cx="12"
-                                cy="12"
-                                r="4"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                              />
-                              <circle cx="17.6" cy="6.7" r="1.2" />
-                            </>
-                          ) : mark === "facebook" ? (
-                            <path d="M13.8 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5H17V3.6c-.7-.1-1.5-.2-2.3-.2-2.3 0-3.9 1.4-3.9 4v2.5H8.2V13h2.6v8h3Z" />
-                          ) : mark === "whatsapp" ? (
-                            <>
-                              <circle cx="12" cy="12" r="10" />
-                              <path
-                                d="m5.2 17.8-.8 3 3.1-.9a9 9 0 0 0 4.5 1.2 9.1 9.1 0 1 0-6.8-3.3Z"
-                                fill="none"
-                                stroke="white"
-                                strokeWidth="1.2"
-                              />
-                              <path
-                                d="M8.1 7.2c-.3-.4-.6-.4-.9-.4h-.7c-.2 0-.5.1-.8.4-.3.4-1.1 1.1-1.1 2.4s1.1 2.8 1.3 3c.2.2 2.1 3.3 5.1 4.5 2.5 1 3.1.8 3.6.7.5-.1 1.7-.7 1.9-1.3.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3l-2-.9c-.3-.1-.5-.1-.6.2-.2.3-.7 1-1 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.4-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.4.1-.6l.4-.5c.1-.2.2-.3.2-.5.1-.2 0-.4 0-.5l-.6-1.5Z"
-                                fill="white"
-                                transform="translate(3 2) scale(.75)"
-                              />
-                            </>
-                          ) : mark === "telegram" ? (
-                            <path d="m21.8 4.3-3.2 15c-.2 1.1-.8 1.4-1.6.9l-4.5-3.3-2.2 2.1c-.2.2-.4.4-.8.4l.3-4.6 8.4-7.6c.4-.3-.1-.5-.6-.2L7.2 13.5l-4.4-1.4c-1-.3-1-1 .2-1.5L20.2 4c.8-.3 1.8.2 1.6.3Z" />
-                          ) : mark === "github" ? (
-                            <>
-                              <path d="M12 2.5a9.7 9.7 0 0 0-3.1 18.9c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.4-1.1.6-1.3-2.2-.2-4.5-1.1-4.5-4.8 0-1.1.4-2 1-2.7-.1-.2-.4-1.3.1-2.7 0 0 .8-.3 2.7 1a9.3 9.3 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.5.1 2.7.6.7 1 1.6 1 2.7 0 3.7-2.3 4.6-4.5 4.8.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.7 9.7 0 0 0 12 2.5Z" />
-                            </>
-                          ) : mark === "linkedin" ? (
-                            <>
-                              <rect x="2" y="2" width="20" height="20" rx="5" />
-                              <path
-                                d="M6.5 9h2.2v8H6.5zM7.6 7.9a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6ZM10.5 9h2.1v1.1h.1c.4-.7 1.3-1.3 2.6-1.3 2.7 0 3.2 1.7 3.2 3.9V17h-2.2v-3.8c0-.9 0-2.2-1.4-2.2s-1.7 1-1.7 2.1V17h-2.2z"
-                                fill="white"
-                              />
-                            </>
-                          ) : (
-                            <>
-                              <circle cx="12" cy="12" r="10" />
-                              <path
-                                d="M8 18V6h5.1a4.2 4.2 0 0 1 0 8.4h-2.3V18H8Zm2.8-6.1h2.1a1.7 1.7 0 1 0 0-3.4h-2.1v3.4Z"
-                                fill="#080E1A"
-                              />
-                            </>
-                          )}
-                        </svg>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#7DD3FC]">
-                  Workspace
-                </h4>
-                <ul className="mt-3.5 space-y-2 text-[14px]">
-                  <li>
-                    <Link href="/ai-resume-tailor" className="hover:text-white transition-colors">
-                      AI Resume Tailor
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="/job-application-tracker"
-                      className="hover:text-white transition-colors"
-                    >
-                      Job Application Tracker
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="/templates/software-engineer"
-                      className="hover:text-white transition-colors"
-                    >
-                      Software Engineer resume template
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="/templates/data-analyst"
-                      className="hover:text-white transition-colors"
-                    >
-                      Data Analyst resume template
-                    </Link>
-                  </li>
-                  {[
-                    { label: "Vizify Studio", view: "studio" as VizifyView },
-                    { label: `${templateCount} Templates`, view: "templates" as VizifyView },
-                    { label: "Job Tracker", view: "tracker" as VizifyView },
-                  ].map((link) => (
-                    <li key={link.label}>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate(link.view)}
-                        className="hover:text-white transition-colors cursor-pointer"
-                      >
-                        {link.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#7DD3FC]">
-                  On this page
-                </h4>
-                <ul className="mt-3.5 space-y-2 text-[14px]">
-                  {[
-                    { label: "Templates", id: "themes" },
-                    { label: "How it works", id: "how" },
-                    { label: "Truth Lock demo", id: "truth-lock" },
-                    { label: "FAQ", id: "faq" },
-                  ].map((link) => (
-                    <li key={link.id}>
-                      <button
-                        type="button"
-                        onClick={() => scrollToSection(link.id)}
-                        className="hover:text-white transition-colors cursor-pointer"
-                      >
-                        {link.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#7DD3FC]">
-                  Promise
-                </h4>
-                <ul className="mt-3.5 space-y-2 text-[14px] text-[#94A3B8]">
-                  <li>Truth Lock verified</li>
-                  <li>Free PDF / HTML / TXT</li>
-                  <li>No signup required</li>
-                </ul>
-              </div>
-            </div>
-
-            <p className="mt-10 border-t border-white/10 pt-6 text-[12.5px] text-[#64748B]">
-              © 2026 Vizify. Your resume drafts and tracker board stay saved locally in your
-              browser.
-            </p>
-          </div>
-        </footer>
+        <PublicSiteFooter />
 
         {/* =====================================================================
             JOB HANDOFF AND SAMPLE RESUME PREVIEW MODAL

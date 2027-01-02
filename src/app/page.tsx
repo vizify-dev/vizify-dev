@@ -42,33 +42,33 @@ const siteStructuredData = {
 export const HOMEPAGE_CANONICAL = "https://www.vizify.dev/";
 
 export const metadata: Metadata = {
-  title: { absolute: "Free Resume Builder | Vizify" },
+  title: { absolute: "Vizify: build, tailor and track your resume" },
   description:
-    "Build a resume in Vizify with guided editing, profession-specific starting points, customizable styles, live preview, and PDF or HTML export in one browser-first workspace.",
+    "Build an ATS-ready resume, tailor it to a job, and track applications with Vizify. Free to start.",
   alternates: { canonical: HOMEPAGE_CANONICAL },
   openGraph: {
     type: "website",
     siteName: "Vizify",
-    title: "Free Resume Builder | Vizify",
+    title: "Vizify: build, tailor and track your resume",
     description:
-      "Build a resume in Vizify with guided editing, profession-specific starting points, customizable styles, live preview, and PDF or HTML export in one browser-first workspace.",
+      "Build an ATS-ready resume, tailor it to a job, and track applications with Vizify. Free to start.",
     url: HOMEPAGE_CANONICAL,
     images: [
       {
-        url: "/homepage-social-preview.jpg",
-        width: 1882,
-        height: 871,
-        type: "image/jpeg",
-        alt: "Vizify resume builder homepage with resume tailoring and job application tracking",
+        url: "/images/vizify-logo-mark.png",
+        width: 517,
+        height: 517,
+        type: "image/png",
+        alt: "Vizify logo",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Free Resume Builder | Vizify",
+    title: "Vizify: build, tailor and track your resume",
     description:
-      "Build a resume in Vizify with guided editing, profession-specific starting points, customizable styles, live preview, and PDF or HTML export in one browser-first workspace.",
-    images: ["/homepage-social-preview.jpg"],
+      "Build an ATS-ready resume, tailor it to a job, and track applications with Vizify. Free to start.",
+    images: ["/images/vizify-logo-mark.png"],
   },
 };
 
